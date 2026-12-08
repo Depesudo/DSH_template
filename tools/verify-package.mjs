@@ -18,6 +18,8 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     const env={...process.env,npm_config_offline:'true',npm_config_registry:'http://127.0.0.1:9/',npm_config_fetch_retries:'0',npm_config_audit:'false',npm_config_fund:'false',npm_config_cache:cache,XDG_CACHE_HOME:cache,XDG_CONFIG_HOME:config,COREPACK_ENABLE_NETWORK:'0',CI:'true'};
     run(nodeExe,[pnpmCli,'--dir',project,'--store-dir',store,'--offline','--ignore-scripts','add',resolve(tgz)],{env,cwd:project});
     const installed=join(project,'node_modules','dsh-template-center');
+    const packageManifest=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
+    assert.equal(packageManifest.engines?.dsh,'0.2.3-alpha.3','Plugin must target DSH Desktop 0.15.0 bundled Harness');
     const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
     const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
     const configValue=Config({templateDir,outputDir,pythonPath:bundledPython?'':pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);

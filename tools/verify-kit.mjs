@@ -64,6 +64,7 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   const mpath=join(dir,manifestName);if(!(await lstat(mpath)).isFile())throw Error('Invalid manifest');
   const manifest=JSON.parse(await readFile(mpath,'utf8'));
   if(manifest.schema!==1||manifest.package!=='dsh-template-center'||typeof manifest.version!=='string'||!manifest.files||typeof manifest.files!=='object'||!Object.hasOwn(manifest.files,'plugin.tgz'))throw Error('Invalid offline manifest');
+  if(manifest.dsh!=='0.2.3-alpha.3'||manifest.desktop?.product!=='DSH Desktop'||manifest.desktop?.version!=='0.15.0')throw Error('This kit targets DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3; use a matching package.');
   const actual=await inventory(dir);const diff=compareInventory(manifest.files,actual);
   if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(describeInventoryDiff(diff));
   if(integrityOnly)return {manifest};

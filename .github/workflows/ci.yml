@@ -28,14 +28,14 @@ jobs:
           $r = Join-Path $PWD 'dist\windows-runtime'
           npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\python" --runtime-record "$r\runtime-provenance.json" --out dist/offline-kit
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify relocated kit, desktop no-PATH discovery and public CMD install with mock host
+      - name: Verify native Desktop Plugin Manager preparation without any external DSH CLI
         shell: powershell
         run: .\test\windows_installer_smoke.ps1 -Kit (Join-Path $PWD 'dist\offline-kit')
       - name: Upload candidate with all approved hidden runtime files
         id: upload_windows
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.7-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-0.1.0-alpha.8-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -75,7 +75,7 @@ jobs:
           artifact-ids: ${{ steps.upload_windows.outputs.artifact-id }}
           merge-multiple: true
           path: dist/downloaded-kit/
-      - name: Verify downloaded candidate manifest and public CMD preflight
+      - name: Verify downloaded candidate manifest and public CMD preparation preflight
         shell: powershell
         run: |
           $a = (Get-FileHash -LiteralPath 'dist/offline-kit/offline-manifest.json').Hash
@@ -101,7 +101,7 @@ jobs:
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.7-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-alpha.8-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error

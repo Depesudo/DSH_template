@@ -75,7 +75,7 @@ try{
   if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));if(JSON.stringify(Object.entries(packedRuntime).sort())!==JSON.stringify(Object.entries(expected).sort()))throw Error('Embedded Python content differs from verified runtime');}
   for(const name of ['admin.js','admin','src','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
-  const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
+  const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,desktop:{product:'DSH Desktop',version:'0.15.0'},node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
   assertPublishableInventory(manifest.files);
   await writeFile(join(kit,'offline-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
   await verifyKit(kit,{pythonPath});
