@@ -10,6 +10,8 @@ DSH 企业模板中心，当前开发版本 0.1.0-alpha.8。插件提供模板�
 
 ## 快速开始
 
+**已构建的 Windows x64 alpha.8 套件：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48011747636/artifacts/16145069034)（67,709,268 bytes；SHA256 2212aa603707ff26e4dc0ad62dc43298ebfa4add0d1e5760fcef725c95446e42）。[CI 完整测试记录](https://github.com/Depesudo/DSH_template/actions/runs/48011747636)。实际下载 ZIP 已通过 CRC 检查，清单目标为 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。真实桌面端 Plugin Manager 安装仍待现场验收。
+
 1. 在 GitHub Actions 选择最新成功的 Windows x64 self-contained preview，下载 ZIP。alpha.7 及更早 Windows 包不适配 DSH Desktop 0.15.0，不要继续使用。
 2. 解压后双击 tools/check-offline.cmd，再双击 tools/install-offline.cmd。该脚本只校验并持久化离线套件，不会调用 dsh.cmd 或修改 DSH profile。
 3. 在 DSH Desktop 0.15.0 的标准 Agent 会话中，请求内置 plugin_manager 工具执行 install_bundle，target 为脚本输出的本地 plugin.tgz 绝对路径，enabled=true。不要使用 npm 包名或 Git URL。按 DSH 提示批准该本地安装；若出现 pendingBuilds，先审阅脚本再决定是否批准。

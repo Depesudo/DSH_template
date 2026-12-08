@@ -4,6 +4,8 @@
 
 ## P0：首次离线安装
 
+**已构建的 Windows x64 alpha.8 套件：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48011747636/artifacts/16145069034)（67,709,268 bytes；SHA256 2212aa603707ff26e4dc0ad62dc43298ebfa4add0d1e5760fcef725c95446e42）。[CI 完整测试记录](https://github.com/Depesudo/DSH_template/actions/runs/48011747636)。实际下载 ZIP 已通过 CRC 检查，清单目标为 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。真实桌面端 Plugin Manager 安装仍待现场验收。
+
 1. 确认 Windows x64，DSH Desktop 0.15.0 可正常启动。完全断网时若要自然语言对话，需已有本地模型。
 2. 从最新成功的 GitHub Actions 运行下载 Windows x64 self-contained preview ZIP。解压到全新目录，不混合旧版本。
 3. 双击 tools/check-offline.cmd，确认 integrity OK、目标 Harness 0.2.3-alpha.3、内置 Python 3.12.10。
