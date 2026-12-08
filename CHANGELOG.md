@@ -1,5 +1,8 @@
 # 变更记录
 
+## 0.1.0-alpha.6 — 2026-12-08
+修复 alpha.5 Windows 下载包丢失 12 个 npm/pnpm 隐藏文件的发布缺陷：启用 include-hidden-files、固定供应商隐藏文件哈希白名单、下载后校验清单及真实 CMD 预检；完整性失败打印分类差异；新增回归测试。旧 Windows ZIP 禁用。代码提交后需 CI 和 DSH 实机分别验收。
+
 ## 0.1.0-alpha.5 — 2026-12-08
 实现 Windows x64 全自包含离线交付首批代码：官方私有 Node/npm/pnpm 和内嵌 Python 准备、构建清单及运行时完整性检查、自动 Python 定位、持久版本目录、安装/校验/诊断/管理/回退工具、CI 空 store 与 mock host 验证。修正 Windows 路径比较并增加回归。16项 Node、8项 Python、3种真实文件本地测试通过；Windows 完整构建及 DSH 实机尚待确认。Linux 仍是预装运行时开发预览。同步 ADR-0004 与文档。
 

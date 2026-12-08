@@ -1,6 +1,12 @@
 # 开发进度
 
-### 2026-12-08 | alpha.5 实机安装异常（待定位）
+## 2026-12-08 | 0.1.0-alpha.6：修复 alpha.5 Windows 发布包完整性
+
+- 现场错误：Offline kit integrity verification failed (missing, extra, or modified files)，安装 PS1 第 8 行退出，尚未调用 DSH。重新下载实际 artifact 16132291717，逐项核对：清单 2779 项，归档含 2767 个受清单约束的文件及 manifest；缺失 12 个点号隐藏文件（含 npm .npmrc、pnpm .bin 工具），额外 0、修改 0。原因：upload-artifact@v4 默认排除隐藏文件。原 alpha.5 Windows 下载包不可使用，之前的 CI 仅验证上传前目录。
+- alpha.6：两个平台上传时 include-hidden-files:true；仅发布干净构建套件，所有隐藏文件路径及哈希须通过固定供应商清单，拒绝未审查隐藏文件/凭据。上传后下载实际产物、比较原始 manifest，并再次逐文件完整性和运行时预检；Windows 执行真实 check-offline.cmd。增加缺失/额外/篡改分类错误和回归测试，不放宽安全校验。CI 结果及现场验收仍须确认，不宣称已通过。
+- alpha.5 旧的 CI 成功记录保留为历史，仅代表上传前验证；下载链接不得用于安装。alpha.6 实机测试从新 ZIP 的 check-offline.cmd 开始。见 [排错说明](troubleshoot-install.md)。
+
+### 2026-12-08 | alpha.5 实机安装异常（历史记录，根因见上）
 
 现场反馈 install-offline.cmd 运行报错，尚无错误原文。检查确认 CI 直接调用 PS1 + mock DSH，没有覆盖用户双击 CMD 与真实宿主/企业执行策略。新增独立只读 support/diagnose-install.cmd 和 [排错说明](troubleshoot-install.md)，不修改既有候选套件和版本。诊断工具尚未在用户 Windows 环境验证。待现场错误文字后确定根因、修复及回归。
 

@@ -1,10 +1,10 @@
-# 安装与操作手册（0.1.0-alpha.5 开发预览）
+# 安装与操作手册（0.1.0-alpha.6 开发预览）
 
 不需要 RAGFlow、Agentic 或独立管理平台。普通用户在 DSH 对话中使用模板；管理员使用随包附带的本地管理工具维护模板。
 
 ## 1. 技术管理员：安装与配置
 
-适配 DSH `0.2.2-rc.3`。Windows x64 完整套件自带私有 Node/npm/pnpm/Python，不需目标机另装开发工具。已可运行的 DSH、Windows PowerShell、浏览器为前提；本地模型另行准备。当前 alpha.5 为开发预览，Windows 自包含候选套件已通过 [CI](https://github.com/Depesudo/DSH_template/actions/runs/47980884873)，真实 DSH 断网验收待确认。普通用户直接 [下载候选套件](https://github.com/Depesudo/DSH_template/actions/runs/47980884873/artifacts/16132291717)，按 [实机验收清单](acceptance-windows.md) 操作，无需自行构建。详见[离线构建与安装](update-offline.md)。
+适配 DSH `0.2.2-rc.3`。Windows x64 完整套件自带私有 Node/npm/pnpm/Python，不需目标机另装开发工具。已可运行的 DSH、Windows PowerShell、浏览器为前提；本地模型另行准备。当前 alpha.6 为开发预览，alpha.5 Windows ZIP 缺失隐藏文件，禁止继续安装。alpha.6 仅从 [成功的 Actions 运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 获取经过下载后二次校验的候选包，再按 [实机验收清单](acceptance-windows.md) 操作，无需自行构建。真实 DSH 断网验收待确认。详见[离线构建与安装](update-offline.md)。
 
 取得通过 CI 的完整套件，断网并备份 profile/旧版/模板根目录，双击 `tools/check-offline.cmd` 后双击 `tools/install-offline.cmd`，输入实际 profile 并确认。安装程序将完整套件保存在 `%LOCALAPPDATA%\DSH-Template-Center\versions\<version>`。在 DSH 中启用后配置：
 

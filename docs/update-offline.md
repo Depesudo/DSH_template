@@ -1,10 +1,10 @@
-# 更新与全自包含离线部署（0.1.0-alpha.5 开发预览）
+# 更新与全自包含离线部署（0.1.0-alpha.6 开发预览）
 
 按 [ADR-0003](decisions/ADR-0003.md) 和 [ADR-0004](decisions/ADR-0004.md)，Windows x64 完整套件自带插件侧 Node/npm/pnpm/Python 和安装、校验、诊断、管理及渲染工具。无需目标机另装开发工具、手动配置 PATH 或 Python。DSH 0.2.2-rc.3（已经可运行）、受支持 Windows x64、系统 PowerShell、浏览器为宿主前提；完全断网自然语言交互另需本地模型。Linux 当前仅预装型开发预览。禁止在隔离电脑下载依赖；Agentic/RAGFlow 暂缓。
 
 ## 已构建候选包
 
-[Windows x64 alpha.5 自包含候选套件](https://github.com/Depesudo/DSH_template/actions/runs/47980884873/artifacts/16132291717) 已通过 [CI](https://github.com/Depesudo/DSH_template/actions/runs/47980884873)：空缓存模拟安装、工具调用、私有运行时重定位和 mock DSH 安装通过；实际 DSH 尚未验收。普通用户下载并按 [实机验收清单](acceptance-windows.md) 执行，无需源码构建。
+alpha.5 Windows ZIP 已确认缺失 12 个隐藏文件，不再使用。alpha.6 修复上传并增加下载回验；仅从 [成功的 alpha.6 Actions 运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 下载 Windows x64 自包含候选包，真实 DSH 仍需实机验收。
 
 ## 1. 联网 Windows x64 构建（技术管理员）
 
@@ -21,7 +21,7 @@ npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\p
 
 下载只发生于构建机。官方 Node SHA256 清单、Python 官方 MD5 与 Sigstore 摘要对比、Windows Authenticode 可执行文件发布者核对；不等同完整 archive 签名验证。失败停止，不跳过检查。组织管理员可从批准内网镜像预备相同版本并提供相应来源记录。首次 npm 依赖解析产生的锁文件随套件提供；正式版本应提交经审计的锁文件。构建器不覆盖现有运行时/输出目录；重复构建用新的输出目录。
 
-自动执行 Node/Python 测试、npm 依赖捆绑检查、内嵌 Python 文件检查、全新 pnpm store + offline + 不可达 registry 的安装及已安装插件四工具调用，随后私有运行时迁移/校验。CI 另用限制 PATH 的 mock DSH 验证安装编排和原始传输目录移除后的本地诊断。成功才上传 Windows x64 candidate artifact；真实 DSH 实机是另一道验收门槛。当前容器无法下载运行时/npm 或执行 Windows，CI 状态以 Actions 为准。
+自动执行 Node/Python 测试、npm 依赖捆绑检查、内嵌 Python 文件检查、全新 pnpm store + offline + 不可达 registry 的安装及已安装插件四工具调用，随后私有运行时迁移/校验。CI 另用限制 PATH 的 mock DSH 验证安装编排和原始传输目录移除后的本地诊断。构建测试通过后上传 Windows x64 candidate artifact，保留已审查隐藏文件；下载产物后重新核对清单及运行时、执行 CMD 预检，整个作业成功才可交付；真实 DSH 实机是另一道验收门槛。当前容器无法下载运行时/npm 或执行 Windows，CI 状态以 Actions 为准。
 
 ```text
 offline-kit/
@@ -42,7 +42,7 @@ offline-kit/
 从可信渠道取得已通过构建的完整 Windows x64 套件，解压全部文件，断外网。先备份 DSH profile、旧插件包和模板根目录。不要在目标机执行 npm install、pip install、Git 或运行构建脚本。
 
 1. 双击 `tools/check-offline.cmd`，校验版本、架构、文件哈希、内置 Node/npm/pnpm/Python。SHA256 清单不是发布者签名；必须信任原始分发渠道。
-2. 双击 `tools/install-offline.cmd`，输入 DSH profile、确认断网及备份。脚本保留完整版本于 `%LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.5`，使用私有工具路径临时调用宿主 DSH 安装本地 TGZ。安装退出码成功不代表启用和真实工具已经验收。
+2. 双击 `tools/install-offline.cmd`，输入 DSH profile、确认断网及备份。脚本保留完整版本于 `%LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.6`，使用私有工具路径临时调用宿主 DSH 安装本地 TGZ。安装退出码成功不代表启用和真实工具已经验收。
 3. 在 DSH 中启用插件，仅设置 `templateDir` 与 `outputDir` 两个互不重叠的目录；完整包自动选择内置 Python，不要求 `pythonPath`。执行 `template_health` 确认 `core_ready=true`、`office_ready=true`、`python.source=bundled`。
 4. 从持久版本目录双击 `tools/start-admin.cmd`，填写模板目录，在本机浏览器访问临时链接。`tools/doctor.cmd` 可诊断目录和 Office 环境。成功实机验证后可删除原传输 ZIP/解压目录，但不能删除持久版本目录或 DSH 自身安装目录。
 

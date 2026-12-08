@@ -23,12 +23,26 @@ jobs:
       - name: Verify relocated kit and mock host installer without system Node or Python
         shell: powershell
         run: .\test\windows_installer_smoke.ps1 -Kit (Join-Path $PWD 'dist\offline-kit')
-      - name: Publish candidate only after offline checks
+      - name: Upload candidate with all approved hidden runtime files
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.5-windows-x64-self-contained-preview
+          name: dsh-template-center-0.1.0-alpha.6-windows-x64-self-contained-preview
           path: dist/offline-kit/
+          include-hidden-files: true
           if-no-files-found: error
+      - name: Download actual uploaded candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: dsh-template-center-0.1.0-alpha.6-windows-x64-self-contained-preview
+          path: dist/downloaded-kit/
+      - name: Verify downloaded candidate manifest and public CMD preflight
+        shell: powershell
+        run: |
+          $a = (Get-FileHash -LiteralPath 'dist/offline-kit/offline-manifest.json').Hash
+          $b = (Get-FileHash -LiteralPath 'dist/downloaded-kit/offline-manifest.json').Hash
+          if ($a -ne $b) { throw 'Downloaded manifest differs from build manifest' }
+          & cmd.exe /d /c 'call dist\downloaded-kit\tools\check-offline.cmd < nul'
+          if ($LASTEXITCODE -ne 0) { throw 'Downloaded kit preflight failed' }
   linux-preinstalled-preview:
     runs-on: ubuntu-latest
     steps:
@@ -45,6 +59,15 @@ jobs:
         run: npm run offline:build -- --python-path "$(python -c 'import sys; print(sys.executable)')" --out dist/offline-kit
       - uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.5-linux-preinstalled-preview
+          name: dsh-template-center-alpha.6-linux-preinstalled-preview
           path: dist/offline-kit/
+          include-hidden-files: true
           if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          name: dsh-template-center-alpha.6-linux-preinstalled-preview
+          path: dist/downloaded-kit/
+      - name: Verify downloaded Linux candidate
+        run: |
+          cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
+          node dist/downloaded-kit/tools/verify-kit.mjs --python "$(python -c 'import sys; print(sys.executable)')"

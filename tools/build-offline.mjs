@@ -2,7 +2,7 @@
 import {mkdtemp,mkdir,cp,readFile,writeFile,rename,rm,lstat,realpath} from 'node:fs/promises';
 import {resolve,dirname,join,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {inventory,verifyKit} from './verify-kit.mjs';
+import {inventory,verifyKit,assertPublishableInventory} from './verify-kit.mjs';
 import {verifyPackage,run} from './verify-package.mjs';
 import {probePython} from '../src/health.js';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
@@ -75,6 +75,7 @@ try{
   for(const name of ['admin.js','admin','src','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
   const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
+  assertPublishableInventory(manifest.files);
   await writeFile(join(kit,'offline-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
   await verifyKit(kit,{pythonPath});
   await rename(kit,out); // verify again after relocation for the portable runtime

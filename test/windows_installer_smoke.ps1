@@ -29,7 +29,8 @@ exit /b 0
   $env:Path = "$mock;$env:SystemRoot\System32;$env:SystemRoot"
   if (Get-Command node,python,pnpm,npm -ErrorAction SilentlyContinue) { throw 'Smoke PATH unexpectedly contains system development tools' }
   & (Join-Path $transferred 'tools\install-offline.ps1') -Profile testprofile -InstallRoot $versions -ConfirmBackupAndOffline
-  $versionDir = Join-Path $versions '0.1.0-alpha.5'
+  $version = (Get-Content -Raw (Join-Path $Kit 'offline-manifest.json') | ConvertFrom-Json).version
+  $versionDir = Join-Path $versions $version
   if (-not (Test-Path -LiteralPath $env:DSH_TEMPLATE_TEST_LOG)) { throw 'Mock host was not called' }
   if ((Get-Content -Raw $env:DSH_TEMPLATE_TEST_LOG).Trim() -ne (Join-Path $versionDir 'plugin.tgz')) { throw 'Host did not receive persisted package' }
   Remove-Item -LiteralPath $transferred -Recurse -Force

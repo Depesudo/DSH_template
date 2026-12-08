@@ -3,9 +3,25 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {inventory,verifyKit} from '../tools/verify-kit.mjs';
+import {inventory,verifyKit,compareInventory,describeInventoryDiff,assertPublishableInventory} from '../tools/verify-kit.mjs';
 import {health,probePython} from '../src/health.js';
 async function fixture(t){const dir=await mkdtemp(join(tmpdir(),'offline-kit-'));t.after(()=>rm(dir,{recursive:true,force:true}));return dir;}
 test('offline health reports missing Python and permits local non-Office tools',async t=>{const dir=await fixture(t),templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);const r=await health({templateDir,outputDir,pythonPath:''});assert.equal(r.storage.ready,true);assert.equal(r.core_ready,true);assert.equal(r.office_ready,false);assert.equal(r.network_required,false);assert.equal((await probePython('python')).ready,false);});
 test('kit inventory rejects tampered, extra and missing files',async t=>{const dir=await fixture(t);await writeFile(join(dir,'plugin.tgz'),'sample');await writeFile(join(dir,'helper'),'test');const manifest={schema:1,package:'dsh-template-center',version:'0.1.0-alpha.4',files:await inventory(dir)};await writeFile(join(dir,'offline-manifest.json'),JSON.stringify(manifest));await verifyKit(dir,{integrityOnly:true});await writeFile(join(dir,'helper'),'changed');await assert.rejects(verifyKit(dir,{integrityOnly:true}),/integrity/);await writeFile(join(dir,'helper'),'test');await writeFile(join(dir,'extra'),'x');await assert.rejects(verifyKit(dir,{integrityOnly:true}),/integrity/);await rm(join(dir,'extra'));await rm(join(dir,'helper'));await assert.rejects(verifyKit(dir,{integrityOnly:true}),/integrity/);});
 test('kit inventory excludes manifest and uses relative paths',async t=>{const dir=await fixture(t);await mkdir(join(dir,'tools'));await writeFile(join(dir,'tools','helper'),'x');await writeFile(join(dir,'offline-manifest.json'),'{}');assert.deepEqual(Object.keys(await inventory(dir)),['tools/helper']);});
+
+test('reports missing dotfiles, unexpected files and modified content separately',async t=>{
+ const dir=await fixture(t);await mkdir(join(dir,'runtime','.bin'),{recursive:true});await writeFile(join(dir,'runtime','.bin','helper'),'dotfile');await writeFile(join(dir,'plugin.tgz'),'original');
+ const manifest={schema:1,package:'dsh-template-center',version:'0.1.0-alpha.6',files:await inventory(dir)};await writeFile(join(dir,'offline-manifest.json'),JSON.stringify(manifest));
+ await verifyKit(dir,{integrityOnly:true});
+ await rm(join(dir,'runtime','.bin','helper'));await writeFile(join(dir,'plugin.tgz'),'modified');await writeFile(join(dir,'extra.txt'),'extra');
+ const diff=compareInventory(manifest.files,await inventory(dir));
+ assert.deepEqual(diff,{missing:['runtime/.bin/helper'],extra:['extra.txt'],modified:['plugin.tgz']});
+ await assert.rejects(verifyKit(dir,{integrityOnly:true}),e=>e.message===describeInventoryDiff(diff)&&e.message.includes('MISSING (1)')&&e.message.includes('EXTRA (1)')&&e.message.includes('MODIFIED (1)'));
+});
+test('publishing allows pinned vendor dotfiles but rejects credentials and modified dotfiles',()=>{
+ const p='runtime/node/node_modules/npm/.npmrc';
+ assert.doesNotThrow(()=>assertPublishableInventory({[p]:'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}));
+ assert.throws(()=>assertPublishableInventory({[p]:'changed'}),/Unapproved hidden/);
+ assert.throws(()=>assertPublishableInventory({'runtime/.env':'secret'}),/Unapproved hidden/);
+});

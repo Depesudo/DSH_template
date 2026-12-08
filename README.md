@@ -1,12 +1,12 @@
 # DSH Template Center
 
-DSH 企业模板中心，当前版本 `0.1.0-alpha.5`（开发预览，尚未完成 DSH 实机验收）。不建设独立管理平台。插件提供搜索、详情、生成工具；随包附带本地浏览器管理工具，支持上传、分类、别名、版本归档与回滚。普通用户使用 DSH 对话，管理员维护模板，无需操作 Git。
+DSH 企业模板中心，当前版本 `0.1.0-alpha.6`（开发预览，尚未完成 DSH 实机验收）。不建设独立管理平台。插件提供搜索、详情、生成工具；随包附带本地浏览器管理工具，支持上传、分类、别名、版本归档与回滚。普通用户使用 DSH 对话，管理员维护模板，无需操作 Git。
 
 ## 快速开始
 
-**离线优先：** 整个插件和配套工具必须离线运行、同步版本发布。已支持功能不依赖外部服务；[ADR-0004](docs/decisions/ADR-0004.md) 要求完整 Windows x64 套件自带插件侧 Node、npm、pnpm、Python；目标机仅需兼容且可运行的 DSH、受支持 OS、系统 PowerShell 和浏览器。完全断网自然语言模型独立部署。当前是开发预览，Windows x64 自包含候选套件已通过 CI 构建及模拟安装，真实 DSH 断网实机仍待验收。Linux 当前只提供预装运行时预览。
+**离线优先：** 整个插件和配套工具必须离线运行、同步版本发布。已支持功能不依赖外部服务；[ADR-0004](docs/decisions/ADR-0004.md) 要求完整 Windows x64 套件自带插件侧 Node、npm、pnpm、Python；目标机仅需兼容且可运行的 DSH、受支持 OS、系统 PowerShell 和浏览器。完全断网自然语言模型独立部署。当前是开发预览，alpha.5 下载 ZIP 因上传过滤隐藏文件缺失 12 项，已撤回使用建议。alpha.6 修复分发管线并增加下载后二次校验；仅在新 CI 完整成功后使用，真实 DSH 实机仍待验收。Linux 当前只提供预装运行时预览。
 
-**下载候选套件：** [Windows x64 自包含预览 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/47980884873/artifacts/16132291717)（约 67.7 MB，需登录 GitHub）；[实机验收清单](docs/acceptance-windows.md)。不必自行构建。
+**候选套件：** [在 GitHub Actions 查找 alpha.6 成功运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0)，选择 Windows x64 self-contained preview。不要继续使用 alpha.5 Windows ZIP。详见 [实机验收清单](docs/acceptance-windows.md)。
 
 1. 如需从源码重新构建，技术管理员在联网 Windows x64 电脑运行 `tools/prepare-windows-runtime.ps1` 后按[离线构建与安装](docs/update-offline.md)运行 `npm run offline:build`；管线只有捆绑依赖检查和空 store 离线安装/调用通过后才交付套件。
 2. 将整套目录转拷到离线电脑；Windows 双击 `tools/install-offline.cmd`，Linux 执行 `sh tools/install-offline.sh` 并传 profile。Windows 完整包自动绑定 Python，仅配置模板和输出目录；Linux 预览仍配置本机 Python，使用 `template_health` 确认本地能力。

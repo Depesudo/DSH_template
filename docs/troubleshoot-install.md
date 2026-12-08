@@ -1,6 +1,6 @@
-# Windows 离线安装故障排查（alpha.5）
+# Windows 离线安装故障排查（alpha.5 / alpha.6）
 
-2026-12-08 收到现场反馈：双击 tools/install-offline.cmd 报错。尚未取得错误原文，根因未确认。既有 CI 成功仅证明模拟 DSH 与私有运行时、空缓存依赖安装通过；没有验证实际用户的 CMD 双击入口、下载文件 Zone.Identifier、企业执行策略、真实 DSH 位置和宿主安装流程。本次不改变原 alpha.5 安装包、插件版本或清单，也不宣称故障修复。
+2026-12-08 现场反馈 install-offline.cmd 报 Offline kit integrity verification failed。实际下载 artifact 16132291717 校验确认：2779 个清单文件中 12 个缺失、0 个额外、0 个修改。缺失均为 npm/pnpm 隐藏文件或隐藏目录下文件。GitHub upload-artifact@v4 默认排除隐藏文件，上传前测试未发现。安装拒绝正确，不是现场 DSH 或权限问题。alpha.5 Windows ZIP 不再使用；alpha.6 保留严格哈希检查、增加差异详情、只发布审查过的隐藏文件并对下载产物再次验收。CI 及真实宿主测试仍须分别通过。
 
 ## 首次失败先保留现场
 
@@ -19,4 +19,4 @@
 | DSH installation failed / EAI_AGAIN | 已到真实宿主安装阶段；需完整 DSH 报错，包括是否现有插件重复、内部 pnpm 是否仍尝试公网 registry。不要给隔离环境开放外网。 |
 | Access denied / file in use / cannot create directory | 核对当前账户的 LOCALAPPDATA 可写性、安全软件、已存在的持久版本和文件占用；不强行提权或删除旧版本。 |
 
-待取得日志后定位具体故障，新增针对性回归测试（包含真实 CMD 入口）并按需要发布新版本完整套件。不同内容不能覆盖同版本持久目录，不能只替换某一脚本破坏清单。更新代码、测试、使用说明、进度及变更记录同步提交。
+本次已定位 alpha.5 下载缺件；alpha.6 下载回验使用 CMD 预检。取得新版后请解压至全新目录，不与旧目录混合。若仍失败，提供 MISSING/EXTRA/MODIFIED 的差异明细。不同内容不能覆盖同版本持久目录，不能只替换某一脚本破坏清单。更新代码、测试、使用说明、进度及变更记录同步提交。

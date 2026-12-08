@@ -19,13 +19,53 @@ export async function inventory(dir){
     }else throw Error('Unsupported kit entry: '+key);
   }}await walk(dir);return out;
 }
+// Compare all paths and hashes, including dotfiles. Do not silently ignore extras.
+export function compareInventory(expected,actual){
+  return {
+    missing:Object.keys(expected).filter(k=>!Object.hasOwn(actual,k)).sort(),
+    extra:Object.keys(actual).filter(k=>!Object.hasOwn(expected,k)).sort(),
+    modified:Object.keys(expected).filter(k=>Object.hasOwn(actual,k)&&actual[k]!==expected[k]).sort()
+  };
+}
+export function describeInventoryDiff(diff){
+  const lines=['Offline kit integrity verification failed (missing, extra, or modified files)'];
+  for(const key of ['missing','extra','modified']){
+    lines.push(key.toUpperCase()+' ('+diff[key].length+')');
+    for(const p of diff[key].slice(0,40))lines.push('  '+JSON.stringify(p));
+    if(diff[key].length>40)lines.push('  ... '+(diff[key].length-40)+' more');
+  }
+  return lines.join('\n');
+}
+// Only approved dotfiles in the fixed public runtime distributions may be published.
+// The npm .npmrc is empty. Pin hashes, not just names; reject any new hidden file
+// until reviewed, rather than publishing arbitrary local credentials.
+const approvedHidden=Object.freeze({
+  "runtime/node/node_modules/npm/.npmrc":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "runtime/node/node_modules/npm/node_modules/node-gyp/.release-please-manifest.json":"7a8656f11b883202ccfb098d71acc1d213dd363b893511a862b252198aefad4e",
+  "runtime/node/node_modules/npm/node_modules/node-gyp/gyp/.release-please-manifest.json":"c0c392a01b5f0a4aa480a4051a89eb9f9bcaa87779cb1767686bbccbdea270ac",
+  "runtime/node/node_modules/npm/node_modules/qrcode-terminal/.travis.yml":"e50f9af5c07a5a88650a9158ae2d08efa073d286d4234bd4debd44bf0ad07b57",
+  "runtime/node/node_modules/npm/node_modules/sprintf-js/dist/.gitattributes":"5fe8be92b049e572e3f758d827c449428d5d0f4ca5dd0e01ba11de9825535b03",
+  "runtime/pnpm/dist/node_modules/.bin/node-gyp":"7ade586ad8b6ae33f45579a6bb70716b49b4cbb4d59f205c7e33d8dde1a42d58",
+  "runtime/pnpm/dist/node_modules/.bin/node-which":"69716fc5718966dd11967a1faaf9b659ba8d3b0091f27a7eb7bcae83e5ea20eb",
+  "runtime/pnpm/dist/node_modules/.bin/nopt":"041d194efbc6ac7750862934f9118408cf8302cb8a112d6a2f0870d74af04a1c",
+  "runtime/pnpm/dist/node_modules/.bin/semver":"3527ccc9575e274ffba83f74bf4980ac378c89b8b157366159dd2508a6d31dcd",
+  "runtime/pnpm/dist/node_modules/node-gyp/.release-please-manifest.json":"f88c6931d20e9023fe94321dadf4234f56b49bd4d48ff4fe9f13ccf5f7a4b5c4",
+  "runtime/pnpm/dist/node_modules/node-gyp/gyp/.release-please-manifest.json":"070c8bff5eef46612632151175413f1a9bd032ef55dfbb41c157446f71c8e893",
+  "runtime/pnpm/dist/node_modules/undici/lib/llhttp/.gitkeep":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+});
+export function assertPublishableInventory(files){
+  for(const [p,sha] of Object.entries(files)){
+    if(p.split('/').some(part=>part.startsWith('.'))&&(!Object.hasOwn(approvedHidden,p)||approvedHidden[p]!==sha))
+      throw Error('Unapproved hidden distribution file: '+JSON.stringify(p));
+  }
+}
 export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   dir=await realpath(dir);
   const mpath=join(dir,manifestName);if(!(await lstat(mpath)).isFile())throw Error('Invalid manifest');
   const manifest=JSON.parse(await readFile(mpath,'utf8'));
   if(manifest.schema!==1||manifest.package!=='dsh-template-center'||typeof manifest.version!=='string'||!manifest.files||typeof manifest.files!=='object'||!Object.hasOwn(manifest.files,'plugin.tgz'))throw Error('Invalid offline manifest');
-  const actual=await inventory(dir);const expected=Object.keys(manifest.files);
-  if(expected.length!==Object.keys(actual).length||expected.some(k=>!Object.hasOwn(actual,k)||actual[k]!==manifest.files[k]))throw Error('Offline kit integrity verification failed (missing, extra, or modified files)');
+  const actual=await inventory(dir);const diff=compareInventory(manifest.files,actual);
+  if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(describeInventoryDiff(diff));
   if(integrityOnly)return {manifest};
   if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('Offline kit OS/architecture mismatch');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
