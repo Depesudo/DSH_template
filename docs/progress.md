@@ -1,5 +1,9 @@
 # 开发进度
 
+### alpha.9 首轮 CI 修复
+
+run 48013289714 Linux 构建/回验成功，Windows PowerShell 语法门禁发现 install-offline.ps1 正则拼接损坏，真实宿主矩阵跳过。修复 Windows/Unix 脚本拼接并增加 Shell 语法门禁；尚未发布 alpha.9。
+
 ## 2026-12-08 | alpha.9 统一宿主兼容专项
 
 - alpha.7 现场已通过持久化和运行时校验，官方 Harness 内置 CLI 实际为 0.2.2-rc.5；DataElement 0.15.0 对应另一宿主 0.2.3-alpha.3，禁止混用。前序 alpha.8 构建仅为 DataElement 目标，不用于统一验收。

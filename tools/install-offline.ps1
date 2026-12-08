@@ -33,7 +33,16 @@ if ($Mode -eq 'HarnessCli') {
     if ($ConfirmTrustAndBackup) { $Profile='desktop' }
     else { $Profile=Read-Host 'Harness profile [desktop]'; if (-not $Profile) { $Profile='desktop' } }
   }
-  if ($Profile -notmatch '^[A-Za-z0-9_-]+
+  if ($Profile -notmatch '^[A-Za-z0-9_-]+$') { throw 'Invalid profile.' }
+  $launcher=Resolve-SelectedHarnessLauncher -DshCliPath $DshCliPath -Profile $Profile -NonInteractive:$ConfirmTrustAndBackup
+  Write-Host "Selected launcher: $launcher"
+  Write-Host "Selected Harness profile: $Profile"
+  if ($Profile -eq 'desktop') { Assert-HarnessStopped -Launcher $launcher }
+  $reported=(& $launcher --version | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0) { throw 'Selected launcher version check failed.' }
+  Assert-CompatibleHarnessVersion -Version $reported -Allowed @($manifest.harnessVersions) -Profile $Profile
+  Write-Host "Verified Harness version: $reported"
+}
 if (-not $ConfirmTrustAndBackup) {
   $answer = Read-Host 'Confirm trusted kit, intended host, external network disconnected and profile/templates backed up. Continue? (y/N)'
   if ($answer -ne 'y') { Write-Host 'Cancelled; no files changed.'; return }

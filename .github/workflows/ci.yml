@@ -97,6 +97,8 @@ jobs:
           python-version: '3.12'
       - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
       - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
+      - name: Validate shell entry points and host smoke syntax
+        run: sh -n tools/install-offline.sh && sh -n tools/start-admin.sh && node --check ci/upstream-host-smoke.mjs
       - name: Build preinstalled-runtime developer preview
         run: npm run offline:build -- --python-path "$(python -c 'import sys; print(sys.executable)')" --out dist/offline-kit
       - name: Upload candidate with all approved hidden runtime files
