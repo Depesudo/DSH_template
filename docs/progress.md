@@ -1,5 +1,12 @@
 # 开发进度
 
+
+### alpha.9 构建阶段验收（真实宿主矩阵仍未完成）
+
+- [CI run 48013592146](https://github.com/Depesudo/DSH_template/actions/runs/48013592146)（代码提交 ad96f75）：Windows 和 Linux 构建及上传后下载复验均成功，21/21 Node、8/8 Office、空 store 安装通过。Windows 实际 CMD 准备入口、rc.3/rc.5 CLI mock、未支持版本及普通 CLI 拒绝均通过。
+- 独立下载 Windows 候选 artifact 16146604218，2786 个清单文件全匹配，缺失/额外/修改/重复均为 0，67,718,927 bytes，SHA256 3afe346ba45f6d23312bd114812b14a9ee159cfd850c14db8b91abf6de39595a；插件 TGZ 版本与精确 engines.dsh 匹配。Linux artifact 16145004901 的 44 项全部匹配。当地 Node22 对打包插件追加参数拒绝和 client slot/配置 revision mock 测试通过（非真实宿主或浏览器）。
+- 三个实际发布 Harness npm 运行时的 Windows 矩阵正在准备上游依赖，最终 compatibility-gate 尚未通过。因此暂不发放此 Windows 候选包，不要求用户调试。实际 Electron GUI/DataElement native 及既有离线 profile 仍需独立验收。
+
 ### alpha.9 首轮 CI 修复
 
 run 48013289714 Linux 构建/回验成功，Windows PowerShell 语法门禁发现 install-offline.ps1 正则拼接损坏，真实宿主矩阵跳过。修复 Windows/Unix 脚本拼接并增加 Shell 语法门禁；尚未发布 alpha.9。
