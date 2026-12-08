@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-08 | 自包含离线交付设计（alpha.5 待开发）
+
+- 新增 ADR-0004：默认完整离线套件自带插件侧 Node、Python、依赖和配套工具，目标机不额外安装开发工具或手填运行时路径；兼容 DSH 本体及模型为独立前提。
+- alpha.4 GitHub Actions run 47977043253（commit f99f5df）：Ubuntu 作业成功；Windows 作业失败（14/15 Node 测试通过，binary copy 测试在 src/core.js load 报“不允许链接或越界路径”），未发布 Windows 套件。尚未定位根因，需复现并修复，保持路径安全限制。见 https://github.com/Depesudo/DSH_template/actions/runs/47977043253 。
+- 现有构建管线使用 --python-path，管理与安装工具仍调用系统 node。完整自包含套件尚未实现；本次仅更新设计、进度及操作说明，未修改运行代码、未构建新安装包，不新增版本标签。
+
 ## 2026-12-08 | 0.1.0-alpha.4：离线优先与配套工具
 
 - 已确认 ADR-0003：所有版本强制完整离线可用；依赖、管理工具、Office 渲染、安装和更新工具同步版本发布。Agentic/RAGFlow 暂缓不变。
