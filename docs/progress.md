@@ -1,5 +1,12 @@
 # 开发进度
 
+## 2026-12-08 | alpha.9 严格兼容门禁最终通过，指定 Windows 实机验收包
+
+- [CI run 48014552007](https://github.com/Depesudo/DSH_template/actions/runs/48014552007)，构建提交 `bae5eb08693e69ff3dc34f5e46a1a9d6a6ce7963`：六个作业全部成功（Windows 自包含、Linux 预装预览、三个真实上游 Harness 矩阵、compatibility-gate）。通过 npm --engine-strict 准备实际发布的 rc.3/rc.5（Node 24.9.0）及 alpha.3（Node 24.22.3）宿主；三个版本均记录 local TGZ CLI offline add、actual compatibility evaluator、actual Cordis plugin mount、native tool dispatch passed。
+- Windows 通过 PowerShell 语法、空 pnpm store + 不可达 registry 离线安装、真实 CMD 准备入口和持久私有运行时、移除传输目录、rc.3/rc.5 CLI 模拟及未知版本/普通 CLI 拒绝、上传后按 ID 下载与清单复验。Linux 下载后验证也通过。
+- 本轮唯一指定 Windows x64 自包含实机验收候选：[artifact 16146269067](https://github.com/Depesudo/DSH_template/actions/runs/48014552007/artifacts/16146269067)，67,720,068 bytes；CI 上传与下载记录一致的 ZIP SHA256：`c67cf6dce2a39332f393c306c47796f63944d040599d7bf129769e8044f91d23`。本次复核以 GitHub Actions 的实际日志和 artifact ID 为证据，未另行在本地下载解包；不要混用早期 alpha.9/alpha.8 包。
+- 兼容性开发门禁已通过，可以进入 [Windows 实机验收](acceptance-windows.md)，但仍非正式稳定版。DataElement Desktop 0.15.0 原生 GUI 安装、官方 Electron GUI、实际完全断网的现有企业 profile、配置界面、升级/回退与 Office/WPS 格式仍未实机验收。默认原生准备模式，官方 CLI 为明确选择的备选；禁止兼容豁免。Agentic/RAGFlow 继续暂缓。
+
 ### alpha.9 真实宿主矩阵及 Node 运行时门禁补强
 
 - CI 48013592146 三个实际发布 Harness 版本的本地 TGZ 离线安装、兼容性检查、真实工具注册和调用均通过；compatibility-gate 成功。但 alpha.3 宿主 npm 安装报告其 Node 要求 `^24.22.3 || >=26.13.1`，当时 CI 使用 24.9.0，故该轮只作为功能验证，不作为严格发布验收。
