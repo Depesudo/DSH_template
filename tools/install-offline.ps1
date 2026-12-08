@@ -1,6 +1,6 @@
-# Prepare the verified self-contained kit for DSH Desktop's native Plugin Manager.
-# This script does not search for or invoke dsh.cmd. Desktop owns plugin installation.
-param([string]$InstallRoot, [switch]$VerifyOnly, [switch]$ConfirmTrustAndBackup, [string]$DesktopExePath)
+# Verify and retain the kit. Native Plugin Manager is the safe default for both desktop products.
+# Optional CLI mode uses only the explicitly selected trusted launcher.
+param([string]$InstallRoot, [switch]$VerifyOnly, [switch]$ConfirmTrustAndBackup, [ValidateSet('Native','HarnessCli')][string]$Mode, [string]$Profile, [string]$DshCliPath)
 $ErrorActionPreference = 'Stop'
 $kit = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $node = Join-Path $kit 'runtime\node\node.exe'
@@ -8,12 +8,34 @@ if (-not (Test-Path -LiteralPath $node -PathType Leaf)) { throw 'Private Node mi
 & $node (Join-Path $kit 'tools\verify-kit.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Offline kit preflight failed. Do not prepare or install.' }
 $manifest = Get-Content -Raw (Join-Path $kit 'offline-manifest.json') | ConvertFrom-Json
-if ($manifest.kind -ne 'self-contained' -or $manifest.dsh -ne '0.2.3-alpha.3' -or $manifest.desktop.product -ne 'DSH Desktop' -or $manifest.desktop.version -ne '0.15.0') {
-  throw 'This package targets DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3. Use a matching complete kit.'
+if ($manifest.kind -ne 'self-contained') { throw 'Use the complete Windows x64 kit.' }
+if ($VerifyOnly) { Write-Host 'Self-contained kit preflight passed.'; return }
+. (Join-Path $PSScriptRoot 'host-selection.ps1')
+foreach ($found in @(Get-DataElementDesktop)) { Write-Host ("DataElement Desktop: "+$found.Version+" | "+$found.Path+" | supported="+$found.Supported) }
+foreach ($found in @(Get-HarnessLaunchers)) { Write-Host ("DeepSeek Harness launcher: "+$found) }
+Write-Host ('Supported Harness versions: '+($manifest.harnessVersions -join ', '))
+if (-not $Mode) {
+  if ($DshCliPath -or $Profile) { $Mode='HarnessCli' }
+  elseif ($ConfirmTrustAndBackup) { $Mode='Native' }
+  else {
+    Write-Host '1. Prepare local package for native Plugins page (both desktop products; recommended)'
+    Write-Host '2. Install with selected DeepSeek Harness CLI (NOT DataElement Desktop)'
+    $choice=Read-Host 'Choose 1 or 2 [1]'
+    if (-not $choice -or $choice -eq '1') { $Mode='Native' }
+    elseif ($choice -eq '2') { $Mode='HarnessCli' }
+    else { throw 'Invalid installation mode; no files changed.' }
+  }
 }
-if ($VerifyOnly) { Write-Host 'Self-contained DSH Desktop kit preflight passed.'; return }
+if ($Mode -eq 'Native' -and ($DshCliPath -or $Profile)) { throw 'Native mode does not accept a CLI path or profile.' }
+$launcher = $null
+if ($Mode -eq 'HarnessCli') {
+  if (-not $Profile) {
+    if ($ConfirmTrustAndBackup) { $Profile='desktop' }
+    else { $Profile=Read-Host 'Harness profile [desktop]'; if (-not $Profile) { $Profile='desktop' } }
+  }
+  if ($Profile -notmatch '^[A-Za-z0-9_-]+
 if (-not $ConfirmTrustAndBackup) {
-  $answer = Read-Host 'Confirm this kit came from the trusted project release and DSH profile/templates are backed up. Prepare for offline install? (y/N)'
+  $answer = Read-Host 'Confirm trusted kit, intended host, external network disconnected and profile/templates backed up. Continue? (y/N)'
   if ($answer -ne 'y') { Write-Host 'Cancelled; no files changed.'; return }
 }
 if (-not $InstallRoot) { $InstallRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center\versions' }
@@ -47,37 +69,30 @@ if ($LASTEXITCODE -ne 0) { throw 'Persistent kit verification failed.' }
 $packagePath = Join-Path $dest 'plugin.tgz'
 if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Persistent plugin.tgz is missing.' }
 
-if (-not $DesktopExePath) {
-  $running = Get-Process -Name 'DSH Desktop' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($running) { try { $DesktopExePath = $running.Path } catch {} }
-}
-if (-not $DesktopExePath -and $env:ProgramFiles) {
-  $candidate = Join-Path $env:ProgramFiles 'DSH Desktop\DSH Desktop.exe'
-  if (Test-Path -LiteralPath $candidate -PathType Leaf) { $DesktopExePath = $candidate }
-}
-if ($DesktopExePath -and (Test-Path -LiteralPath $DesktopExePath -PathType Leaf)) {
-  $desktopVersion = (Get-Item -LiteralPath $DesktopExePath).VersionInfo.ProductVersion
-  Write-Host "Detected DSH Desktop: $desktopVersion ($DesktopExePath)"
-  if ($desktopVersion -notmatch '^0\.15\.0(?:\.0)?$') {
-    Write-Warning 'This kit is built for DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3. The native Plugin Manager will enforce compatibility.'
+if ($Mode -eq 'HarnessCli') {
+  $nodeDir = Join-Path $dest 'runtime\node'
+  $settings=@{Path="$nodeDir;$env:Path";npm_config_offline='true';npm_config_registry='http://127.0.0.1:9/';npm_config_fetch_retries='0';npm_config_audit='false';npm_config_fund='false';COREPACK_ENABLE_NETWORK='0'}
+  $previous=@{}
+  try {
+    foreach ($key in $settings.Keys) { $previous[$key]=[Environment]::GetEnvironmentVariable($key,'Process'); [Environment]::SetEnvironmentVariable($key,$settings[$key],'Process') }
+    if ($Profile -eq 'desktop') { Assert-HarnessStopped -Launcher $launcher }
+    $reportedAgain=(& $launcher --version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $reportedAgain -cne $reported) { throw 'Host version changed after selection; stop and retry.' }
+    & $launcher plugin --profile $Profile add $packagePath --offline
+    if ($LASTEXITCODE -ne 0) { throw 'Host installation failed. Keep the backup and kit; inspect host logs. Do not enable external network or grant version exemptions.' }
+  } finally {
+    foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
   }
+  Write-Host 'Selected Harness CLI returned success. Reopen the same host, enable the plugin and run template_health.'
 } else {
-  Write-Warning 'DSH Desktop executable was not auto-detected. The kit is prepared, but install it only into DSH Desktop 0.15.0.'
+  Write-Host 'OFFLINE KIT PREPARED ONLY. No DSH profile was modified.'
+  Write-Host "Plugin package (local absolute path): $packagePath"
+  Write-Host 'Open the intended Desktop application. In its Plugins page choose Add Plugin and paste the exact local package path.'
+  Write-Host 'The Plugins page, not the read-only Settings plugin list, is the standard Harness installation entry.'
+  Write-Host 'Alternatively use plugin_manager install_bundle with the same absolute target in a standard Agent session if available.'
+  Write-Host 'Keep external network disconnected; native host UI/manager may probe registry or require existing profile dependency caches.'
+  Write-Host 'Do not approve unknown build scripts or grant version exemptions. Follow the native activation/restart result.'
 }
-
-Write-Host ''
-Write-Host 'OFFLINE KIT PREPARED. No DSH CLI was invoked and no profile was modified.'
-Write-Host "Plugin package (local absolute path): $packagePath"
-Write-Host ''
-Write-Host 'Recommended zero-registry-probe method: in DSH Desktop, ask the agent to call its built-in plugin_manager tool:'
-Write-Host '  action = install_bundle'
-Write-Host ('  target = "' + $packagePath + '"')
-Write-Host '  enabled = true'
-Write-Host 'Approve the plugin-management operation if DSH asks. Do not approve unknown dependency scripts without reviewing them.'
-Write-Host ''
-Write-Host 'UI alternative: Settings > Plugin Management > Add Plugin; enter the same local absolute path.'
-Write-Host 'The Plugin Manager installs into the currently selected Desktop profile. It may report restart-required; follow the Desktop restart prompt.'
-Write-Host ''
 Write-Host "Persistent kit: $dest"
 Write-Host "Management tool: $(Join-Path $dest 'tools\start-admin.cmd')"
-Write-Host 'After successful plugin installation and a template_health check, the original transfer ZIP/extracted folder may be removed. Keep the persistent version directory.'
+Write-Host 'After successful native plugin installation and template_health, remove the original transfer copy only. Keep the persistent version directory.'

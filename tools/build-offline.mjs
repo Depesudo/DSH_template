@@ -6,12 +6,14 @@ import {inventory,verifyKit,assertPublishableInventory} from './verify-kit.mjs';
 import {verifyPackage,run} from './verify-package.mjs';
 import {probePython} from '../src/health.js';
 import {relocateKit} from './relocate-kit.mjs';
+import {harnessVersions,harnessRange,desktopTargets} from './compatibility.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 let stage,stagedRuntime;
 try{
   const args=process.argv.slice(2),opt={};
   while(args.length){const key=args.shift();if(!['--out','--python-dir','--python-exe','--python-path','--pnpm-cli','--node-dir','--runtime-record'].includes(key)||!args[0]||args[0].startsWith('--')||Object.hasOwn(opt,key))throw Error('Invalid arguments: '+key);opt[key]=args.shift();}
   const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+  if(pkg.engines.dsh!==harnessRange)throw Error('Plugin compatibility matrix and package engines.dsh disagree');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Use Node.js >=24.9.0 on the matching build OS/architecture');
   if(!process.env.npm_execpath)throw Error('Run via npm run offline:build');
   const npm=(a,options={})=>run(process.execPath,[process.env.npm_execpath,...a],{cwd:root,...options});
@@ -75,7 +77,7 @@ try{
   if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));if(JSON.stringify(Object.entries(packedRuntime).sort())!==JSON.stringify(Object.entries(expected).sort()))throw Error('Embedded Python content differs from verified runtime');}
   for(const name of ['admin.js','admin','src','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
-  const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,desktop:{product:'DSH Desktop',version:'0.15.0'},node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
+  const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,harnessVersions,desktopTargets,node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
   assertPublishableInventory(manifest.files);
   await writeFile(join(kit,'offline-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
   await verifyKit(kit,{pythonPath});

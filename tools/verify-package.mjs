@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {harnessRange} from './compatibility.mjs';
 export function run(exe,args,options={}){
   const p=spawnSync(exe,args,{encoding:'utf8',maxBuffer:8*1024*1024,timeout:180000,windowsHide:true,...options});
   if(p.error||p.status!==0)throw Error('Command failed: '+args.slice(0,3).join(' ')+'\n'+String(p.error?.message??p.stderr??'')+'\n'+String(p.stdout??''));
@@ -19,7 +20,7 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     run(nodeExe,[pnpmCli,'--dir',project,'--store-dir',store,'--offline','--ignore-scripts','add',resolve(tgz)],{env,cwd:project});
     const installed=join(project,'node_modules','dsh-template-center');
     const packageManifest=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
-    assert.equal(packageManifest.engines?.dsh,'0.2.3-alpha.3','Plugin must target DSH Desktop 0.15.0 bundled Harness');
+    assert.equal(packageManifest.engines?.dsh,harnessRange,'Packed plugin must match the explicit compatibility matrix');
     const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
     const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
     const configValue=Config({templateDir,outputDir,pythonPath:bundledPython?'':pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);

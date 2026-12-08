@@ -33,8 +33,51 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Persistent kit failed after transfer directory was removed.' }
   if (($output + $packagePath) -match 'dsh\.cmd|Get-Command dsh') { throw 'Installer must not require a dsh CLI.' }
   Write-Host 'Public CMD kit preparation, persistent private runtime, no system DSH/Node/Python, and transfer removal passed.'
-  Write-Host "Local tarball prepared for DSH Desktop Plugin Manager: $packagePath"
+  Write-Host "Local tarball prepared for native Plugin Manager: $packagePath"
+  # Both products may be installed. Native preparation must never execute a CLI.
+  $bin=Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\cli\bin'
+  New-Item -ItemType Directory -Force -Path $bin | Out-Null
+  $launcher=Join-Path $bin 'dsh.cmd'
+  $env:DSH_COMPAT_TEST_LOG=Join-Path $root 'cli-calls.txt'
+  $mock=@'
+@echo off
+if "%~1"=="--version" (echo __VERSION__& exit /b 0)
+if not "%~1"=="plugin" exit /b 21
+if not "%~2"=="--profile" exit /b 22
+if not "%~3"=="desktop" exit /b 23
+if not "%~4"=="add" exit /b 24
+if not exist "%~5" exit /b 25
+if not "%~6"=="--offline" exit /b 26
+if not "%npm_config_offline%"=="true" exit /b 27
+>"%DSH_COMPAT_TEST_LOG%" echo %~5
+exit /b 0
+'@
+  Set-Content -LiteralPath $launcher -Value ($mock.Replace('__VERSION__','0.2.2-rc.5')) -Encoding Ascii
+  & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode Native -InstallRoot (Join-Path $env:LOCALAPPDATA 'test-versions') -ConfirmTrustAndBackup
+  if (Test-Path -LiteralPath $env:DSH_COMPAT_TEST_LOG) { throw 'Native mode unexpectedly invoked CLI.' }
+  . (Join-Path $versionDir 'tools\host-selection.ps1')
+  $discovered=@(Get-HarnessLaunchers)
+  if ($launcher -notin $discovered) { throw 'Expected bundled CLI was not discovered.' }
+  foreach ($v in @('0.2.2-rc.3','0.2.2-rc.5')) {
+    Set-Content -LiteralPath $launcher -Value ($mock.Replace('__VERSION__',$v)) -Encoding Ascii
+    & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode HarnessCli -Profile desktop -DshCliPath $launcher -InstallRoot (Join-Path $env:LOCALAPPDATA 'test-versions') -ConfirmTrustAndBackup
+    if (-not (Test-Path -LiteralPath $env:DSH_COMPAT_TEST_LOG) -or (Get-Content -Raw -LiteralPath $env:DSH_COMPAT_TEST_LOG).Trim() -ne $packagePath) { throw "CLI mock did not receive persistent package on $v" }
+    Remove-Item -LiteralPath $env:DSH_COMPAT_TEST_LOG
+  }
+  foreach ($v in @('0.2.2-rc.4','0.2.2-rc.50','0.2.3-alpha.3','0.3.0')) {
+    Set-Content -LiteralPath $launcher -Value ($mock.Replace('__VERSION__',$v)) -Encoding Ascii
+    $rejected=$false
+    try { & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode HarnessCli -Profile desktop -DshCliPath $launcher -InstallRoot (Join-Path $root 'must-not-create') -ConfirmTrustAndBackup } catch { if ($_.Exception.Message -notmatch 'Unsupported Harness version|official desktop CLI path') { throw }; $rejected=$true }
+    if (-not $rejected -or (Test-Path -LiteralPath $env:DSH_COMPAT_TEST_LOG) -or (Test-Path -LiteralPath (Join-Path $root 'must-not-create'))) { throw "Incompatible desktop version not safely blocked: $v" }
+  }
+  $ordinary=Join-Path $root 'dsh.cmd'
+  Set-Content -LiteralPath $ordinary -Value ($mock.Replace('__VERSION__','0.2.2-rc.5')) -Encoding Ascii
+  $rejected=$false
+  try { Resolve-SelectedHarnessLauncher -DshCliPath $ordinary -Profile desktop -NonInteractive | Out-Null } catch { $rejected=$true }
+  if (-not $rejected) { throw 'Ordinary CLI accepted for desktop profile.' }
+  Write-Host 'Native preparation does not invoke CLI; selected rc.3/rc.5 CLI, unknown version rejection and ordinary CLI rejection passed (mock).'
 } finally {
+  Remove-Item Env:\DSH_COMPAT_TEST_LOG -ErrorAction SilentlyContinue
   $env:Path = $originalPath
   $env:LOCALAPPDATA = $originalLocalAppData
   Remove-Item -LiteralPath $root -Recurse -Force

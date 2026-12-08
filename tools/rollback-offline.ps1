@@ -12,6 +12,9 @@ if (-not $Version) { $Version = Read-Host 'Version to restore' }
 if ($Version -notmatch '^0\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw 'Invalid version.' }
 $dir = Join-Path $root $Version
 if (-not (Test-Path -LiteralPath $dir -PathType Container)) { throw 'Retained version not found.' }
+$current = Get-Content -Raw (Join-Path (Join-Path $PSScriptRoot '..') 'offline-manifest.json') | ConvertFrom-Json
+$previous = Get-Content -Raw (Join-Path $dir 'offline-manifest.json') | ConvertFrom-Json
+if ($previous.dsh -cne $current.dsh) { throw 'Retained kit has a different host compatibility declaration. Review it separately; do not bypass host compatibility.' }
 $node = Join-Path $dir 'runtime\node\node.exe'
 if (-not (Test-Path -LiteralPath $node -PathType Leaf)) { throw 'Retained private Node is missing.' }
 & $node (Join-Path $dir 'tools\verify-kit.mjs')

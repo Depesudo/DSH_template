@@ -5,6 +5,7 @@ import {join,resolve,dirname,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {probePython} from '../src/health.js';
+import {assertCompatibility} from './compatibility.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const manifestName='offline-manifest.json';
 export async function inventory(dir){
@@ -64,10 +65,13 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   const mpath=join(dir,manifestName);if(!(await lstat(mpath)).isFile())throw Error('Invalid manifest');
   const manifest=JSON.parse(await readFile(mpath,'utf8'));
   if(manifest.schema!==1||manifest.package!=='dsh-template-center'||typeof manifest.version!=='string'||!manifest.files||typeof manifest.files!=='object'||!Object.hasOwn(manifest.files,'plugin.tgz'))throw Error('Invalid offline manifest');
-  if(manifest.dsh!=='0.2.3-alpha.3'||manifest.desktop?.product!=='DSH Desktop'||manifest.desktop?.version!=='0.15.0')throw Error('This kit targets DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3; use a matching package.');
+  assertCompatibility(manifest);
+  if(!/^0\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(manifest.version))throw Error('Invalid kit version');
   const actual=await inventory(dir);const diff=compareInventory(manifest.files,actual);
   if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(describeInventoryDiff(diff));
   if(integrityOnly)return {manifest};
+  const pkg=JSON.parse(await readFile(join(dir,'package.json'),'utf8'));
+  if(pkg.name!==manifest.package||pkg.version!==manifest.version||pkg.engines?.dsh!==manifest.dsh)throw Error('Kit package metadata disagrees with compatibility manifest');
   if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('Offline kit OS/architecture mismatch');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
   if(manifest.kind==='self-contained'){
@@ -97,5 +101,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   while(args.length){const key=args.shift();if(key==='--python'){pythonPath=args.shift();if(!pythonPath||!isAbsolute(pythonPath))throw Error('--python requires an absolute executable path');}else if(key==='--integrity-only')integrityOnly=true;else throw Error('Unknown argument: '+key);}
   const result=await verifyKit(root,{pythonPath,integrityOnly});
   console.log('Offline kit integrity OK: '+result.manifest.version);
-  if(!integrityOnly)console.log('DSH Desktop target: '+result.manifest.desktop.version+' / Harness '+result.manifest.dsh+'\n'+(result.manifest.kind==='self-contained'?'Embedded Python automatically selected by installed plugin: ':'Set plugin pythonPath: ')+result.pythonPath+' (Python '+result.pythonVersion+')');
+  if(!integrityOnly)console.log('Supported Harness versions: '+result.manifest.harnessVersions.join(', ')+'\n'+(result.manifest.kind==='self-contained'?'Embedded Python automatically selected by installed plugin: ':'Set plugin pythonPath: ')+result.pythonPath+' (Python '+result.pythonVersion+')');
 }catch(e){console.error(e.message);process.exitCode=1;}}

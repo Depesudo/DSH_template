@@ -5,6 +5,8 @@ permissions:
 jobs:
   windows-self-contained:
     runs-on: windows-latest
+    outputs:
+      artifact-id: ${{ steps.upload_windows.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,14 +30,14 @@ jobs:
           $r = Join-Path $PWD 'dist\windows-runtime'
           npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\python" --runtime-record "$r\runtime-provenance.json" --out dist/offline-kit
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify native Desktop Plugin Manager preparation without any external DSH CLI
+      - name: Verify native preparation and selected CLI compatibility matrix
         shell: powershell
         run: .\test\windows_installer_smoke.ps1 -Kit (Join-Path $PWD 'dist\offline-kit')
       - name: Upload candidate with all approved hidden runtime files
         id: upload_windows
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.8-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-0.1.0-alpha.9-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -101,7 +103,7 @@ jobs:
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.8-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-alpha.9-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -145,3 +147,49 @@ jobs:
         run: |
           cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
           node dist/downloaded-kit/tools/verify-kit.mjs --python "$(python -c 'import sys; print(sys.executable)')"
+
+  upstream-harness:
+    needs: windows-self-contained
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        harness: ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.9.0'
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.windows-self-contained.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/compat-kit/
+      - name: Verify candidate before host compatibility test
+        shell: powershell
+        run: |
+          & cmd.exe /d /c 'call dist\compat-kit\tools\check-offline.cmd < nul'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare exact published upstream Harness on connected CI host
+        shell: powershell
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          $hostDir=Join-Path $env:RUNNER_TEMP 'upstream-harness'
+          New-Item -ItemType Directory -Force -Path $hostDir | Out-Null
+          Set-Content -LiteralPath (Join-Path $hostDir 'package.json') -Encoding Ascii -Value '{"name":"dsh-compat-host","version":"1.0.0","private":true}'
+          npm install --prefix "$hostDir" --no-audit --no-fund --save-exact "@deepseek-ai/dsh@$env:HARNESS_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Real Harness package manager and actual tool registration and invocation
+        shell: powershell
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          node ci/upstream-host-smoke.mjs (Join-Path $env:RUNNER_TEMP 'upstream-harness') (Join-Path $PWD 'dist\compat-kit') $env:HARNESS_VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  compatibility-gate:
+    needs: [windows-self-contained, linux-preinstalled-preview, upstream-harness]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All three exact upstream Harness compatibility jobs and artifact checks passed. Desktop GUI field acceptance remains separate."
