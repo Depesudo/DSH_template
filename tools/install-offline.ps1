@@ -80,7 +80,7 @@ if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Persiste
 
 if ($Mode -eq 'HarnessCli') {
   $nodeDir = Join-Path $dest 'runtime\node'
-  $settings=@{Path="$nodeDir;$env:Path";npm_config_offline='true';npm_config_registry='http://127.0.0.1:9/';npm_config_fetch_retries='0';npm_config_audit='false';npm_config_fund='false';COREPACK_ENABLE_NETWORK='0'}
+  $settings=@{Path="$env:Path;$nodeDir";npm_config_offline='true';npm_config_registry='http://127.0.0.1:9/';npm_config_fetch_retries='0';npm_config_audit='false';npm_config_fund='false';COREPACK_ENABLE_NETWORK='0'}
   $previous=@{}
   try {
     foreach ($key in $settings.Keys) { $previous[$key]=[Environment]::GetEnvironmentVariable($key,'Process'); [Environment]::SetEnvironmentVariable($key,$settings[$key],'Process') }

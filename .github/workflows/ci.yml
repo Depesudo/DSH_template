@@ -157,12 +157,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        harness: ['0.2.2-rc.3', '0.2.2-rc.5', '0.2.3-alpha.3']
+        include:
+          - harness: '0.2.2-rc.3'
+            node: '24.9.0'
+          - harness: '0.2.2-rc.5'
+            node: '24.9.0'
+          - harness: '0.2.3-alpha.3'
+            node: '24.22.3'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.9.0'
+          node-version: ${{ matrix.node }}
       - uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ needs.windows-self-contained.outputs.artifact-id }}
@@ -181,7 +187,7 @@ jobs:
           $hostDir=Join-Path $env:RUNNER_TEMP 'upstream-harness'
           New-Item -ItemType Directory -Force -Path $hostDir | Out-Null
           Set-Content -LiteralPath (Join-Path $hostDir 'package.json') -Encoding Ascii -Value '{"name":"dsh-compat-host","version":"1.0.0","private":true}'
-          npm install --prefix "$hostDir" --no-audit --no-fund --save-exact "@deepseek-ai/dsh@$env:HARNESS_VERSION"
+          npm install --prefix "$hostDir" --engine-strict --no-audit --no-fund --save-exact "@deepseek-ai/dsh@$env:HARNESS_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Real Harness package manager and actual tool registration and invocation
         shell: powershell

@@ -24,7 +24,7 @@ const env={...process.env,DSH_HOME:home,npm_config_offline:'true',npm_config_reg
 if(process.platform==='win32'){
   const oldPath=Object.entries(process.env).find(([k])=>k.toLowerCase()==='path')?.[1]??'';
   for(const key of Object.keys(env))if(key.toLowerCase()==='path')delete env[key];
-  env.Path=localNode+delimiter+oldPath;
+  env.Path=oldPath+delimiter+localNode;
 }
 function cliRun(args){
   const p=spawnSync(process.execPath,[cli,...args],{cwd:dir,env,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024,windowsHide:true});
