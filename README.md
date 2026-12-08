@@ -17,6 +17,7 @@ DSH 企业模板中心，当前版本 `0.1.0-alpha.5`（开发预览，尚未完
 |---|---|
 | [开发方案与版本路线](docs/architecture.md) | 模块架构、后续版本、验收门槛 |
 | [开发进度与测试](docs/progress.md) | 实际完成、测试和阻塞 |
+| [Windows 安装排错](docs/troubleshoot-install.md) | 实机报错诊断（含独立只读工具） |
 | [Windows 实机验收清单](docs/acceptance-windows.md) | 普通用户验收步骤、结果记录 |
 | [操作手册](docs/user-guide.md) | 安装、管理、生成与排错 |
 | [更新及离线部署](docs/update-offline.md) | 更新、备份、未来管线及离线限制 |

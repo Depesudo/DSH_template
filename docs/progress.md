@@ -1,5 +1,9 @@
 # 开发进度
 
+### 2026-12-08 | alpha.5 实机安装异常（待定位）
+
+现场反馈 install-offline.cmd 运行报错，尚无错误原文。检查确认 CI 直接调用 PS1 + mock DSH，没有覆盖用户双击 CMD 与真实宿主/企业执行策略。新增独立只读 support/diagnose-install.cmd 和 [排错说明](troubleshoot-install.md)，不修改既有候选套件和版本。诊断工具尚未在用户 Windows 环境验证。待现场错误文字后确定根因、修复及回归。
+
 ## 2026-12-08 | 0.1.0-alpha.5：Windows 自包含离线交付开发预览
 
 - ADR-0004：Windows x64 默认完整包自带私有 Node/npm/pnpm/Python；Linux 完整包尚待开发。无额外系统开发工具、无需手工 Python 路径。
