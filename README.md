@@ -4,9 +4,11 @@ DSH 企业模板中心，当前版本 `0.1.0-alpha.5`（开发预览，尚未完
 
 ## 快速开始
 
-**离线优先：** 整个插件和配套工具必须离线运行、同步版本发布。已支持功能不依赖外部服务；[ADR-0004](docs/decisions/ADR-0004.md) 要求完整 Windows x64 套件自带插件侧 Node、npm、pnpm、Python；目标机仅需兼容且可运行的 DSH、受支持 OS、系统 PowerShell 和浏览器。完全断网自然语言模型独立部署。当前是开发预览，完整 Windows 构建及真实 DSH 尚待验证。Linux 当前只提供预装运行时预览。
+**离线优先：** 整个插件和配套工具必须离线运行、同步版本发布。已支持功能不依赖外部服务；[ADR-0004](docs/decisions/ADR-0004.md) 要求完整 Windows x64 套件自带插件侧 Node、npm、pnpm、Python；目标机仅需兼容且可运行的 DSH、受支持 OS、系统 PowerShell 和浏览器。完全断网自然语言模型独立部署。当前是开发预览，Windows x64 自包含候选套件已通过 CI 构建及模拟安装，真实 DSH 断网实机仍待验收。Linux 当前只提供预装运行时预览。
 
-1. 技术管理员在联网 Windows x64 电脑运行 `tools/prepare-windows-runtime.ps1` 后按[离线构建与安装](docs/update-offline.md)运行 `npm run offline:build`；管线只有捆绑依赖检查和空 store 离线安装/调用通过后才交付套件。
+**下载候选套件：** [Windows x64 自包含预览 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/47980884873/artifacts/16132291717)（约 67.7 MB，需登录 GitHub）；[实机验收清单](docs/acceptance-windows.md)。不必自行构建。
+
+1. 如需从源码重新构建，技术管理员在联网 Windows x64 电脑运行 `tools/prepare-windows-runtime.ps1` 后按[离线构建与安装](docs/update-offline.md)运行 `npm run offline:build`；管线只有捆绑依赖检查和空 store 离线安装/调用通过后才交付套件。
 2. 将整套目录转拷到离线电脑；Windows 双击 `tools/install-offline.cmd`，Linux 执行 `sh tools/install-offline.sh` 并传 profile。Windows 完整包自动绑定 Python，仅配置模板和输出目录；Linux 预览仍配置本机 Python，使用 `template_health` 确认本地能力。
 3. 双击持久版本目录中的 `tools/start-admin.cmd` 或 Linux `sh tools/start-admin.sh`，在本机浏览器维护模板；不需要独立管理平台或在线浏览器资源。
 4. DSH 对话使用 `{{field}}` 占位符生成文档。PDF 仅原样复制。安装及工具说明见[使用手册](docs/user-guide.md)。当前版本仍为开发预览，真实 DSH 完全断网验收待完成；普通 npm pack 不应被称为完整离线套件。
@@ -15,6 +17,7 @@ DSH 企业模板中心，当前版本 `0.1.0-alpha.5`（开发预览，尚未完
 |---|---|
 | [开发方案与版本路线](docs/architecture.md) | 模块架构、后续版本、验收门槛 |
 | [开发进度与测试](docs/progress.md) | 实际完成、测试和阻塞 |
+| [Windows 实机验收清单](docs/acceptance-windows.md) | 普通用户验收步骤、结果记录 |
 | [操作手册](docs/user-guide.md) | 安装、管理、生成与排错 |
 | [更新及离线部署](docs/update-offline.md) | 更新、备份、未来管线及离线限制 |
 | [ADR-0001](docs/decisions/ADR-0001.md) | Agentic/RAGFlow 暂缓接入，未来待定 |

@@ -2,6 +2,10 @@
 
 按 [ADR-0003](decisions/ADR-0003.md) 和 [ADR-0004](decisions/ADR-0004.md)，Windows x64 完整套件自带插件侧 Node/npm/pnpm/Python 和安装、校验、诊断、管理及渲染工具。无需目标机另装开发工具、手动配置 PATH 或 Python。DSH 0.2.2-rc.3（已经可运行）、受支持 Windows x64、系统 PowerShell、浏览器为宿主前提；完全断网自然语言交互另需本地模型。Linux 当前仅预装型开发预览。禁止在隔离电脑下载依赖；Agentic/RAGFlow 暂缓。
 
+## 已构建候选包
+
+[Windows x64 alpha.5 自包含候选套件](https://github.com/Depesudo/DSH_template/actions/runs/47980884873/artifacts/16132291717) 已通过 [CI](https://github.com/Depesudo/DSH_template/actions/runs/47980884873)：空缓存模拟安装、工具调用、私有运行时重定位和 mock DSH 安装通过；实际 DSH 尚未验收。普通用户下载并按 [实机验收清单](acceptance-windows.md) 执行，无需源码构建。
+
 ## 1. 联网 Windows x64 构建（技术管理员）
 
 当前固定 Node 24.9.0、Python 3.12.10 embeddable 和 pnpm 11.28.5 为兼容测试版本，正式发布须另行安全审查。联网构建机需 Git、Node >=24.9.0/npm、系统 tar、PowerShell，官方分发域名可达。以下在 PowerShell 执行：

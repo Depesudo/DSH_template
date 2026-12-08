@@ -6,6 +6,8 @@
 - alpha.4 CI runs 47977043253/47979646335：Linux 通过，Windows 14/15，binary copy 路径检查失败；alpha.5 已修改根目录 canonicalization、逐段链接检查及路径比较，新增回归。
 - 已实现 Windows 官方运行时准备、捆绑 Python 入 TGZ、自动定位、私有 Node/npm/pnpm、持久版本目录、安装/诊断/管理/回退入口；增加完整包 CI、空缓存验证、限制 PATH 的 mock host 验证、删除传输目录后校验。
 - 本地 Linux Node 22.16.0：16/16 Node 测试；Python 3.13.5：8/8 Office 单元、3/3 真实文件重读。尚未在 Windows 执行 PowerShell、官方运行时下载/签名校验、捆绑构建及 mock host 测试；以本版本 CI 结果为准。
+- **CI 复核（2026-12-08）：** [run 47980884873](https://github.com/Depesudo/DSH_template/actions/runs/47980884873)（代码提交 d22d7e0）Windows x64 自包含与 Linux 预装型两个作业均成功；Windows 16/16 Node、8/8 Office 单元测试通过，空 pnpm store + offline + 不可达 registry 的包安装、入口及工具调用通过；私有运行时重定位、限制 PATH 的 mock DSH 安装、删除传输目录后持久套件诊断通过。Windows 路径回归通过。已上传 [Windows 候选套件](https://github.com/Depesudo/DSH_template/actions/runs/47980884873/artifacts/16132291717)（67,684,111 bytes；归档 SHA256 b264eb8333dbd645434a84beab3dcce55c39b8869b6a0609fe0aadd7d69300cd）。Linux 仍不是自包含套件。
+- 自动化开发验证由开发侧负责；真实 DSH 宿主与现场环境由用户按 [Windows 实机验收清单](acceptance-windows.md) 进行。未宣称真实宿主、完全断网、Office/WPS 视觉或升级回退通过。
 - 真实 DSH 断网安装、重启、升级/回退、管理浏览器点击及 Office/WPS 视觉比对仍待实机；CI 模拟并非正式验收。依赖解析锁、运行时版本安全与来源审计待正式发布。
 - Agentic/RAGFlow 暂缓（ADR-0001）不变；不引入外部平台。
 
