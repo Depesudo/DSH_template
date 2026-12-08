@@ -1,0 +1,62 @@
+import { readdir, realpath, lstat, readFile, mkdir, writeFile, mkdtemp } from 'node:fs/promises';
+import { resolve, relative, join, extname, basename, isAbsolute, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
+const max = 25 * 1024 * 1024;
+const hash = b => createHash('sha256').update(b).digest('hex');
+const inside = (root, path) => { const r = relative(root,path); return r !== '' && r !== '..' && !r.startsWith('..'+sep) && !isAbsolute(r); };
+export async function roots(config) {
+  const get = v => typeof v?.get === 'function' ? v.get() : v;
+  const a = get(config.templateDir), b = get(config.outputDir);
+  if (!a || !b || !isAbsolute(a) || !isAbsolute(b)) throw Error('请配置两个独立的绝对路径');
+  const source = await realpath(a); await mkdir(b,{recursive:true}); const output = await realpath(b);
+  if (source===output || inside(source,output) || inside(output,source)) throw Error('模板和输出目录不得重叠');
+  if (!(await lstat(source)).isDirectory() || !(await lstat(output)).isDirectory()) throw Error('配置路径必须为目录');
+  return {source,output};
+}
+export async function scan(source) {
+  const items=[]; let count=0;
+  async function walk(dir,depth) {
+    if(depth>8) throw Error('目录层级超过8');
+    for(const e of await readdir(dir,{withFileTypes:true})) {
+      if(++count>5000) throw Error('目录项目超过5000');
+      if(e.name.startsWith('.') || e.name.startsWith('~$') || e.isSymbolicLink()) continue;
+      const p=join(dir,e.name); if(e.isDirectory()) { await walk(p,depth+1); continue; }
+      if(!e.isFile() || !types.has(extname(p).toLowerCase())) continue;
+      const st=await lstat(p); if(st.size>max) continue;
+      const r=relative(source,p).split(sep).join('/');
+      items.push({id:hash(r),name:basename(p),category:r.includes('/')?r.split('/')[0]:'未分类',format:extname(p).slice(1).toLowerCase(),relativePath:r,size:st.size});
+    }
+  }
+  await walk(source,0); return items.sort((a,b)=>a.relativePath.localeCompare(b.relativePath));
+}
+export function search(items,query='',format) {
+  if(typeof query!=='string' || query.length>500) throw Error('查询必须为不超过500字符的文本');
+  const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return items.filter(t=>(!format || t.format===format)&&terms.every(x=>t.relativePath.toLowerCase().includes(x))).slice(0,100);
+}
+export async function load(source,id) {
+  const item=(await scan(source)).find(x=>x.id===id); if(!item) throw Error('模板不存在，请重新检索');
+  const p=join(source,item.relativePath), actual=await realpath(p);
+  if(!inside(source,actual) || actual!==p) throw Error('不允许链接或越界路径');
+  const st=await lstat(p); if(!st.isFile() || st.size>max) throw Error('文件不可用');
+  const bytes=await readFile(p); if(bytes.length>max) throw Error('文件过大');
+  return {item,bytes,sha256:hash(bytes)};
+}
+export function fields(text) { return [...new Set([...text.matchAll(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g)].map(x=>x[1]))]; }
+export function render(text,values) {
+  if(!values || typeof values!=='object' || Array.isArray(values)) throw Error('字段必须为对象');
+  const keys=fields(text);
+  for(const k of keys) if(!Object.hasOwn(values,k) || typeof values[k]!=='string' || values[k].length>100000) throw Error('缺少或无效字段: '+k);
+  for(const k of Object.keys(values)) if(!keys.includes(k)) throw Error('未知字段: '+k);
+  const result=text.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g,(_,k)=>values[k]);
+  if(Buffer.byteLength(result)>max) throw Error('生成结果过大'); return result;
+}
+export async function generate(config,args) {
+  const {source,output}=await roots(config); const {item,bytes,sha256}=await load(source,args.id);
+  if(args.sha256!==sha256) throw Error('模板版本发生变化，请重新读取并确认');
+  let result=bytes;
+  if(args.values!==undefined){ if(!['md','txt'].includes(item.format)) throw Error('当前版本仅支持 Markdown/TXT 字段填充；Office/PDF只支持原样复制'); result=Buffer.from(render(bytes.toString('utf8'),args.values)); }
+  const dir=await mkdtemp(join(output,'task-')); const path=join(dir,item.name); await writeFile(path,result,{flag:'wx'});
+  return {path,template_id:item.id,template_sha256:sha256,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};
+}
