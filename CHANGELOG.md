@@ -1,5 +1,8 @@
 # 变更记录
 
+## 0.1.0-alpha.7 — 2026-12-08
+修复 alpha.6 Windows Desktop CLI 未注册 PATH 导致无法安装的问题。默认 desktop、自动查找官方 CLI、允许手工指定路径、多个候选拒绝盲选、检查可见进程、显示实际版本、回退支持同参数。保留自包含、严格完整性及断网要求；新增无 PATH 和实际 CMD 的 Windows mock 回归，CI 与实机待验。
+
 ## 0.1.0-alpha.6 — 2026-12-08
 修复 alpha.5 Windows 下载包丢失 12 个 npm/pnpm 隐藏文件的发布缺陷：启用 include-hidden-files、固定供应商隐藏文件哈希白名单、下载后校验清单及真实 CMD 预检；完整性失败打印分类差异；新增回归测试。旧 Windows ZIP 禁用。代码提交后需 CI 和 DSH 实机分别验收。
 

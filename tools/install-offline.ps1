@@ -1,5 +1,5 @@
 # Install from a verified full Windows kit; no global PATH/config changes.
-param([string]$Profile, [switch]$VerifyOnly, [string]$InstallRoot, [switch]$ConfirmBackupAndOffline)
+param([string]$Profile, [switch]$VerifyOnly, [string]$InstallRoot, [switch]$ConfirmBackupAndOffline, [string]$DshCliPath)
 $ErrorActionPreference = 'Stop'
 $kit = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $node = Join-Path $kit 'runtime\node\node.exe'
@@ -9,10 +9,24 @@ if ($LASTEXITCODE -ne 0) { throw 'Offline kit preflight failed. Do not install.'
 $manifest = Get-Content -Raw (Join-Path $kit 'offline-manifest.json') | ConvertFrom-Json
 if ($manifest.kind -ne 'self-contained' -or $manifest.version -notmatch '^0\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw 'Expected full Windows kit.' }
 if ($VerifyOnly) { Write-Host 'Self-contained kit preflight passed.'; return }
-if (-not $Profile) { $Profile = Read-Host 'DSH profile' }
+if (-not $Profile) { $Profile = Read-Host 'DSH profile [desktop]'; if (-not $Profile) { $Profile = 'desktop' } }
 if ($Profile -notmatch '^[A-Za-z0-9_-]+$') { throw 'Invalid profile name' }
 # Resolve the installed host before adding our private Node/pnpm to child PATH.
-$dsh = Get-Command dsh -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1
+. (Join-Path $PSScriptRoot 'dsh-discovery.ps1')
+try { $dsh = Resolve-DshCli -Profile $Profile -DshCliPath $DshCliPath }
+catch {
+  if ($Profile -ne 'desktop' -or $DshCliPath -or $ConfirmBackupAndOffline) { throw }
+  Write-Host $_.Exception.Message
+  $manual = Read-Host 'Desktop installation folder or full dsh.cmd path (Enter to cancel)'
+  if (-not $manual) { throw 'Desktop launcher selection cancelled; nothing installed.' }
+  $dsh = Resolve-DshCli -Profile $Profile -DshCliPath $manual
+}
+Write-Host "Selected DSH launcher: $dsh"
+Write-Host "Selected profile: $Profile"
+if ($Profile -eq 'desktop') {
+  Assert-DesktopStopped -Launcher $dsh
+  Write-Host 'Desktop must be fully quit from the tray before installing. The installer never kills processes.'
+}
 if (-not $InstallRoot) { $InstallRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center\versions' }
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $dest = Join-Path $InstallRoot $manifest.version
@@ -41,9 +55,11 @@ $settings = @{Path="$privateNode;$env:Path"; npm_config_offline='true'; npm_conf
 $previous = @{}
 try {
   foreach ($key in $settings.Keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process'); [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process') }
-  $version = (& $dsh.Source --version | Out-String)
-  if ($LASTEXITCODE -ne 0 -or $version -notmatch '(?<![\w.])0\.2\.2-rc\.3(?![\w.-])') { throw 'Expected DSH 0.2.2-rc.3; verify installed host' }
-  & $dsh.Source plugin --profile $Profile add (Join-Path $dest 'plugin.tgz')
+  if ($Profile -eq 'desktop') { Assert-DesktopStopped -Launcher $dsh }
+  $version = (& $dsh --version | Out-String)
+  $versionExit = $LASTEXITCODE
+  if ($versionExit -ne 0 -or $version -notmatch '(?<![\w.])0\.2\.2-rc\.3(?![\w.-])') { throw "Expected DSH 0.2.2-rc.3; launcher returned exit=$versionExit, version=$($version.Trim()). Do not bypass compatibility." }
+  & $dsh plugin --profile $Profile add (Join-Path $dest 'plugin.tgz')
   if ($LASTEXITCODE -ne 0) { throw 'DSH installation failed. Keep backup and retained kit; do not enable network. For existing versions, follow DSH UI update/uninstall guidance and retry.' }
 } finally { foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process') } }
 Write-Host "DSH installer returned success. Enable plugin and configure templateDir/outputDir (Python automatic). Run template_health."

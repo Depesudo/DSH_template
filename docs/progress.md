@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-08 | 0.1.0-alpha.7：Windows 桌面端 CLI 兼容
+
+- alpha.6 现场日志确认完整性通过、Python 3.12.10 可用。输入 desktop 后 Get-Command dsh 报 CommandNotFoundException（PS1 原第15行），尚未调用真实 DSH 安装。根因是脚本仅依赖 PATH；桌面端 CLI 注册可选。不是依赖包缺失。
+- 新增 tools/dsh-discovery.ps1，默认 desktop，查询常见官方安装目录、卸载注册表、已有命令，桌面 profile 仅接受官方布局的 dsh.cmd；无或多个候选时显式指定路径，显示选中命令，检查可见运行进程并拒绝强制退出；保留宿主版本检查、私有运行时及离线配置。不修改全局 PATH。回退入口支持同参数。
+- 新增 Windows mock 测试：无 PATH 自动发现、指定路径、拒绝普通 CLI、实际 CMD 调用和持久安装。仍需 CI 执行与真实 DSH 断网安装，不声称已验收。普通 alpha.6 可先通过官方应用菜单注册命令后重试；不需要重新安装 npm DSH。
+
 ## 2026-12-08 | 0.1.0-alpha.6：修复 alpha.5 Windows 发布包完整性
 
 - 现场错误：Offline kit integrity verification failed (missing, extra, or modified files)，安装 PS1 第 8 行退出，尚未调用 DSH。重新下载实际 artifact 16132291717，逐项核对：清单 2779 项，归档含 2767 个受清单约束的文件及 manifest；缺失 12 个点号隐藏文件（含 npm .npmrc、pnpm .bin 工具），额外 0、修改 0。原因：upload-artifact@v4 默认排除隐藏文件。原 alpha.5 Windows 下载包不可使用，之前的 CI 仅验证上传前目录。

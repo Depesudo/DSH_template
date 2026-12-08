@@ -1,10 +1,10 @@
-# 安装与操作手册（0.1.0-alpha.6 开发预览）
+# 安装与操作手册（0.1.0-alpha.7 开发预览）
 
 不需要 RAGFlow、Agentic 或独立管理平台。普通用户在 DSH 对话中使用模板；管理员使用随包附带的本地管理工具维护模板。
 
 ## 1. 技术管理员：安装与配置
 
-适配 DSH `0.2.2-rc.3`。Windows x64 完整套件自带私有 Node/npm/pnpm/Python，不需目标机另装开发工具。已可运行的 DSH、Windows PowerShell、浏览器为前提；本地模型另行准备。当前 alpha.6 为开发预览，alpha.5 Windows ZIP 缺失隐藏文件，禁止继续安装。alpha.6 仅从 [成功的 Actions 运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 获取经过下载后二次校验的候选包，再按 [实机验收清单](acceptance-windows.md) 操作，无需自行构建。真实 DSH 断网验收待确认。详见[离线构建与安装](update-offline.md)。
+适配 DSH `0.2.2-rc.3`。Windows x64 完整套件自带私有 Node/npm/pnpm/Python，不需目标机另装开发工具。已可运行的 DSH、Windows PowerShell、浏览器为前提；本地模型另行准备。当前 alpha.7 为开发预览，alpha.5 Windows ZIP 缺失隐藏文件，禁止继续安装。alpha.7 仅从 [成功的 Actions 运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 获取经过下载后二次校验的候选包，再按 [实机验收清单](acceptance-windows.md) 操作，无需自行构建。真实 DSH 断网验收待确认。详见[离线构建与安装](update-offline.md)。
 
 取得通过 CI 的完整套件，断网并备份 profile/旧版/模板根目录，双击 `tools/check-offline.cmd` 后双击 `tools/install-offline.cmd`，输入实际 profile 并确认。安装程序将完整套件保存在 `%LOCALAPPDATA%\DSH-Template-Center\versions\<version>`。在 DSH 中启用后配置：
 
@@ -15,6 +15,10 @@
 | pythonPath | 留空 | 完整 Windows 包自动内嵌；仅开发包/ Linux 预览配置本地绝对路径 |
 
 执行 `template_health`：完整包需 `core_ready=true`、`office_ready=true`、`python.source=bundled`。保留持久版本目录，验证后可移除传输 ZIP/解压目录。Linux 仍需预装 Node/Python，不是全自包含包。不要绕过版本或完整性检查。
+
+### Windows 桌面端 CLI 识别（alpha.7）
+
+桌面端用户在 profile 提示直接回车（默认 desktop）；安装器优先在常见安装目录、卸载注册表与 PATH 中查找官方内置 resources\\runtime\\cli\\bin\\dsh.cmd，显示选中的命令和 profile。找不到或存在多个安装时提示指定安装目录或 dsh.cmd 完整路径，不调用 npm 版 DSH，不修改用户/系统 PATH。安装器只检查可见的桌面端进程，不强制结束，必须自行从托盘完全退出。严格检查宿主 0.2.2-rc.3，并显示真实版本输出；其他版本另行适配。支持 PowerShell 参数 -DshCliPath，回退同样支持。见 [官方桌面端说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#内置命令运行时)。上述为本版实现与模拟测试计划，真实 DSH 安装仍待现场。
 
 ## 2. 模板管理员：打开本地管理工具
 

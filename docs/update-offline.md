@@ -1,10 +1,10 @@
-# 更新与全自包含离线部署（0.1.0-alpha.6 开发预览）
+# 更新与全自包含离线部署（0.1.0-alpha.7 开发预览）
 
 按 [ADR-0003](decisions/ADR-0003.md) 和 [ADR-0004](decisions/ADR-0004.md)，Windows x64 完整套件自带插件侧 Node/npm/pnpm/Python 和安装、校验、诊断、管理及渲染工具。无需目标机另装开发工具、手动配置 PATH 或 Python。DSH 0.2.2-rc.3（已经可运行）、受支持 Windows x64、系统 PowerShell、浏览器为宿主前提；完全断网自然语言交互另需本地模型。Linux 当前仅预装型开发预览。禁止在隔离电脑下载依赖；Agentic/RAGFlow 暂缓。
 
 ## 已构建候选包
 
-alpha.5 Windows ZIP 已确认缺失 12 个隐藏文件，不再使用。alpha.6 修复上传并增加下载回验；仅从 [成功的 alpha.6 Actions 运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 下载 Windows x64 自包含候选包，真实 DSH 仍需实机验收。
+alpha.5 Windows ZIP 已确认缺失 12 个隐藏文件，不再使用。alpha.6 修复上传并增加下载回验；仅从 [成功的 alpha.7 Actions 运行](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 下载 Windows x64 自包含候选包，真实 DSH 仍需实机验收。
 
 ## 1. 联网 Windows x64 构建（技术管理员）
 
@@ -39,10 +39,15 @@ offline-kit/
 
 ## 2. 目标机离线使用（普通用户/管理员）
 
+### Windows 桌面端 CLI 识别（alpha.7）
+
+桌面端用户在 profile 提示直接回车（默认 desktop）；安装器优先在常见安装目录、卸载注册表与 PATH 中查找官方内置 resources\\runtime\\cli\\bin\\dsh.cmd，显示选中的命令和 profile。找不到或存在多个安装时提示指定安装目录或 dsh.cmd 完整路径，不调用 npm 版 DSH，不修改用户/系统 PATH。安装器只检查可见的桌面端进程，不强制结束，必须自行从托盘完全退出。严格检查宿主 0.2.2-rc.3，并显示真实版本输出；其他版本另行适配。支持 PowerShell 参数 -DshCliPath，回退同样支持。见 [官方桌面端说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#内置命令运行时)。上述为本版实现与模拟测试计划，真实 DSH 安装仍待现场。
+
+
 从可信渠道取得已通过构建的完整 Windows x64 套件，解压全部文件，断外网。先备份 DSH profile、旧插件包和模板根目录。不要在目标机执行 npm install、pip install、Git 或运行构建脚本。
 
 1. 双击 `tools/check-offline.cmd`，校验版本、架构、文件哈希、内置 Node/npm/pnpm/Python。SHA256 清单不是发布者签名；必须信任原始分发渠道。
-2. 双击 `tools/install-offline.cmd`，输入 DSH profile、确认断网及备份。脚本保留完整版本于 `%LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.6`，使用私有工具路径临时调用宿主 DSH 安装本地 TGZ。安装退出码成功不代表启用和真实工具已经验收。
+2. 双击 `tools/install-offline.cmd`，桌面端 profile 直接回车或输入 desktop、确认断网及备份。脚本保留完整版本于 `%LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.7`，使用私有工具路径临时调用宿主 DSH 安装本地 TGZ。安装退出码成功不代表启用和真实工具已经验收。
 3. 在 DSH 中启用插件，仅设置 `templateDir` 与 `outputDir` 两个互不重叠的目录；完整包自动选择内置 Python，不要求 `pythonPath`。执行 `template_health` 确认 `core_ready=true`、`office_ready=true`、`python.source=bundled`。
 4. 从持久版本目录双击 `tools/start-admin.cmd`，填写模板目录，在本机浏览器访问临时链接。`tools/doctor.cmd` 可诊断目录和 Office 环境。成功实机验证后可删除原传输 ZIP/解压目录，但不能删除持久版本目录或 DSH 自身安装目录。
 

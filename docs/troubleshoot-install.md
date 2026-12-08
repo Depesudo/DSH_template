@@ -1,6 +1,10 @@
-# Windows 离线安装故障排查（alpha.5 / alpha.6）
+# Windows 离线安装故障排查（alpha.5 / alpha.6 / alpha.7）
 
 2026-12-08 现场反馈 install-offline.cmd 报 Offline kit integrity verification failed。实际下载 artifact 16132291717 校验确认：2779 个清单文件中 12 个缺失、0 个额外、0 个修改。缺失均为 npm/pnpm 隐藏文件或隐藏目录下文件。GitHub upload-artifact@v4 默认排除隐藏文件，上传前测试未发现。安装拒绝正确，不是现场 DSH 或权限问题。alpha.5 Windows ZIP 不再使用；alpha.6 保留严格哈希检查、增加差异详情、只发布审查过的隐藏文件并对下载产物再次验收。CI 及真实宿主测试仍须分别通过。
+
+## alpha.6 现场新问题：找不到 dsh 命令
+
+用户在 Windows x64 DeepSeek Harness Desktop 上通过完整性预检（Python 3.12.10），输入 desktop 后 Get-Command 报 CommandNotFoundException。官方桌面命令注册为可选项，旧脚本只查 PATH。当前 alpha.6 可通过桌面应用菜单“管理 dsh 命令”安装/修复内置命令，完全退出应用并新开终端重试；不安装 npm dsh。也可仅在当前 PowerShell 进程临时加入真实桌面 CLI 所在目录，再运行原安装 CMD。alpha.7 自动发现官方路径并支持 -DshCliPath（不得改动旧套件内文件）。严格检查宿主版本；不绕过。见 [官方说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#内置命令运行时)。
 
 ## 首次失败先保留现场
 
