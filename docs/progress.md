@@ -1,10 +1,13 @@
 # 开发进度
 
-## 2026-12-08 | 自包含离线交付设计（alpha.5 待开发）
+## 2026-12-08 | 0.1.0-alpha.5：Windows 自包含离线交付开发预览
 
-- 新增 ADR-0004：默认完整离线套件自带插件侧 Node、Python、依赖和配套工具，目标机不额外安装开发工具或手填运行时路径；兼容 DSH 本体及模型为独立前提。
-- alpha.4 GitHub Actions run 47977043253（commit f99f5df）：Ubuntu 作业成功；Windows 作业失败（14/15 Node 测试通过，binary copy 测试在 src/core.js load 报“不允许链接或越界路径”），未发布 Windows 套件。尚未定位根因，需复现并修复，保持路径安全限制。见 https://github.com/Depesudo/DSH_template/actions/runs/47977043253 。
-- 现有构建管线使用 --python-path，管理与安装工具仍调用系统 node。完整自包含套件尚未实现；本次仅更新设计、进度及操作说明，未修改运行代码、未构建新安装包，不新增版本标签。
+- ADR-0004：Windows x64 默认完整包自带私有 Node/npm/pnpm/Python；Linux 完整包尚待开发。无额外系统开发工具、无需手工 Python 路径。
+- alpha.4 CI runs 47977043253/47979646335：Linux 通过，Windows 14/15，binary copy 路径检查失败；alpha.5 已修改根目录 canonicalization、逐段链接检查及路径比较，新增回归。
+- 已实现 Windows 官方运行时准备、捆绑 Python 入 TGZ、自动定位、私有 Node/npm/pnpm、持久版本目录、安装/诊断/管理/回退入口；增加完整包 CI、空缓存验证、限制 PATH 的 mock host 验证、删除传输目录后校验。
+- 本地 Linux Node 22.16.0：16/16 Node 测试；Python 3.13.5：8/8 Office 单元、3/3 真实文件重读。尚未在 Windows 执行 PowerShell、官方运行时下载/签名校验、捆绑构建及 mock host 测试；以本版本 CI 结果为准。
+- 真实 DSH 断网安装、重启、升级/回退、管理浏览器点击及 Office/WPS 视觉比对仍待实机；CI 模拟并非正式验收。依赖解析锁、运行时版本安全与来源审计待正式发布。
+- Agentic/RAGFlow 暂缓（ADR-0001）不变；不引入外部平台。
 
 ## 2026-12-08 | 0.1.0-alpha.4：离线优先与配套工具
 

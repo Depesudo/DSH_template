@@ -1,13 +1,36 @@
-name: Core and offline package tests
+name: Core and self-contained offline package tests
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  offline:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  windows-self-contained:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.9.0'
+      - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+      - name: Prepare private Windows runtimes from official distributions
+        shell: powershell
+        run: .\tools\prepare-windows-runtime.ps1
+      - name: Build and verify self-contained Windows x64 kit
+        shell: powershell
+        run: |
+          $r = Join-Path $PWD 'dist\windows-runtime'
+          npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\python" --runtime-record "$r\runtime-provenance.json" --out dist/offline-kit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify relocated kit and mock host installer without system Node or Python
+        shell: powershell
+        run: .\test\windows_installer_smoke.ps1 -Kit (Join-Path $PWD 'dist\offline-kit')
+      - name: Publish candidate only after offline checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-template-center-0.1.0-alpha.5-windows-x64-self-contained-preview
+          path: dist/offline-kit/
+          if-no-files-found: error
+  linux-preinstalled-preview:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,15 +41,10 @@ jobs:
           python-version: '3.12'
       - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
       - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
-        shell: bash
-      - name: Build bundled dependency kit and verify empty-store offline install
-        shell: bash
-        run: |
-          PYTHON_EXE=$(python -c 'import sys; print(sys.executable)')
-          npm run offline:build -- --python-path "$PYTHON_EXE" --out dist/offline-kit
-      - name: Publish preview kit only after offline package verification
-        uses: actions/upload-artifact@v4
+      - name: Build preinstalled-runtime developer preview
+        run: npm run offline:build -- --python-path "$(python -c 'import sys; print(sys.executable)')" --out dist/offline-kit
+      - uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-offline-preview-${{ matrix.os }}
+          name: dsh-template-center-alpha.5-linux-preinstalled-preview
           path: dist/offline-kit/
           if-no-files-found: error

@@ -1,3 +1,5 @@
 @echo off
-node "%~dp0launch-admin.mjs"
+"%~dp0..\runtime\node\node.exe" "%~dp0launch-admin.mjs" %*
+set "result=%ERRORLEVEL%"
 pause
+exit /b %result%

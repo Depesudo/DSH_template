@@ -4,12 +4,12 @@ import {access} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {roots} from './core.js';
 
-const current=v=>typeof v?.get==='function'?v.get():v;
+import {resolvePython} from './runtime.js';
 export async function probePython(executable) {
   if(typeof executable!=='string'||!isAbsolute(executable)) return {ready:false,reason:'Python 3.10+ executable absolute path required'};
   try { await access(executable,constants.X_OK); await access(new URL('./office.py',import.meta.url)); } catch { return {ready:false,reason:'Python executable or Office renderer not accessible'}; }
   return new Promise(resolve=>{
-    const child=spawn(executable,['-I','-c','import sys, zipfile, zlib, xml.dom.minidom; assert sys.version_info >= (3,10); print("%d.%d.%d" % sys.version_info[:3])'],{shell:false,windowsHide:true,stdio:['ignore','pipe','ignore']});
+    const child=spawn(executable,['-I','-B','-c','import sys, zipfile, zlib, xml.dom.minidom; assert sys.version_info >= (3,10); print("%d.%d.%d" % sys.version_info[:3])'],{shell:false,windowsHide:true,stdio:['ignore','pipe','ignore']});
     let text='',done=false;
     const finish=result=>{if(done)return;done=true;clearTimeout(timer);resolve(result);};
     const timer=setTimeout(()=>{child.kill();finish({ready:false,reason:'Python probe timed out'});},5000);
@@ -21,6 +21,7 @@ export async function probePython(executable) {
 export async function health(config={}) {
   let storage;
   try{await roots(config);storage={ready:true};}catch{storage={ready:false,reason:'Configure separate accessible template and output directories'};}
-  const python=await probePython(current(config.pythonPath));
+  const runtime=resolvePython(config);
+  const python={...await probePython(runtime.executable),source:runtime.source};
   return {storage,python,core_ready:storage.ready,office_ready:storage.ready&&python.ready,network_required:false,notes:['Plugin tools use local files and local Python only. DSH and the selected model are separate prerequisites.','PDF copy only.']};
 }

@@ -12,7 +12,7 @@ export async function roots(config) {
   const a = get(config.templateDir), b = get(config.outputDir);
   if (!a || !b || !isAbsolute(a) || !isAbsolute(b)) throw Error('请配置两个独立的绝对路径');
   const source = await realpath(a); await mkdir(b,{recursive:true}); const output = await realpath(b);
-  if (source===output || inside(source,output) || inside(output,source)) throw Error('模板和输出目录不得重叠');
+  if (relative(source,output)==='' || inside(source,output) || inside(output,source)) throw Error('模板和输出目录不得重叠');
   if (!(await lstat(source)).isDirectory() || !(await lstat(output)).isDirectory()) throw Error('配置路径必须为目录');
   return {source,output};
 }
@@ -38,10 +38,18 @@ export function search(items,query='',format) {
   return items.filter(t=>(!format || t.format===format)&&terms.every(x=>[t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(x))).slice(0,100);
 }
 export async function load(source,id) {
+  source=await realpath(source);
   if(typeof id==='string'&&id.startsWith('managed-'))return registeredLoad(source,id);
   const item=(await scan(source)).find(x=>x.id===id); if(!item) throw Error('模板不存在，请重新检索');
-  const p=join(source,item.relativePath), actual=await realpath(p);
-  if(!inside(source,actual) || actual!==p) throw Error('不允许链接或越界路径');
+  // Canonicalize the trusted root first (Windows can change drive/name case).
+  // Explicitly inspect every component so normalizing case does not permit links.
+  let p=source;
+  for(const segment of item.relativePath.split('/')) {
+    if(!segment || segment==='.' || segment==='..') throw Error('不允许链接或越界路径');
+    p=join(p,segment); if((await lstat(p)).isSymbolicLink()) throw Error('不允许链接或越界路径');
+  }
+  const actual=await realpath(p);
+  if(!inside(source,actual) || relative(p,actual)!=='') throw Error('不允许链接或越界路径');
   const st=await lstat(p); if(!st.isFile() || st.size>max) throw Error('文件不可用');
   const bytes=await readFile(p); if(bytes.length>max) throw Error('文件过大');
   return {item,bytes,sha256:hash(bytes)};

@@ -10,19 +10,19 @@ export function run(exe,args,options={}){
   if(p.error||p.status!==0)throw Error('Command failed: '+args.slice(0,3).join(' ')+'\n'+String(p.error?.message??p.stderr??'')+'\n'+String(p.stdout??''));
   return p.stdout;
 }
-export async function verifyPackage(tgz,pnpmCli,pythonPath){
+export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,nodeExe=process.execPath}={}){
   const dir=await mkdtemp(join(tmpdir(),'dsh-template-offline-'));
   try{
     const project=join(dir,'consumer'),store=join(dir,'store'),cache=join(dir,'cache'),config=join(dir,'config');
     await mkdir(project);await mkdir(config);await writeFile(join(project,'package.json'),'{"name":"offline-consumer","version":"1.0.0","private":true}');
     const env={...process.env,npm_config_offline:'true',npm_config_registry:'http://127.0.0.1:9/',npm_config_fetch_retries:'0',npm_config_audit:'false',npm_config_fund:'false',npm_config_cache:cache,XDG_CACHE_HOME:cache,XDG_CONFIG_HOME:config,COREPACK_ENABLE_NETWORK:'0',CI:'true'};
-    run(process.execPath,[pnpmCli,'--dir',project,'--store-dir',store,'--offline','--ignore-scripts','add',resolve(tgz)],{env,cwd:project});
+    run(nodeExe,[pnpmCli,'--dir',project,'--store-dir',store,'--offline','--ignore-scripts','add',resolve(tgz)],{env,cwd:project});
     const installed=join(project,'node_modules','dsh-template-center');
     const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
     const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
-    const configValue=Config({templateDir,outputDir,pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);
+    const configValue=Config({templateDir,outputDir,pythonPath:bundledPython?'':pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);
     const call=(name,args={})=>tools.get(name).execute(args);
-    const ready=await call('template_health');assert.equal(ready.office_ready,true);
+    const ready=await call('template_health');assert.equal(ready.office_ready,true,JSON.stringify(ready));if(bundledPython)assert.equal(ready.python.source,'bundled');
     const {templates}=await call('template_search',{query:'offline'});assert.equal(templates.length,1);
     const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
     const out=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'OFFLINE_OK'}});assert.equal(await readFile(out.path,'utf8'),'OFFLINE_OK');
@@ -42,4 +42,9 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
     }
     console.log('Offline pnpm install (empty store, unreachable registry), package import and tool smoke passed');
   }finally{await rm(dir,{recursive:true,force:true});}
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const [tgz,pnpmCli,pythonPath,mode]=process.argv.slice(2);
+  try{if(!tgz||!pnpmCli||!pythonPath||mode!=='bundled')throw Error('Expected TGZ, pnpm CLI, Python path and bundled mode');await verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython:true});}catch(e){console.error(e.stack);process.exitCode=1;}
 }

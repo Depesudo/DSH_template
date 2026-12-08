@@ -1,36 +1,30 @@
-# 安装与操作手册（0.1.0-alpha.4 开发预览）
+# 安装与操作手册（0.1.0-alpha.5 开发预览）
 
 不需要 RAGFlow、Agentic 或独立管理平台。普通用户在 DSH 对话中使用模板；管理员使用随包附带的本地管理工具维护模板。
 
-## 下一版本使用目标（尚未实现）
-
-完整套件由技术人员或管线提前构建，用户在已可运行兼容 DSH 的电脑上解压/双击安装，自动使用随包运行时；不再要求额外安装 Node/Python/npm/pnpm/Git/pip 或配置解释器路径。见 [ADR-0004](decisions/ADR-0004.md)。本页以下仍为 alpha.4 开发预览操作，当前尚有手动环境配置要求。
-
 ## 1. 技术管理员：安装与配置
 
-适配目标 DSH `0.2.2-rc.3`、Node.js `>=24.9.0`。Office 填充额外需要 Python 3.10+（仅标准库，无需 pip）。未完成 DSH 实机验收，先在测试 profile 安装，不绕过版本检查。已用 Linux Node 22.16.0 与 Python 3.13 通过核心测试。
+适配 DSH `0.2.2-rc.3`。Windows x64 完整套件自带私有 Node/npm/pnpm/Python，不需目标机另装开发工具。已可运行的 DSH、Windows PowerShell、浏览器为前提；本地模型另行准备。当前 alpha.5 为开发预览，Windows 构建及真实 DSH 断网验收待确认。详见[离线构建与安装](update-offline.md)。
 
-**安装优先使用通过构建验收的完整离线套件**，而不是普通 `npm pack`。详见[离线构建、转拷和安装](update-offline.md)。Windows 双击 `tools/install-offline.cmd`；Linux 使用 `sh tools/install-offline.sh YOUR_PROFILE /usr/bin/python3`。无需在目标机执行 npm install 或 pip install；预装 DSH/Node，选择本机或套件内 Python，完全断网对话还需本地模型或可用的内网模型。工具不负责模型。实际 DSH 断网安装尚未验收，保留旧版及配置备份，先使用测试 profile。
-
-建立两个独立目录，例如 `D:\DSH_TEMPLATE\templates` 和 `D:\DSH_TEMPLATE\output`。在 DSH 插件配置中填写：
+取得通过 CI 的完整套件，断网并备份 profile/旧版/模板根目录，双击 `tools/check-offline.cmd` 后双击 `tools/install-offline.cmd`，输入实际 profile 并确认。安装程序将完整套件保存在 `%LOCALAPPDATA%\DSH-Template-Center\versions\<version>`。在 DSH 中启用后配置：
 
 | 配置 | 示例 | 说明 |
 |---|---|---|
-| templateDir | D:\DSH_TEMPLATE\templates | 原模板、注册库 |
-| outputDir | D:\DSH_TEMPLATE\output | 生成结果，与模板目录不得重叠 |
-| pythonPath | C:\Python312\python.exe | Python 3 真实可执行文件绝对路径（完整 Office 功能必需） |
+| templateDir | D:\DSH_TEMPLATE\templates | 原模板及注册库 |
+| outputDir | D:\DSH_TEMPLATE\output | 生成结果，独立于模板目录 |
+| pythonPath | 留空 | 完整 Windows 包自动内嵌；仅开发包/ Linux 预览配置本地绝对路径 |
 
-配置 Python 前执行 `python --version`、`where.exe python`，避免选择 Windows Store 占位程序。Python 程序与目录配置仅由可信管理员维护。
+执行 `template_health`：完整包需 `core_ready=true`、`office_ready=true`、`python.source=bundled`。保留持久版本目录，验证后可移除传输 ZIP/解压目录。Linux 仍需预装 Node/Python，不是全自包含包。不要绕过版本或完整性检查。
 
 ## 2. 模板管理员：打开本地管理工具
 
-离线套件中双击 `tools/start-admin.cmd` 并填写本地模板目录；Linux `sh tools/start-admin.sh /绝对/模板目录`。启动工具先核对完整性。也可以在已确认可信的源码或解压插件目录运行：
+从持久版本目录双击 `tools/start-admin.cmd` 并填写本地模板目录；Linux `sh tools/start-admin.sh /绝对/模板目录`。启动工具先核对完整性。也可以在已确认可信的源码或解压插件目录运行：
 
 ```powershell
 npm run admin -- "D:\DSH_TEMPLATE\templates"
 ```
 
-也可执行 `node admin.js "D:\DSH_TEMPLATE\templates"`；工具只用 Node 标准库，不需要 npm install。技术人员可创建指向固定目录的 Windows 快捷方式（目标 `node.exe`，参数为 `admin.js` 绝对路径和模板目录；起始位置为插件包目录），管理员双击启动。打开命令窗口显示的完整 `http://127.0.0.1:随机端口/#临时凭据` 链接；不要分享该链接或将其加入公开截图。关闭窗口或 Ctrl+C 即停止。页面刷新丢失令牌时从原完整链接重新打开。不要将工具开放到其他电脑。
+也可执行 `node admin.js "D:\DSH_TEMPLATE\templates"`；工具只用 Node 标准库，不需要 npm install。完整 Windows 套件的 CMD 入口自动调用私有 Node；可创建指向持久版本目录的 CMD 快捷方式。普通人员不必安装 Node。打开命令窗口显示的完整 `http://127.0.0.1:随机端口/#临时凭据` 链接；不要分享该链接或将其加入公开截图。关闭窗口或 Ctrl+C 即停止。页面刷新丢失令牌时从原完整链接重新打开。不要将工具开放到其他电脑。
 
 ### 新增或更新
 
@@ -60,7 +54,7 @@ npm run admin -- "D:\DSH_TEMPLATE\templates"
 
 ## 4. 工具参数（开发测试）
 
-- `template_health`：无参数；返回 `storage.ready`、`python.ready/version`、`core_ready`、`office_ready` 和 `network_required=false`。这是本地插件能力诊断，不代表 DSH 或模型在线状态。
+- `template_health`：无参数；返回 `storage.ready`、`python.ready/version`、`core_ready`、`office_ready`、`python.source`（bundled/configured/missing）和 `network_required=false`。这是本地插件能力诊断，不代表 DSH 或模型在线状态。
 
 - `template_search`：`query`（空格分隔短关键词），`format`（可选）。匹配名称、路径、分类、别名、说明，最多100条。
 - `template_detail`：`id`，返回 `sha256`、`version`（注册模板）、`fields`、`modes`；Office 处理失败时仅支持 copy 并给出 warning。
@@ -68,4 +62,4 @@ npm run admin -- "D:\DSH_TEMPLATE\templates"
 
 ## 5. 排错与验收
 
-找不到模板：检查两个目录、后缀和关键字；生成报版本变化：重新获取详情；Python 不可用：调用 template_health，核对真实绝对解释器路径及版本；运行离线套件的 doctor；跨 run 报错：在 Office 重新键入完整占位符；管理页面无授权：使用本次启动打印的完整链接；报写锁：先确认没有其他更新进程，不要擅自删除锁。请按 [进度](progress.md) 完成 DSH 实机、真实 Office 软件和浏览器点击验收。
+找不到模板：检查两个目录、后缀和关键字；生成报版本变化：重新获取详情；Python 不可用：完整包检查 `python.source`，重新校验或安装完整套件，禁止联网下载；开发包核对显式解释器路径；运行持久套件的 `tools/doctor.cmd`；跨 run 报错：在 Office 重新键入完整占位符；管理页面无授权：使用本次启动打印的完整链接；报写锁：先确认没有其他更新进程，不要擅自删除锁。请按 [进度](progress.md) 完成 DSH 实机、真实 Office 软件和浏览器点击验收。

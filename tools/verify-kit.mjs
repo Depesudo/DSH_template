@@ -3,6 +3,7 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join,resolve,dirname,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {spawnSync} from 'node:child_process';
 import {probePython} from '../src/health.js';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const manifestName='offline-manifest.json';
@@ -28,6 +29,17 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   if(integrityOnly)return {manifest};
   if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('Offline kit OS/architecture mismatch');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
+  if(manifest.kind==='self-contained'){
+    if(manifest.platform!=='win32'||manifest.arch!=='x64'||manifest.nodeRuntime?.mode!=='bundled'||manifest.nodeRuntime.executable!=='runtime/node/node.exe'||manifest.python?.mode!=='bundled')throw Error('Invalid self-contained Windows runtime metadata');
+    for(const p of ['runtime/node/node.exe','runtime/node/LICENSE','runtime/node/npm.cmd','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/node/pnpm.cmd','runtime/pnpm/bin/pnpm.cjs','runtime/python/python.exe','runtime/bundled.json','runtime-provenance.json'])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
+    const nodeExe=join(dir,'runtime','node','node.exe');
+    const probe=spawnSync(nodeExe,['--version'],{encoding:'utf8',timeout:5000,windowsHide:true});
+    if(probe.status!==0||probe.stdout?.trim()!==manifest.nodeRuntime.version)throw Error('Private Node version mismatch or unavailable');
+    const npm=spawnSync(nodeExe,[join(dir,'runtime','node','node_modules','npm','bin','npm-cli.js'),'--version'],{encoding:'utf8',timeout:10000,windowsHide:true});
+    if(npm.status!==0||npm.stdout?.trim()!==manifest.nodeRuntime.npmVersion)throw Error('Private npm unavailable or version mismatch');
+    const pnpm=spawnSync(nodeExe,[join(dir,'runtime','pnpm','bin','pnpm.cjs'),'--version'],{encoding:'utf8',timeout:10000,windowsHide:true});
+    if(pnpm.status!==0||pnpm.stdout?.trim()!=='11.28.5')throw Error('Private pnpm unavailable or version mismatch');
+  }
   if(manifest.python?.mode==='bundled'){
     const p=manifest.python.executable;
     if(typeof p!=='string'||!p.startsWith('runtime/python/')||!Object.hasOwn(actual,p))throw Error('Bundled Python executable missing');
@@ -44,5 +56,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   while(args.length){const key=args.shift();if(key==='--python'){pythonPath=args.shift();if(!pythonPath||!isAbsolute(pythonPath))throw Error('--python requires an absolute executable path');}else if(key==='--integrity-only')integrityOnly=true;else throw Error('Unknown argument: '+key);}
   const result=await verifyKit(root,{pythonPath,integrityOnly});
   console.log('Offline kit integrity OK: '+result.manifest.version);
-  if(!integrityOnly)console.log('DSH target: '+result.manifest.dsh+'\nSet plugin pythonPath: '+result.pythonPath+' (Python '+result.pythonVersion+')');
+  if(!integrityOnly)console.log('DSH target: '+result.manifest.dsh+'\n'+(result.manifest.kind==='self-contained'?'Embedded Python automatically selected by installed plugin: ':'Set plugin pythonPath: ')+result.pythonPath+' (Python '+result.pythonVersion+')');
 }catch(e){console.error(e.message);process.exitCode=1;}}

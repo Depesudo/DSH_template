@@ -1,23 +1,51 @@
-param([string]$Profile, [string]$PythonPath)
+# Install from a verified full Windows kit; no global PATH/config changes.
+param([string]$Profile, [switch]$VerifyOnly, [string]$InstallRoot, [switch]$ConfirmBackupAndOffline)
 $ErrorActionPreference = 'Stop'
+$kit = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$node = Join-Path $kit 'runtime\node\node.exe'
+if (-not (Test-Path -LiteralPath $node -PathType Leaf)) { throw 'Private Node missing; use the full Windows x64 kit.' }
+& $node (Join-Path $kit 'tools\verify-kit.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Offline kit preflight failed. Do not install.' }
+$manifest = Get-Content -Raw (Join-Path $kit 'offline-manifest.json') | ConvertFrom-Json
+if ($manifest.kind -ne 'self-contained' -or $manifest.version -notmatch '^0\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw 'Expected full Windows kit.' }
+if ($VerifyOnly) { Write-Host 'Self-contained kit preflight passed.'; return }
 if (-not $Profile) { $Profile = Read-Host 'DSH profile' }
 if ($Profile -notmatch '^[A-Za-z0-9_-]+$') { throw 'Invalid profile name' }
-$manifest = Get-Content -Raw (Join-Path $PSScriptRoot '..\offline-manifest.json') | ConvertFrom-Json
-if (-not $PythonPath -and $manifest.python.mode -ne 'bundled') { $PythonPath = Read-Host 'Absolute path to installed Python 3.10+ executable' }
-$nodeArgs = @((Join-Path $PSScriptRoot 'verify-kit.mjs'))
-if ($PythonPath) { $nodeArgs += @('--python', $PythonPath) }
-& node @nodeArgs
-if ($LASTEXITCODE -ne 0) { throw 'Offline kit preflight failed. Do not install.' }
-$version = (& dsh --version | Out-String)
-if ($LASTEXITCODE -ne 0 -or $version -notmatch '(?<![\w.])0\.2\.2-rc\.3(?![\w.-])') { throw 'Expected DSH 0.2.2-rc.3; verify installed version' }
-$answer = Read-Host 'Confirm network is disconnected and profile is backed up; install? (y/N)'
-if ($answer -ne 'y') { return }
-# Limit the offline configuration to this command; do not persist global settings.
-$settings = @{npm_config_offline='true'; npm_config_registry='http://127.0.0.1:9/'; npm_config_fetch_retries='0'; npm_config_audit='false'; npm_config_fund='false'}
+# Resolve the installed host before adding our private Node/pnpm to child PATH.
+$dsh = Get-Command dsh -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1
+if (-not $InstallRoot) { $InstallRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center\versions' }
+$InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
+$dest = Join-Path $InstallRoot $manifest.version
+if (-not $ConfirmBackupAndOffline) {
+  $answer = Read-Host 'Confirm external network is disconnected, source is trusted, and profile/templates are backed up; install or select version? (y/N)'
+  if ($answer -ne 'y') { return }
+}
+New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
+# Preserve prior versions. Never overwrite a different kit with the same version.
+if (-not (Test-Path -LiteralPath $dest)) {
+  $stage = Join-Path $InstallRoot ('.stage-' + [guid]::NewGuid().ToString('N'))
+  try {
+    Copy-Item -LiteralPath $kit -Destination $stage -Recurse
+    $stagedNode = Join-Path $stage 'runtime\node\node.exe'
+    & $stagedNode (Join-Path $stage 'tools\verify-kit.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Copied kit failed verification' }
+    Move-Item -LiteralPath $stage -Destination $dest
+  } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force } }
+} else {
+  if ((Get-FileHash (Join-Path $dest 'offline-manifest.json')).Hash -ne (Get-FileHash (Join-Path $kit 'offline-manifest.json')).Hash) { throw 'Existing version differs; do not overwrite. Build a new version.' }
+}
+$privateNode = Join-Path $dest 'runtime\node'
+& (Join-Path $privateNode 'node.exe') (Join-Path $dest 'tools\verify-kit.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Persistent kit verification failed' }
+$settings = @{Path="$privateNode;$env:Path"; npm_config_offline='true'; npm_config_registry='http://127.0.0.1:9/'; npm_config_fetch_retries='0'; npm_config_audit='false'; npm_config_fund='false'; COREPACK_ENABLE_NETWORK='0'}
 $previous = @{}
 try {
   foreach ($key in $settings.Keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process'); [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process') }
-  & dsh plugin --profile $Profile add (Join-Path $PSScriptRoot '..\plugin.tgz')
-  if ($LASTEXITCODE -ne 0) { throw 'Offline install failed; keep the previous package/profile backup. Do not enable external network.' }
+  $version = (& $dsh.Source --version | Out-String)
+  if ($LASTEXITCODE -ne 0 -or $version -notmatch '(?<![\w.])0\.2\.2-rc\.3(?![\w.-])') { throw 'Expected DSH 0.2.2-rc.3; verify installed host' }
+  & $dsh.Source plugin --profile $Profile add (Join-Path $dest 'plugin.tgz')
+  if ($LASTEXITCODE -ne 0) { throw 'DSH installation failed. Keep backup and retained kit; do not enable network. For existing versions, follow DSH UI update/uninstall guidance and retry.' }
 } finally { foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process') } }
-Write-Host 'Installer returned success. Enable plugin, configure directories and Python path, then call template_health.'
+Write-Host "DSH installer returned success. Enable plugin and configure templateDir/outputDir (Python automatic). Run template_health."
+Write-Host "Persistent management entry: $dest\tools\start-admin.cmd"
+Write-Host 'Keep the persistent versions directory. Original transfer ZIP/directory may now be removed after successful DSH verification.'
