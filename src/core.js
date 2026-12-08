@@ -1,6 +1,8 @@
 import { readdir, realpath, lstat, readFile, mkdir, writeFile, mkdtemp } from 'node:fs/promises';
 import { resolve, relative, join, extname, basename, isAbsolute, sep } from 'node:path';
 import { createHash } from 'node:crypto';
+import {registered,registeredLoad} from './registry.js';
+import {office,officeFormats} from './office.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
 const hash = b => createHash('sha256').update(b).digest('hex');
@@ -28,14 +30,15 @@ export async function scan(source) {
       items.push({id:hash(r),name:basename(p),category:r.includes('/')?r.split('/')[0]:'未分类',format:extname(p).slice(1).toLowerCase(),relativePath:r,size:st.size});
     }
   }
-  await walk(source,0); return items.sort((a,b)=>a.relativePath.localeCompare(b.relativePath));
+  await walk(source,0); items.push(...await registered(source)); return items.sort((a,b)=>a.relativePath.localeCompare(b.relativePath));
 }
 export function search(items,query='',format) {
   if(typeof query!=='string' || query.length>500) throw Error('查询必须为不超过500字符的文本');
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return items.filter(t=>(!format || t.format===format)&&terms.every(x=>t.relativePath.toLowerCase().includes(x))).slice(0,100);
+  return items.filter(t=>(!format || t.format===format)&&terms.every(x=>[t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(x))).slice(0,100);
 }
 export async function load(source,id) {
+  if(typeof id==='string'&&id.startsWith('managed-'))return registeredLoad(source,id);
   const item=(await scan(source)).find(x=>x.id===id); if(!item) throw Error('模板不存在，请重新检索');
   const p=join(source,item.relativePath), actual=await realpath(p);
   if(!inside(source,actual) || actual!==p) throw Error('不允许链接或越界路径');
@@ -49,14 +52,17 @@ export function render(text,values) {
   const keys=fields(text);
   for(const k of keys) if(!Object.hasOwn(values,k) || typeof values[k]!=='string' || values[k].length>100000) throw Error('缺少或无效字段: '+k);
   for(const k of Object.keys(values)) if(!keys.includes(k)) throw Error('未知字段: '+k);
+  let size=Buffer.byteLength(text);for(const m of text.matchAll(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g)){size+=Buffer.byteLength(values[m[1]])-m[0].length;if(size>max)throw Error('生成结果过大');}
   const result=text.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g,(_,k)=>values[k]);
   if(Buffer.byteLength(result)>max) throw Error('生成结果过大'); return result;
 }
 export async function generate(config,args) {
   const {source,output}=await roots(config); const {item,bytes,sha256}=await load(source,args.id);
-  if(args.sha256!==sha256) throw Error('模板版本发生变化，请重新读取并确认');
+  if(args.sha256!==sha256 || (item.registered&&args.version!==item.version)) throw Error('模板版本发生变化或缺少注册版本号，请重新读取并确认');
   let result=bytes;
-  if(args.values!==undefined){ if(!['md','txt'].includes(item.format)) throw Error('当前版本仅支持 Markdown/TXT 字段填充；Office/PDF只支持原样复制'); result=Buffer.from(render(bytes.toString('utf8'),args.values)); }
+  if(args.values!==undefined){ if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),args.values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,args.values);else throw Error('PDF 仅支持原样复制'); }
   const dir=await mkdtemp(join(output,'task-')); const path=join(dir,item.name); await writeFile(path,result,{flag:'wx'});
-  return {path,template_id:item.id,template_sha256:sha256,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};
+  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};
 }
+
+export async function detail(config,id){const {item,bytes,sha256}=await load((await roots(config)).source,id);let keys=[],modes=['copy'],warning; if(['md','txt'].includes(item.format)){keys=fields(bytes.toString('utf8'));modes.push('fill');}else if(officeFormats.has(item.format)){try{keys=await office(config,item.format,bytes);modes.push('fill');}catch(e){warning=e.message;}}return {...item,sha256,fields:keys,modes,...(warning?{warning}:{})};}

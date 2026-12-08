@@ -1,0 +1,34 @@
+import {mkdir,realpath,lstat,readFile,writeFile,rename,rm} from 'node:fs/promises';
+import {join,extname,basename} from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+export const digest=b=>createHash('sha256').update(b).digest('hex');
+const formats=new Set(['docx','xlsx','pptx','pdf','md','txt']);
+const limit=25*1024*1024;
+const idPattern=/^managed-[a-f0-9-]{36}$/;
+const hex=/^[a-f0-9]{64}$/;
+const text=(v,n,required=false)=>{if(typeof v!=='string'||v.length>n||(required&&!v.trim())||/[\x00-\x1f\x7f]/.test(v))throw Error('名称或元数据无效');return v.trim();};
+function metadata(m){
+ const name=text(m.name,180,true),format=extname(name).slice(1).toLowerCase();
+ if(name!==basename(name)||/[\\/:*?"<>|]/.test(name)||name.startsWith('.')||name.endsWith('.')||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)||!formats.has(format))throw Error('文件名或类型不受支持');
+ const aliases=m.aliases??[];if(!Array.isArray(aliases)||aliases.length>20)throw Error('别名最多20个');
+ return {name,format,category:text(m.category??'未分类',80,true),description:text(m.description??'',500),aliases:[...new Set(aliases.map(a=>text(a,80,true)))]};
+}
+async function checkedDir(path){await mkdir(path,{recursive:true});if(!(await lstat(path)).isDirectory()||await realpath(path)!==path)throw Error('注册中心目录不得为链接');return path;}
+async function state(source){return checkedDir(join(await realpath(source),'.template-center'));}
+async function readState(dir){try{const p=join(dir,'registry.json'),s=await lstat(p);if(!s.isFile()||s.size>16*1024*1024)throw Error('注册表异常');const r=JSON.parse(await readFile(p,'utf8'));if(r.schema!==1||!Array.isArray(r.records)||r.records.length>1000)throw Error('注册表格式异常');return r;}catch(e){if(e.code==='ENOENT')return {schema:1,records:[]};throw e;}}
+async function mutate(source,fn){const dir=await state(source),lock=join(dir,'write.lock');try{await mkdir(lock);}catch(e){if(e.code==='EEXIST')throw Error('已有更新任务，请稍后重试；异常退出请联系管理员');throw e;}let tmp;try{const r=await readState(dir),result=await fn(r,dir);const payload=JSON.stringify(r,null,2);if(Buffer.byteLength(payload)>16*1024*1024)throw Error('注册表超过16MiB');tmp=join(dir,'registry-'+randomUUID()+'.tmp');await writeFile(tmp,payload,{flag:'wx',mode:0o600});await rename(tmp,join(dir,'registry.json'));return result;}finally{if(tmp)await rm(tmp,{force:true});await rm(lock,{recursive:true,force:true});}}
+function record(r,id){if(!idPattern.test(id))throw Error('注册模板ID无效');const x=r.records.find(x=>x.id===id);if(!x)throw Error('注册模板不存在');return x;}
+function latest(x){return x.versions.at(-1);}
+function item(x,v=latest(x)){return {id:x.id,...v.meta,relativePath:v.meta.category+'/'+v.meta.name,size:v.size,sha256:v.sha256,version:v.version,registered:true,publishedAt:v.publishedAt};}
+function version(x,meta,sha256,size,note){if(x.versions.length>=100)throw Error('版本数达到100，请管理员归档');const v={version:x.versions.length+1,meta,sha256,size,publishedAt:new Date().toISOString(),note:text(note??'',300)};x.versions.push(v);return item(x,v);}
+export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>item(x));}
+export async function publish(source,{id,expectedVersion,meta,bytes,note}){
+ const m=metadata(meta);if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>limit)throw Error('上传大小须为1字节至25MiB');
+ return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
+ const sha=digest(bytes),objects=await checkedDir(join(dir,'objects')),p=join(objects,sha);try{await object(dir,{sha256:sha,size:bytes.length});}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(objects,'tmp-'+randomUUID());try{await writeFile(tmp,bytes,{flag:'wx',mode:0o600});await rename(tmp,p);}finally{await rm(tmp,{force:true});}}
+ return version(x,m,sha,bytes.length,note);});
+}
+export async function history(source,id){const dir=await state(source),x=record(await readState(dir),id);return x.versions.map(v=>({...item(x,v),note:v.note})).reverse();}
+async function object(dir,v){if(!hex.test(v.sha256)||v.size>limit)throw Error('资源标识异常');const p=join(dir,'objects',v.sha256),s=await lstat(p);if(!s.isFile()||s.size!==v.size||s.size>limit||await realpath(p)!==p)throw Error('资源文件异常');const bytes=await readFile(p);if(digest(bytes)!==v.sha256)throw Error('资源校验失败');return bytes;}
+export async function registeredLoad(source,id){const dir=await state(source),x=record(await readState(dir),id),v=latest(x);return {item:item(x,v),bytes:await object(dir,v),sha256:v.sha256};}
+export async function rollback(source,{id,targetVersion,expectedVersion}){return mutate(source,async(r,dir)=>{const x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');const v=x.versions.find(v=>v.version===targetVersion);if(!v)throw Error('历史版本不存在');await object(dir,v);return version(x,v.meta,v.sha256,v.size,'回滚至版本 '+targetVersion);});}

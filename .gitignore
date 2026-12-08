@@ -3,3 +3,6 @@ node_modules/
 .env*
 local-templates/
 output/
+
+__pycache__/
+.template-center/

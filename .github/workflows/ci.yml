@@ -13,7 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm test
+      - run: python test/office_test.py
+      - run: node --check admin.js
+      - run: node --check admin/app.js
       - run: node --check index.js
       - run: node --check client.js
       - run: npm pack --dry-run
