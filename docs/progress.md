@@ -8,7 +8,7 @@
 - 实际安装交由 DSH Desktop 原生 Plugin Manager：优先内置 plugin_manager.install_bundle 本地绝对路径（不询问 registry）；UI Add Plugin 可作备用，但首次打开可能探测 registry。新增 ADR-0005、Windows mock 无 CLI 安装准备测试，删除误导性 dsh-discovery.ps1。
 - CI 与真实 DSH Desktop 0.15.0 断网安装仍待执行/验收；mock 不等于真实宿主。Agentic/RAGFlow 继续暂缓。
 
-## 2026-12-08 | alpha.7 Windows 候选包已通过构建与下载复验
+## 历史记录 | alpha.7 Windows 候选包（不适配当前 DSH Desktop，不要再安装）
 
 - [CI run 48004857952](https://github.com/Depesudo/DSH_template/actions/runs/48004857952)，运行代码提交 645b23a，Windows 作业全部通过：PowerShell 语法、19/19 Node、8/8 Office、空缓存安装和工具调用、目录迁移、无 PATH 的桌面端 CLI 发现、手工路径、拒绝普通 CLI、真实 CMD 入口模拟安装及上传后下载完整性预检。此处“真实 CMD”是实际脚本入口，宿主仍为 mock。
 - 已独立重新下载 [Windows x64 自包含候选 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48004857952/artifacts/16143500499)，逐文件核验 2783 项，缺失/额外/修改/重复均为 0；67,716,180 bytes；SHA256 f47ad0ae8c9ff294020a53ea233e92b20115dccf0fbfbfb4cdd809b368da167d。此为本次指定的实机测试包，不混用其他同版本构建。真实 Desktop 0.2.2-rc.3 断网安装仍需用户现场验收。

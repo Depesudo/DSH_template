@@ -97,5 +97,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   while(args.length){const key=args.shift();if(key==='--python'){pythonPath=args.shift();if(!pythonPath||!isAbsolute(pythonPath))throw Error('--python requires an absolute executable path');}else if(key==='--integrity-only')integrityOnly=true;else throw Error('Unknown argument: '+key);}
   const result=await verifyKit(root,{pythonPath,integrityOnly});
   console.log('Offline kit integrity OK: '+result.manifest.version);
-  if(!integrityOnly)console.log('DSH target: '+result.manifest.dsh+'\n'+(result.manifest.kind==='self-contained'?'Embedded Python automatically selected by installed plugin: ':'Set plugin pythonPath: ')+result.pythonPath+' (Python '+result.pythonVersion+')');
+  if(!integrityOnly)console.log('DSH Desktop target: '+result.manifest.desktop.version+' / Harness '+result.manifest.dsh+'\n'+(result.manifest.kind==='self-contained'?'Embedded Python automatically selected by installed plugin: ':'Set plugin pythonPath: ')+result.pythonPath+' (Python '+result.pythonVersion+')');
 }catch(e){console.error(e.message);process.exitCode=1;}}

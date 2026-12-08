@@ -16,7 +16,7 @@
 3. 双击 tools/install-offline.cmd，确认来源可信并已备份 profile、模板目录和旧插件。
 4. 脚本只将套件持久化到 %LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.8，不会安装插件、修改 profile、搜索 dsh.cmd 或联网下载依赖。
 5. 记录脚本输出的本地包路径，默认是：
-   C:\Users\qiao_\AppData\Local\DSH-Template-Center\versions\0.1.0-alpha.8\plugin.tgz
+   %LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.8\plugin.tgz
 
 ## 2. 安装插件：使用 DSH Desktop 原生 Plugin Manager
 
