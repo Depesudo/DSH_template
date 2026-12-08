@@ -1,7 +1,7 @@
 # 开发方案与版本路线
 
 ## 目标与范围
-无需独立平台；DSH 插件提供智能体工具及配置界面，附带本地管理工具，未来可由原生 UI 取代。原文件、插件程序和可选 Skill 资源独立更新。Agentic 与 RAGFlow 暂不接入，未来待定；[ADR-0001](decisions/ADR-0001.md) 不变。[ADR-0002](decisions/ADR-0002.md) 记录管理界面与 Office 技术决策。[ADR-0003](decisions/ADR-0003.md) 将整个插件及全部配套工具离线可用提升为所有版本强制发布条件。插件运行时不访问外网；依赖捆绑、Office 本地解释器、管理页面本地资源、诊断和安装/更新工具必须同版本交付。[ADR-0004](decisions/ADR-0004.md) 明确 Windows 完整离线套件自带 Node/npm/pnpm/Python；DSH 本体、模型和操作系统仍为独立前提，Linux 自包含版待适配。
+无需独立平台；DSH 插件提供智能体工具及配置界面，附带本地管理工具，未来可由原生 UI 取代。原文件、插件程序和可选 Skill 资源独立更新。Agentic 与 RAGFlow 暂不接入，未来待定；[ADR-0001](decisions/ADR-0001.md) 不变。[ADR-0002](decisions/ADR-0002.md) 记录管理界面与 Office 技术决策。[ADR-0003](decisions/ADR-0003.md) 将整个插件及全部配套工具离线可用提升为所有版本强制发布条件。插件运行时不访问外网；依赖捆绑、Office 本地解释器、管理页面本地资源、诊断和安装/更新工具必须同版本交付。[ADR-0004](decisions/ADR-0004.md) 明确 Windows 完整离线套件自带 Node/npm/pnpm/Python；DSH 本体、模型和操作系统仍为独立前提，Linux 自包含版待适配。ADR-0005 指定桌面端使用原生 Plugin Manager，不依赖 dsh.cmd。
 
 | 版本 | 开发范围 | 验收门槛 |
 |---|---|---|
@@ -10,7 +10,7 @@
 | 0.1.0-alpha.4 | 离线优先：捆绑依赖、构建/安装/校验/诊断/管理启动工具、CI 空 store 测试 | 核心回归；联网构建与断网 DSH 实机待验 |
 | 0.1.0-alpha.5 | Windows x64 自包含套件、私有运行时、持久安装、校验与回退入口，修复路径比较 | 本地回归；Windows CI/mock 安装与真实 DSH 断网验收待确认 |
 | 0.1.0-alpha.6 | 修复发布归档遗漏 12 个隐藏文件，完整性差异报告，下载回验 | CI 上传后下载、逐文件清单校验、Windows CMD 检查通过，实机待验 |
-| 0.1.0-alpha.7 | 桌面端 CLI 发现、默认 desktop、路径选择、版本提示与运行检查、CMD 回归 | 无 PATH 的模拟桌面安装通过；真实 Desktop 实机待验 |
+| 0.1.0-alpha.8 | 适配 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3；离线准备脚本只校验/持久化，使用原生 Plugin Manager 从本地绝对路径安装 | 本地套件准备与模拟无 CLI 测试；真实 Desktop 安装待验 |
 | 0.1.0 | 本地模板中心稳定功能、上传/更新、字段检查、Office 基础保真 | DSH Windows/Linux 完全断网安装与升级、完整 UI、真实 Office 格式与普通人员验收 |
 | 0.2.0 | 可选 NAS/HTTP/Git Provider、同步、本地缓存及离线资源包 | 断网使用、资源签名/校验及冲突处理 |
 | 0.3.0 | 本地元数据、名称/别名/关键词及分类组合匹配、字段识别校验增强 | 匹配准确率、候选确认和字段映射验证 |
@@ -18,7 +18,7 @@
 | 0.5.0 | Office/PDF 深度处理与格式保真 | 真实脱敏样本格式回归 |
 | 1.0.0 | 稳定版本、安全、兼容矩阵、操作审计 | 全部发布门槛通过 |
 
-## 当前模块结构（alpha.7）
+## 当前模块结构（alpha.8）
 
 ```text
 index.js           DSH 工具注册（health/search/detail/generate）

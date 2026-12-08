@@ -1,5 +1,8 @@
 # 变更记录
 
+## 0.1.0-alpha.8 — 2026-12-08
+适配 DataElement DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。修正此前错误依赖 dsh.cmd 的安装架构：删除 CLI 搜索；install-offline.cmd 只校验并持久化完整离线套件；通过原生 Plugin Manager 的 install_bundle 或插件页本地绝对路径安装 TGZ。插件 engines.dsh 更新为 0.2.3-alpha.3，离线清单增加 Desktop 目标版本，Windows mock 验证不依赖任何外部 DSH CLI。真实桌面端断网安装仍待验收。
+
 ## 0.1.0-alpha.7 — 2026-12-08
 修复 alpha.6 Windows Desktop CLI 未注册 PATH 导致无法安装的问题。默认 desktop、自动查找官方 CLI、允许手工指定路径、多个候选拒绝盲选、检查可见进程、显示实际版本、回退支持同参数。保留自包含、严格完整性及断网要求；新增无 PATH 和实际 CMD 的 Windows mock 回归，补充修复 Windows PowerShell 解析及目录迁移瞬时 EPERM，增加脚本语法检查、迁移重试回归；CI 与实机待验。
 

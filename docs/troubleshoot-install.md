@@ -1,26 +1,36 @@
-# Windows 离线安装故障排查（alpha.5 / alpha.6 / alpha.7）
+# Windows 离线安装排错（alpha.8）
 
-2026-12-08 现场反馈 install-offline.cmd 报 Offline kit integrity verification failed。实际下载 artifact 16132291717 校验确认：2779 个清单文件中 12 个缺失、0 个额外、0 个修改。缺失均为 npm/pnpm 隐藏文件或隐藏目录下文件。GitHub upload-artifact@v4 默认排除隐藏文件，上传前测试未发现。安装拒绝正确，不是现场 DSH 或权限问题。alpha.5 Windows ZIP 不再使用；alpha.6 保留严格哈希检查、增加差异详情、只发布审查过的隐藏文件并对下载产物再次验收。CI 及真实宿主测试仍须分别通过。
+## 宿主适配结论
 
-## alpha.6 现场新问题：找不到 dsh 命令
+用户提供的程序属性：
+- 文件：C:\Program Files\DSH Desktop\DSH Desktop.exe
+- ProductName：DSH Desktop
+- CompanyName：DataElement
+- ProductVersion：0.15.0.0
 
-用户在 Windows x64 DeepSeek Harness Desktop 上通过完整性预检（Python 3.12.10），输入 desktop 后 Get-Command 报 CommandNotFoundException。官方桌面命令注册为可选项，旧脚本只查 PATH。当前 alpha.6 可通过桌面应用菜单“管理 dsh 命令”安装/修复内置命令，完全退出应用并新开终端重试；不安装 npm dsh。也可仅在当前 PowerShell 进程临时加入真实桌面 CLI 所在目录，再运行原安装 CMD。alpha.7 自动发现官方路径并支持 -DshCliPath（不得改动旧套件内文件）。严格检查宿主版本；不绕过。见 [官方说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md#内置命令运行时)。
+DataElement DSH Desktop v0.15.0 内置 Harness 0.2.3-alpha.3，且没有移植外部 dsh 命令注册。因此找不到 dsh.cmd 是预期行为。alpha.7 及更早版本的 CLI 安装方案不适用；alpha.7 的 engines.dsh=0.2.2-rc.3 也与该宿主不匹配。不要继续使用 alpha.7，不要安装 npm 版 DSH，不要手动创建 dsh.cmd 或修改 PATH。
 
-## 首次失败先保留现场
+## alpha.8 正确安装路径
 
-1. 在完整解压后的原套件双击 tools/check-offline.cmd。记录最后输出是通过还是失败。
-2. 保留 install-offline.cmd 的完整错误文字（包括第一处报错和上下文）；不要继续反复安装，不必重装系统 Node/Python 或打开外网。若已关闭窗口，可在确认备份及使用测试 profile 后重试一次，记录最早出现的错误。
-3. 可选：从仓库 support/diagnose-install.cmd 单独下载只读诊断工具，放在套件目录之外，双击，输入解压目录路径。日志输出到 TEMP（套件外）；只读取 PowerShell 策略、DSH 命令解析、关键文件存在情况及 ZoneId，不安装、不更改系统策略、不执行 DSH。它不是完整性验证，也未在真实用户 Windows 环境验证。只分享必要错误行，遮盖用户名、内部地址、密钥等。**不要将诊断文件或日志添加到原套件内**，否则原清单会拒绝额外文件。
+1. tools/check-offline.cmd 校验完整离线套件。
+2. tools/install-offline.cmd 只把套件持久化并输出 plugin.tgz 本地绝对路径，不安装到 DSH。
+3. 在 DSH Desktop 0.15.0 中使用原生 Plugin Manager：
+   - 优先标准 Agent 的内置 plugin_manager 工具，action=install_bundle、target=本地 TGZ 绝对路径、enabled=true。这条路径直接检查本地包，不需要 npm registry。
+   - 备用 UI：Settings → Plugin Management → Add Plugin，输入同一绝对路径。首次打开 UI 对话框可能进行 registry 探测。
+4. 若提示 restart-required，按桌面端提示重启；若 Unsupported engine，确认 Harness 0.2.3-alpha.3，不绕过版本检查。
 
-## 按具体错误定位
+## 常见错误
 
-| 报错 | 排查方向 |
+| 错误 | 处理 |
 |---|---|
-| PSSecurityException / UnauthorizedAccess / running scripts is disabled / 无法加载文件 | PowerShell 策略、下载区域标记、组织白名单/签名要求。走组织批准流程，不用 ExecutionPolicy Bypass，不全局放宽策略。 |
-| Get-Command : 无法将 dsh 识别为... | 当前 CMD/PowerShell 无法找到 DSH CLI；应用能打开不等于 dsh 命令在 PATH。需要确认真实 DSH CLI 安装路径及宿主方式。 |
-| Offline kit integrity verification failed / Private Node missing | 核对是否完整解压正确 Windows x64 自包含 ZIP、文件是否被安全软件隔离、是否误将日志或其他文件放进套件；按可信源重新校验，不编辑清单。 |
-| Expected DSH 0.2.2-rc.3 | 记录真实 dsh --version 输出；不绕过兼容检查。 |
-| DSH installation failed / EAI_AGAIN | 已到真实宿主安装阶段；需完整 DSH 报错，包括是否现有插件重复、内部 pnpm 是否仍尝试公网 registry。不要给隔离环境开放外网。 |
-| Access denied / file in use / cannot create directory | 核对当前账户的 LOCALAPPDATA 可写性、安全软件、已存在的持久版本和文件占用；不强行提权或删除旧版本。 |
+| dsh.cmd not found / Get-Command dsh | alpha.7 及之前安装器错误地要求外部 CLI；DSH Desktop 0.15.0 不提供此外部命令。停止安装，改用 alpha.8 原生 Plugin Manager。 |
+| Unsupported engine | alpha.8 目标 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3；其他版本需单独适配 |
+| Offline kit integrity verification failed | 新目录完整解压原 ZIP，检查 missing/extra/modified 明细；不要修改清单 |
+| Local path not found | 使用 install-offline.cmd 输出的完整 plugin.tgz 路径 |
+| pendingBuilds | 审阅脚本名称与用途，只批准明确理解的脚本 |
+| restart-required | 按 DSH Desktop 提示重启 |
+| DSH UI local install cannot reach registry | 严格离线时改用内置 plugin_manager agent 工具的本地绝对路径安装 |
 
-本次已定位 alpha.5 下载缺件；alpha.6 下载回验使用 CMD 预检。取得新版后请解压至全新目录，不与旧目录混合。若仍失败，提供 MISSING/EXTRA/MODIFIED 的差异明细。不同内容不能覆盖同版本持久目录，不能只替换某一脚本破坏清单。更新代码、测试、使用说明、进度及变更记录同步提交。
+## 需要反馈给开发侧
+
+提供步骤、完整错误、Plugin Manager 安装日志、Desktop ProductVersion 与 Harness 版本。遮盖用户目录、密钥、企业模板内容。不要开放外网或绕过安全检查。

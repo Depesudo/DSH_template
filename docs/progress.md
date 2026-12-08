@@ -1,5 +1,13 @@
 # 开发进度
 
+## 2026-12-08 | 0.1.0-alpha.8：适配 DataElement DSH Desktop 0.15.0
+
+- 用户提供宿主属性：C:\\Program Files\\DSH Desktop\\DSH Desktop.exe，ProductName DSH Desktop，CompanyName DataElement，ProductVersion 0.15.0.0。
+- 核对 DataElement 官方 v0.15.0 发布说明：内置 Harness 为 0.2.3-alpha.3；桌面架构未移植外部 dsh 命令注册，故找不到 dsh.cmd 是正常现象。alpha.7 依赖 CLI 的安装方法错误，且 engines.dsh=0.2.2-rc.3 与该宿主不匹配，禁止继续使用。
+- alpha.8 将 engines.dsh 更新为 0.2.3-alpha.3，manifest 记录 Desktop 0.15.0；install-offline.cmd 仅校验并持久化离线套件，输出本地 plugin.tgz 路径，不提示 profile、不搜索或执行 dsh.cmd、不修改 DSH profile。
+- 实际安装交由 DSH Desktop 原生 Plugin Manager：优先内置 plugin_manager.install_bundle 本地绝对路径（不询问 registry）；UI Add Plugin 可作备用，但首次打开可能探测 registry。新增 ADR-0005、Windows mock 无 CLI 安装准备测试，删除误导性 dsh-discovery.ps1。
+- CI 与真实 DSH Desktop 0.15.0 断网安装仍待执行/验收；mock 不等于真实宿主。Agentic/RAGFlow 继续暂缓。
+
 ## 2026-12-08 | alpha.7 Windows 候选包已通过构建与下载复验
 
 - [CI run 48004857952](https://github.com/Depesudo/DSH_template/actions/runs/48004857952)，运行代码提交 645b23a，Windows 作业全部通过：PowerShell 语法、19/19 Node、8/8 Office、空缓存安装和工具调用、目录迁移、无 PATH 的桌面端 CLI 发现、手工路径、拒绝普通 CLI、真实 CMD 入口模拟安装及上传后下载完整性预检。此处“真实 CMD”是实际脚本入口，宿主仍为 mock。
