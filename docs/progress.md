@@ -6,7 +6,7 @@
 - 核对 DataElement 官方 v0.15.0 发布说明：内置 Harness 为 0.2.3-alpha.3；桌面架构未移植外部 dsh 命令注册，故找不到 dsh.cmd 是正常现象。alpha.7 依赖 CLI 的安装方法错误，且 engines.dsh=0.2.2-rc.3 与该宿主不匹配，禁止继续使用。
 - alpha.8 将 engines.dsh 更新为 0.2.3-alpha.3，manifest 记录 Desktop 0.15.0；install-offline.cmd 仅校验并持久化离线套件，输出本地 plugin.tgz 路径，不提示 profile、不搜索或执行 dsh.cmd、不修改 DSH profile。
 - 实际安装交由 DSH Desktop 原生 Plugin Manager：优先内置 plugin_manager.install_bundle 本地绝对路径（不询问 registry）；UI Add Plugin 可作备用，但首次打开可能探测 registry。新增 ADR-0005、Windows mock 无 CLI 安装准备测试，删除误导性 dsh-discovery.ps1。
-- CI 与真实 DSH Desktop 0.15.0 断网安装仍待执行/验收；mock 不等于真实宿主。Agentic/RAGFlow 继续暂缓。
+- 首次 alpha.8 CI run 48010467689 的 Windows mock 暴露 CMD 在受限 PATH 下找不到 powershell.exe；安装/回退 CMD 已改用 Windows PowerShell 5.1 标准绝对路径，供新 CI 回归。CI 与真实 DSH Desktop 0.15.0 断网安装仍待验收；mock 不等于真实宿主。Agentic/RAGFlow 继续暂缓。
 
 ## 历史记录 | alpha.7 Windows 候选包（不适配当前 DSH Desktop，不要再安装）
 
