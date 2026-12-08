@@ -1,36 +1,25 @@
-# Windows 离线安装排错（alpha.8）
+# Windows 安装排错（alpha.9）
 
-## 宿主适配结论
+## alpha.9 统一兼容矩阵（开发候选）
 
-用户提供的程序属性：
-- 文件：C:\Program Files\DSH Desktop\DSH Desktop.exe
-- ProductName：DSH Desktop
-- CompanyName：DataElement
-- ProductVersion：0.15.0.0
+| 宿主 | 精确 Harness 版本 | 安装路径 |
+|---|---|---|
+| 官方 DeepSeek Harness Desktop | 0.2.2-rc.3、0.2.2-rc.5 | 原生插件页或所选应用内置 CLI |
+| DataElement DSH Desktop 0.15.0 | 0.2.3-alpha.3 | 原生插件管理器，不借用其他产品的 CLI |
+| 独立 Harness CLI/Web | 上述三个版本 | 非 desktop profile 的可信 CLI 或插件页 |
 
-DataElement DSH Desktop v0.15.0 内置 Harness 0.2.3-alpha.3，且没有移植外部 dsh 命令注册。因此找不到 dsh.cmd 是预期行为。alpha.7 及更早版本的 CLI 安装方案不适用；alpha.7 的 engines.dsh=0.2.2-rc.3 也与该宿主不匹配。不要继续使用 alpha.7，不要安装 npm 版 DSH，不要手动创建 dsh.cmd 或修改 PATH。
+默认模式 1：解压 Windows 完整包，运行 check-offline.cmd 和 install-offline.cmd，选择 1，确认备份、来源可信及断外网。脚本只校验并持久化套件，输出本地 plugin.tgz 的绝对路径。打开实际目标应用，在侧栏“插件”→“添加插件”输入该路径（设置页可能是只读列表），或使用标准 Agent 的 plugin_manager install_bundle。不要输入 npm 包名/Git URL，不授权未知脚本或兼容豁免。宿主负责兼容检查、安装及启用。原生 UI 或已有 profile 可能探测 registry/需要已有依赖缓存，不宣称零外联；保持网络隔离。
 
-## alpha.8 正确安装路径
+模式 2：仅官方 Harness CLI。选择对应宿主和 profile；官方 Desktop 先初始化并完全退出。选择可信 launcher，严格核对版本，安装前再次检查，传入 --offline。两个宿主并存不自动代选。独立 CLI 可指定实际非 desktop profile 和可信绝对路径。未知版本（包括 rc.4、alpha.4）拒绝，不放宽版本范围。
 
-1. tools/check-offline.cmd 校验完整离线套件。
-2. tools/install-offline.cmd 只把套件持久化并输出 plugin.tgz 本地绝对路径，不安装到 DSH。
-3. 在 DSH Desktop 0.15.0 中使用原生 Plugin Manager：
-   - 优先标准 Agent 的内置 plugin_manager 工具，action=install_bundle、target=本地 TGZ 绝对路径、enabled=true。这条路径直接检查本地包，不需要 npm registry。
-   - 备用 UI：Settings → Plugin Management → Add Plugin，输入同一绝对路径。首次打开 UI 对话框可能进行 registry 探测。
-4. 若提示 restart-required，按桌面端提示重启；若 Unsupported engine，确认 Harness 0.2.3-alpha.3，不绕过版本检查。
+所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
 
-## 常见错误
+**发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
 
-| 错误 | 处理 |
-|---|---|
-| dsh.cmd not found / Get-Command dsh | alpha.7 及之前安装器错误地要求外部 CLI；DSH Desktop 0.15.0 不提供此外部命令。停止安装，改用 alpha.8 原生 Plugin Manager。 |
-| Unsupported engine | alpha.8 目标 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3；其他版本需单独适配 |
-| Offline kit integrity verification failed | 新目录完整解压原 ZIP，检查 missing/extra/modified 明细；不要修改清单 |
-| Local path not found | 使用 install-offline.cmd 输出的完整 plugin.tgz 路径 |
-| pendingBuilds | 审阅脚本名称与用途，只批准明确理解的脚本 |
-| restart-required | 按 DSH Desktop 提示重启 |
-| DSH UI local install cannot reach registry | 严格离线时改用内置 plugin_manager agent 工具的本地绝对路径安装 |
+## 历史故障及处理
 
-## 需要反馈给开发侧
-
-提供步骤、完整错误、Plugin Manager 安装日志、Desktop ProductVersion 与 Harness 版本。遮盖用户目录、密钥、企业模板内容。不要开放外网或绕过安全检查。
+- alpha.5 下载缺少 12 项隐藏文件：保留严格清单检查，不手动补文件或改清单。
+- alpha.6/7 无 CLI：两类桌面应用不是同一宿主。DataElement 选择模式 1；官方 Harness 选择正确内置 launcher。
+- alpha.7 要求 rc.3 而实际 CLI 是 rc.5：alpha.9 精确版本矩阵解决声明问题；三版本实际组件测试作为交付门禁。
+- EAI_AGAIN：记录真实宿主完整安装日志，核对现有 profile 缓存，不开放外网。
+- 未知版本拒绝：不申请版本豁免，保留 --version 输出交开发侧评估。

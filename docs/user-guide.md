@@ -1,40 +1,20 @@
-# 安装与操作手册（0.1.0-alpha.8 开发预览）
+# 安装与操作手册（0.1.0-alpha.9）
 
-## 宿主要求
+## alpha.9 统一兼容矩阵（开发候选）
 
-**已构建的 Windows x64 alpha.8 套件：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48011747636/artifacts/16145069034)（67,709,268 bytes；SHA256 2212aa603707ff26e4dc0ad62dc43298ebfa4add0d1e5760fcef725c95446e42）。[CI 完整测试记录](https://github.com/Depesudo/DSH_template/actions/runs/48011747636)。实际下载 ZIP 已通过 CRC 检查，清单目标为 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。真实桌面端 Plugin Manager 安装仍待现场验收。
+| 宿主 | 精确 Harness 版本 | 安装路径 |
+|---|---|---|
+| 官方 DeepSeek Harness Desktop | 0.2.2-rc.3、0.2.2-rc.5 | 原生插件页或所选应用内置 CLI |
+| DataElement DSH Desktop 0.15.0 | 0.2.3-alpha.3 | 原生插件管理器，不借用其他产品的 CLI |
+| 独立 Harness CLI/Web | 上述三个版本 | 非 desktop profile 的可信 CLI 或插件页 |
 
-- Windows x64
-- DataElement DSH Desktop 0.15.0
-- 内置 Harness 0.2.3-alpha.3
-- 完全断网时自然语言交互需要 DSH 已配置本地模型；插件工具和文档处理不需要模型或互联网。
+默认模式 1：解压 Windows 完整包，运行 check-offline.cmd 和 install-offline.cmd，选择 1，确认备份、来源可信及断外网。脚本只校验并持久化套件，输出本地 plugin.tgz 的绝对路径。打开实际目标应用，在侧栏“插件”→“添加插件”输入该路径（设置页可能是只读列表），或使用标准 Agent 的 plugin_manager install_bundle。不要输入 npm 包名/Git URL，不授权未知脚本或兼容豁免。宿主负责兼容检查、安装及启用。原生 UI 或已有 profile 可能探测 registry/需要已有依赖缓存，不宣称零外联；保持网络隔离。
 
-**重要：DSH Desktop 0.15.0 不提供外部 dsh.cmd 注册入口。不要查找 dsh.cmd，不要安装 npm 版 DSH。** alpha.7 及更早版本的 CLI 安装流程不适用于此桌面端。
+模式 2：仅官方 Harness CLI。选择对应宿主和 profile；官方 Desktop 先初始化并完全退出。选择可信 launcher，严格核对版本，安装前再次检查，传入 --offline。两个宿主并存不自动代选。独立 CLI 可指定实际非 desktop profile 和可信绝对路径。未知版本（包括 rc.4、alpha.4）拒绝，不放宽版本范围。
 
-## 1. 技术管理员：准备离线套件
+所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
 
-1. 从项目 GitHub Actions 下载最新成功的 Windows x64 self-contained preview ZIP。
-2. 解压完整目录，双击 tools/check-offline.cmd，确认清单和内置运行时检查通过。
-3. 双击 tools/install-offline.cmd，确认来源可信并已备份 profile、模板目录和旧插件。
-4. 脚本只将套件持久化到 %LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.8，不会安装插件、修改 profile、搜索 dsh.cmd 或联网下载依赖。
-5. 记录脚本输出的本地包路径，默认是：
-   %LOCALAPPDATA%\DSH-Template-Center\versions\0.1.0-alpha.8\plugin.tgz
-
-## 2. 安装插件：使用 DSH Desktop 原生 Plugin Manager
-
-**推荐严格离线方式：**
-
-在 DSH Desktop 的标准 Agent 会话中发送：
-
-“请调用内置 plugin_manager 工具执行 install_bundle。target 使用本地文件 C:\Users\qiao_\AppData\Local\DSH-Template-Center\versions\0.1.0-alpha.8\plugin.tgz，enabled=true。只从该本地绝对路径安装，不使用 npm 包名、Git URL 或网络源。若工具请求权限，请说明操作对象是本地 dsh-template-center 离线包；若返回 pendingBuilds，先展示待执行脚本名称和用途，等待我审阅批准。”
-
-路径以安装脚本实际输出为准。plugin_manager 的安装操作可能要求 DSH Desktop 按提示请求一次权限批准；不要自动批准未知依赖脚本。
-
-**界面备用方式：**
-
-在 DSH Desktop 中打开 Settings → Plugin Management → Add Plugin，输入同一个本地绝对路径。Harness 官方插件管理器支持本地绝对路径安装。注意：该 UI 首次打开添加对话框可能进行 registry 可用性探测；在要求严格零外联的环境中，优先使用上面的 plugin_manager agent 工具方式。
-
-如果安装结果为 restart-required，按 DSH Desktop 提示重启。不要用命令行绕过兼容性检查。
+**发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
 
 ## 3. 配置与使用
 
@@ -63,8 +43,8 @@
 
 ## 6. 排错
 
-- 找不到 dsh.cmd：这是 DSH Desktop 0.15.0 的预期情况，不是安装缺件。
-- Unsupported engine：检查 Desktop 是否为 0.15.0 / Harness 0.2.3-alpha.3；不要绕过。
+- 找不到 dsh.cmd：选择原生模式 1；DataElement Desktop 不需要外部 CLI。
+- Unsupported engine：核对实际宿主版本是否在本矩阵内，不绕过。
 - integrity verification failed：重新下载同一成功 CI 运行生成的完整 ZIP，在新目录完整解压，不编辑清单。
 - pendingBuilds：先审阅构建脚本，未知脚本不批准。
 - restart-required：按桌面端提示重启。

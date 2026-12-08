@@ -1,23 +1,24 @@
 # DSH Template Center
 
-DSH 企业模板中心，当前开发版本 0.1.0-alpha.8。插件提供模板搜索、详情、生成工具及本地管理工具，不建设独立管理平台。
+当前开发版本 0.1.0-alpha.9。DSH 企业模板中心提供本地模板搜索、详情、生成、上传、版本历史与回退；不建设独立平台。全自包含 Windows x64 套件自带 Node/npm/pnpm/Python，宿主和断网模型独立准备。
 
-**宿主适配：** DataElement DSH Desktop 0.15.0，内置 DeepSeek Harness 0.2.3-alpha.3。该桌面端没有外部 dsh.cmd 注册入口；不要寻找 dsh.cmd，也不要安装 npm 版 DSH。插件由 DSH Desktop 原生 Plugin Manager 从本地 TGZ 安装。
+## alpha.9 统一兼容矩阵（开发候选）
 
-**离线交付：** Windows x64 完整套件自带插件侧 Node/npm/pnpm/Python、依赖、渲染、校验、诊断和管理工具。目标机无需另装开发工具或修改 PATH。DSH Desktop 和完全断网时使用的本地模型是独立前提。严格零外联安装优先使用内置 agent 的 plugin_manager.install_bundle 本地路径方式；Plugin Manager UI 首次打开添加对话框可能探测 registry。
+| 宿主 | 精确 Harness 版本 | 安装路径 |
+|---|---|---|
+| 官方 DeepSeek Harness Desktop | 0.2.2-rc.3、0.2.2-rc.5 | 原生插件页或所选应用内置 CLI |
+| DataElement DSH Desktop 0.15.0 | 0.2.3-alpha.3 | 原生插件管理器，不借用其他产品的 CLI |
+| 独立 Harness CLI/Web | 上述三个版本 | 非 desktop profile 的可信 CLI 或插件页 |
 
-**Agentic 模式及 RAGFlow 联动暂缓接入，未来是否接入待定**（ADR-0001）。
+默认模式 1：解压 Windows 完整包，运行 check-offline.cmd 和 install-offline.cmd，选择 1，确认备份、来源可信及断外网。脚本只校验并持久化套件，输出本地 plugin.tgz 的绝对路径。打开实际目标应用，在侧栏“插件”→“添加插件”输入该路径（设置页可能是只读列表），或使用标准 Agent 的 plugin_manager install_bundle。不要输入 npm 包名/Git URL，不授权未知脚本或兼容豁免。宿主负责兼容检查、安装及启用。原生 UI 或已有 profile 可能探测 registry/需要已有依赖缓存，不宣称零外联；保持网络隔离。
 
-## 快速开始
+模式 2：仅官方 Harness CLI。选择对应宿主和 profile；官方 Desktop 先初始化并完全退出。选择可信 launcher，严格核对版本，安装前再次检查，传入 --offline。两个宿主并存不自动代选。独立 CLI 可指定实际非 desktop profile 和可信绝对路径。未知版本（包括 rc.4、alpha.4）拒绝，不放宽版本范围。
 
-**已构建的 Windows x64 alpha.8 套件：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48011747636/artifacts/16145069034)（67,709,268 bytes；SHA256 2212aa603707ff26e4dc0ad62dc43298ebfa4add0d1e5760fcef725c95446e42）。[CI 完整测试记录](https://github.com/Depesudo/DSH_template/actions/runs/48011747636)。实际下载 ZIP 已通过 CRC 检查，清单目标为 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。真实桌面端 Plugin Manager 安装仍待现场验收。
+所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
 
-1. 在 GitHub Actions 选择最新成功的 Windows x64 self-contained preview，下载 ZIP。alpha.7 及更早 Windows 包不适配 DSH Desktop 0.15.0，不要继续使用。
-2. 解压后双击 tools/check-offline.cmd，再双击 tools/install-offline.cmd。该脚本只校验并持久化离线套件，不会调用 dsh.cmd 或修改 DSH profile。
-3. 在 DSH Desktop 0.15.0 的标准 Agent 会话中，请求内置 plugin_manager 工具执行 install_bundle，target 为脚本输出的本地 plugin.tgz 绝对路径，enabled=true。不要使用 npm 包名或 Git URL。按 DSH 提示批准该本地安装；若出现 pendingBuilds，先审阅脚本再决定是否批准。
-4. 若 agent 工具不可用，可在 Settings → Plugin Management → Add Plugin 输入同一绝对路径。该 UI 首次打开可能探测 registry；严格零外联时使用 agent 工具。
-5. 若 Plugin Manager 返回 restart-required，按桌面端提示重启。启用插件并配置互不重叠的 templateDir/outputDir，pythonPath 留空，执行 template_health。
-6. 从持久版本目录运行 tools/start-admin.cmd 管理模板。
+**发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
+
+[查看构建与兼容门禁](https://github.com/Depesudo/DSH_template/actions)。旧版 alpha.7/8 不用于本次统一兼容验收。
 
 | 文档 | 说明 |
 |---|---|
@@ -30,6 +31,7 @@ DSH 企业模板中心，当前开发版本 0.1.0-alpha.8。插件提供模板�
 | [ADR-0001](docs/decisions/ADR-0001.md) | Agentic/RAGFlow 暂缓接入 |
 | [ADR-0004](docs/decisions/ADR-0004.md) | 全自包含离线交付 |
 | [ADR-0005](docs/decisions/ADR-0005.md) | DSH Desktop 原生 Plugin Manager 适配 |
+| [ADR-0006](docs/decisions/ADR-0006.md) | 三版本兼容矩阵和门禁 |
 | [变更记录](CHANGELOG.md) | 版本历史 |
 
 公开仓库只存代码、文档和虚构示例；禁止提交企业真实模板、凭据、内网地址及生成文件。

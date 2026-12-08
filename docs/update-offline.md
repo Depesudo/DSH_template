@@ -1,10 +1,20 @@
-# 更新与全自包含离线部署（0.1.0-alpha.8 开发预览）
+# 更新与全自包含离线部署（0.1.0-alpha.9）
 
-按 ADR-0003/0004，Windows x64 完整套件自带插件侧 Node/npm/pnpm/Python、依赖、渲染、管理、校验和诊断工具。目标机无需额外安装开发工具或修改 PATH。当前桌面宿主适配见 ADR-0005：DataElement DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。DSH Desktop 本体、系统运行库、授权及断网模型是独立前提。Agentic/RAGFlow 暂缓。
+## alpha.9 统一兼容矩阵（开发候选）
 
-## 已构建的 Windows x64 候选包
+| 宿主 | 精确 Harness 版本 | 安装路径 |
+|---|---|---|
+| 官方 DeepSeek Harness Desktop | 0.2.2-rc.3、0.2.2-rc.5 | 原生插件页或所选应用内置 CLI |
+| DataElement DSH Desktop 0.15.0 | 0.2.3-alpha.3 | 原生插件管理器，不借用其他产品的 CLI |
+| 独立 Harness CLI/Web | 上述三个版本 | 非 desktop profile 的可信 CLI 或插件页 |
 
-**已构建的 Windows x64 alpha.8 套件：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48011747636/artifacts/16145069034)（67,709,268 bytes；SHA256 2212aa603707ff26e4dc0ad62dc43298ebfa4add0d1e5760fcef725c95446e42）。[CI 完整测试记录](https://github.com/Depesudo/DSH_template/actions/runs/48011747636)。实际下载 ZIP 已通过 CRC 检查，清单目标为 DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。真实桌面端 Plugin Manager 安装仍待现场验收。
+默认模式 1：解压 Windows 完整包，运行 check-offline.cmd 和 install-offline.cmd，选择 1，确认备份、来源可信及断外网。脚本只校验并持久化套件，输出本地 plugin.tgz 的绝对路径。打开实际目标应用，在侧栏“插件”→“添加插件”输入该路径（设置页可能是只读列表），或使用标准 Agent 的 plugin_manager install_bundle。不要输入 npm 包名/Git URL，不授权未知脚本或兼容豁免。宿主负责兼容检查、安装及启用。原生 UI 或已有 profile 可能探测 registry/需要已有依赖缓存，不宣称零外联；保持网络隔离。
+
+模式 2：仅官方 Harness CLI。选择对应宿主和 profile；官方 Desktop 先初始化并完全退出。选择可信 launcher，严格核对版本，安装前再次检查，传入 --offline。两个宿主并存不自动代选。独立 CLI 可指定实际非 desktop profile 和可信绝对路径。未知版本（包括 rc.4、alpha.4）拒绝，不放宽版本范围。
+
+所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
+
+**发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
 
 ## 1. 联网构建（技术管理员）
 
@@ -21,15 +31,6 @@ npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\p
 
 构建管线执行依赖捆绑、Node/Python/Office 测试、空 pnpm store 离线安装、插件工具调用、隐藏文件清单和上传后下载回验。只从完整成功的 Actions 运行下载 Windows x64 self-contained preview；Linux 当前仍是预装运行时预览。不要把普通 TGZ 或源码 ZIP 当作完整离线套件。
 
-## 2. 目标机准备与安装
-
-1. 将完整 ZIP 解压到新目录，双击 tools/check-offline.cmd。
-2. 双击 tools/install-offline.cmd，确认来源可信和已备份。它只复制/校验套件到 %LOCALAPPDATA%\DSH-Template-Center\versions\<version>，输出本地 plugin.tgz 路径；不调用 dsh.cmd、不修改 DSH profile、不直接安装插件。
-3. 在 DSH Desktop 0.15.0 标准 Agent 会话使用内置 plugin_manager 工具执行 install_bundle，target 为该本地绝对路径，enabled=true。该操作不需要 npm registry；按 DSH 提示批准插件管理操作。若出现 pendingBuilds，先审阅再决定。
-4. 若 agent 工具不可用，备用入口为 Settings → Plugin Management → Add Plugin，输入本地绝对路径。该 UI 首次打开可能进行 registry 探测，严格零外联时优先 agent 工具方式。
-5. 安装后按需重启，启用插件、配置 templateDir/outputDir，pythonPath 留空，运行 template_health。
-6. 成功验收后可移除原始传输 ZIP/解压目录，但必须保留持久版本目录。
-
 ## 3. 本地管理和更新
 
 管理员从持久版本目录双击 tools/start-admin.cmd，上传/更新模板。模板文件更新不需要重新安装插件。管理数据保存在模板目录下的隐藏 .template-center 目录；备份时须包含它。
@@ -40,4 +41,4 @@ npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\p
 
 ## 5. 严格离线注意事项
 
-内置 plugin_manager 工具对本地绝对路径执行 inspect/install，不需要 registry。插件页 UI 添加插件接受本地绝对路径，但首次打开可能探测 npm registry；如果现场要求零外联，使用 agent 工具方式。插件及配套运行工具本身不联网。断网自然语言对话需本地模型。所有新功能都必须同步离线实现、测试和文档。
+保持断外网。CLI 显式 --offline；原生管理器的 registry 探测和现有 profile 依赖缓存需真实验收。禁止在隔离设备联网下载依赖。完整包自带插件运行工具，Linux 仍为预装型预览。

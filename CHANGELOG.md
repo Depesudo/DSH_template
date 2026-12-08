@@ -1,5 +1,8 @@
 # 变更记录
 
+## 0.1.0-alpha.9 — 2026-12-08
+三版本精确兼容矩阵，两类宿主明确区分，默认原生准备和选定官方 CLI、前置及重复版本校验、离线参数、回退兼容保护；工具参数收敛共同 schema 并严格校验。新增真实发布 Harness 三版本测试和最终交付门禁。未完成门禁不交付现场包。
+
 ## 0.1.0-alpha.8 — 2026-12-08
 适配 DataElement DSH Desktop 0.15.0 / Harness 0.2.3-alpha.3。修正此前错误依赖 dsh.cmd 的安装架构：删除 CLI 搜索；install-offline.cmd 只校验并持久化完整离线套件；通过原生 Plugin Manager 的 install_bundle 或插件页本地绝对路径安装 TGZ。插件 engines.dsh 更新为 0.2.3-alpha.3，离线清单增加 Desktop 目标版本，Windows mock 验证不依赖任何外部 DSH CLI。真实桌面端断网安装仍待验收。
 

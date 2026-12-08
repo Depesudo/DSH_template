@@ -1,5 +1,13 @@
 # 开发进度
 
+## 2026-12-08 | alpha.9 统一宿主兼容专项
+
+- alpha.7 现场已通过持久化和运行时校验，官方 Harness 内置 CLI 实际为 0.2.2-rc.5；DataElement 0.15.0 对应另一宿主 0.2.3-alpha.3，禁止混用。前序 alpha.8 构建仅为 DataElement 目标，不用于统一验收。
+- 依据三个固定上游 tag 核对 CLI、app-boot semver、ToolDefinition 与配置 slot；共同 schema 子集、插件侧严格参数验证。alpha.3 使用 native registry、rc.3/5 使用 native executor。
+- 代码提交 ad720dd：精确 OR、版本清单、默认原生准备、显式官方 CLI、前置/重复版本检查、未知版本拦截及 Windows 测试。CI 新增实际发布 npm Harness 的 Windows 三版本测试及最终 compatibility-gate。尚未宣称 CI 通过。真实桌面、已有 profile 隔离网络与 GUI 仍独立验收。
+- alpha.8 历史构建记录：run 48011747636，artifact 16145069034；不作当前下载推荐。
+
+
 ## 2026-12-08 | 0.1.0-alpha.8：适配 DataElement DSH Desktop 0.15.0
 
 - 用户提供宿主属性：C:\\Program Files\\DSH Desktop\\DSH Desktop.exe，ProductName DSH Desktop，CompanyName DataElement，ProductVersion 0.15.0.0。
