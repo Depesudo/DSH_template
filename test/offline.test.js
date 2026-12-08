@@ -25,3 +25,15 @@ test('publishing allows pinned vendor dotfiles but rejects credentials and modif
  assert.throws(()=>assertPublishableInventory({[p]:'changed'}),/Unapproved hidden/);
  assert.throws(()=>assertPublishableInventory({'runtime/.env':'secret'}),/Unapproved hidden/);
 });
+
+test('kit relocation retries Windows transient locks but never replaces an existing target',async t=>{
+  const {relocateKit}=await import('../tools/relocate-kit.mjs');
+  const dir=await fixture(t),from=join(dir,'from'),to=join(dir,'to');
+  await mkdir(from);await writeFile(join(from,'file'),'verified');
+  const fs=await import('node:fs/promises');let calls=0;
+  await relocateKit(from,to,{move:async(a,b)=>{if(++calls<3)throw Object.assign(Error('locked'),{code:'EPERM'});await fs.rename(a,b);},wait:async()=>{}});
+  assert.equal(calls,3);assert.equal(await fs.readFile(join(to,'file'),'utf8'),'verified');
+  await mkdir(from);await assert.rejects(relocateKit(from,to),/refusing to overwrite/);
+  await assert.rejects(relocateKit(from,join(dir,'new'),{move:async()=>{throw Object.assign(Error('invalid'),{code:'EINVAL'});},wait:async()=>{throw Error('unexpected retry');}}),/invalid/);
+  await assert.rejects(relocateKit(from,join(dir,'new'),{move:async()=>{throw Object.assign(Error('locked'),{code:'EBUSY'});},wait:async()=>{},retries:1}),/locked/);
+});

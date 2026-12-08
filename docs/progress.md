@@ -1,5 +1,10 @@
 # 开发进度
 
+### 2026-12-08 | alpha.7 构建补充修复
+
+- CI 48004311635 的 PowerShell 解析错误已在 796edf9 修复；CI 48004378589 的 Windows 18/18 Node、8/8 Office、空缓存安装及工具 smoke 通过，但将已校验暂存目录移动到发布目录时 EPERM，未交付 Windows ZIP。具体锁定进程未知。
+- 本次为未正式发布的 alpha.7 增加 Windows 临时文件锁的有限重试（构建/安装目录迁移），不覆盖既有版本、不跳过完整性检查；新增 Node 回归及 Windows PowerShell 全量语法预检。新 CI 通过前不发放 Windows alpha.7；真实桌面宿主断网安装仍待验收。
+
 ## 2026-12-08 | 0.1.0-alpha.7：Windows 桌面端 CLI 兼容
 
 - alpha.6 现场日志确认完整性通过、Python 3.12.10 可用。输入 desktop 后 Get-Command dsh 报 CommandNotFoundException（PS1 原第15行），尚未调用真实 DSH 安装。根因是脚本仅依赖 PATH；桌面端 CLI 注册可选。不是依赖包缺失。

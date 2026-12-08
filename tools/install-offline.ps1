@@ -43,7 +43,16 @@ if (-not (Test-Path -LiteralPath $dest)) {
     $stagedNode = Join-Path $stage 'runtime\node\node.exe'
     & $stagedNode (Join-Path $stage 'tools\verify-kit.mjs')
     if ($LASTEXITCODE -ne 0) { throw 'Copied kit failed verification' }
-    Move-Item -LiteralPath $stage -Destination $dest
+    # Windows security scanners may transiently lock a verified directory.
+    # Recheck destination before each retry; never overwrite retained kits.
+    for ($attempt = 0; ; $attempt++) {
+      if (Test-Path -LiteralPath $dest) { throw 'Destination already exists; refusing to overwrite.' }
+      try { Move-Item -LiteralPath $stage -Destination $dest -ErrorAction Stop; break }
+      catch {
+        if ($attempt -ge 5 -or (Test-Path -LiteralPath $dest)) { throw }
+        Start-Sleep -Milliseconds ([Math]::Min(250 * [Math]::Pow(2,$attempt),2000))
+      }
+    }
   } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force } }
 } else {
   if ((Get-FileHash (Join-Path $dest 'offline-manifest.json')).Hash -ne (Get-FileHash (Join-Path $kit 'offline-manifest.json')).Hash) { throw 'Existing version differs; do not overwrite. Build a new version.' }

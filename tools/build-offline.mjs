@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {inventory,verifyKit,assertPublishableInventory} from './verify-kit.mjs';
 import {verifyPackage,run} from './verify-package.mjs';
 import {probePython} from '../src/health.js';
+import {relocateKit} from './relocate-kit.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 let stage,stagedRuntime;
 try{
@@ -78,7 +79,7 @@ try{
   assertPublishableInventory(manifest.files);
   await writeFile(join(kit,'offline-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
   await verifyKit(kit,{pythonPath});
-  await rename(kit,out); // verify again after relocation for the portable runtime
+  await relocateKit(kit,out); // verify again after relocation for the portable runtime
   try{await verifyKit(out,{pythonPath:python.mode==='bundled'?undefined:pythonPath});}catch(e){await rm(out,{recursive:true,force:true});throw e;}
   if(full){
     try{const exe=join(out,'runtime','node','node.exe');
