@@ -24,7 +24,7 @@ function Resolve-DshCli {
         throw 'DSH CLI not found. Use -DshCliPath with a trusted absolute launcher path.'
     }
     $roots = @()
-    foreach ($base in @($env:LOCALAPPDATA,$env:ProgramFiles,env:ProgramFiles(x86),$env:ProgramW6432)) {
+    foreach ($base in @($env:LOCALAPPDATA,$env:ProgramFiles,([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')),$env:ProgramW6432)) {
         if (-not $base) { continue }
         $roots += (Join-Path $base 'DeepSeek Harness')
         $roots += (Join-Path $base 'Programs\DeepSeek Harness')
