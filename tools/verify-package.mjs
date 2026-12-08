@@ -1,0 +1,45 @@
+// Run on a build/test machine. The pnpm store and cache are deliberately empty.
+import {spawnSync} from 'node:child_process';
+import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+export function run(exe,args,options={}){
+  const p=spawnSync(exe,args,{encoding:'utf8',maxBuffer:8*1024*1024,timeout:180000,windowsHide:true,...options});
+  if(p.error||p.status!==0)throw Error('Command failed: '+args.slice(0,3).join(' ')+'\n'+String(p.error?.message??p.stderr??'')+'\n'+String(p.stdout??''));
+  return p.stdout;
+}
+export async function verifyPackage(tgz,pnpmCli,pythonPath){
+  const dir=await mkdtemp(join(tmpdir(),'dsh-template-offline-'));
+  try{
+    const project=join(dir,'consumer'),store=join(dir,'store'),cache=join(dir,'cache'),config=join(dir,'config');
+    await mkdir(project);await mkdir(config);await writeFile(join(project,'package.json'),'{"name":"offline-consumer","version":"1.0.0","private":true}');
+    const env={...process.env,npm_config_offline:'true',npm_config_registry:'http://127.0.0.1:9/',npm_config_fetch_retries:'0',npm_config_audit:'false',npm_config_fund:'false',npm_config_cache:cache,XDG_CACHE_HOME:cache,XDG_CONFIG_HOME:config,COREPACK_ENABLE_NETWORK:'0',CI:'true'};
+    run(process.execPath,[pnpmCli,'--dir',project,'--store-dir',store,'--offline','--ignore-scripts','add',resolve(tgz)],{env,cwd:project});
+    const installed=join(project,'node_modules','dsh-template-center');
+    const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
+    const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
+    const configValue=Config({templateDir,outputDir,pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);
+    const call=(name,args={})=>tools.get(name).execute(args);
+    const ready=await call('template_health');assert.equal(ready.office_ready,true);
+    const {templates}=await call('template_search',{query:'offline'});assert.equal(templates.length,1);
+    const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
+    const out=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'OFFLINE_OK'}});assert.equal(await readFile(out.path,'utf8'),'OFFLINE_OK');
+    // Validate all three Office formats via actual installed renderer and tool calls.
+    const make=String.raw`import sys,zipfile,pathlib
+root=pathlib.Path(sys.argv[1])
+for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>{{topic}}</w:t></w:r></w:p></w:document>'),('xlsx','xl/worksheets/sheet1.xml','<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c t="inlineStr"><is><t>{{topic}}</t></is></c></row></sheetData></worksheet>'),('pptx','ppt/slides/slide1.xml','<a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:r><a:t>{{topic}}</a:t></a:r></a:p>')]:
+ with zipfile.ZipFile(root/('offline.'+ext),'w') as z:
+  z.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'); z.writestr(name,xml)
+  if ext=='xlsx': z.writestr('xl/workbook.xml','<workbook/>')
+  if ext=='pptx': z.writestr('ppt/presentation.xml','<presentation/>')
+`;
+    run(pythonPath,['-I','-c',make,templateDir]);
+    for(const format of ['docx','xlsx','pptx']){
+      const {templates}=await call('template_search',{query:'offline',format});assert.equal(templates.length,1);const d=await call('template_detail',{id:templates[0].id});assert.deepEqual(d.fields,['topic'],d.warning);const out=await call('template_generate',{id:d.id,sha256:d.sha256,values:{topic:'OFFLINE_OK'}});
+      run(pythonPath,['-I','-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert any(b"OFFLINE_OK" in z.read(n) for n in z.namelist() if n.endswith(".xml"))',out.path]);
+    }
+    console.log('Offline pnpm install (empty store, unreachable registry), package import and tool smoke passed');
+  }finally{await rm(dir,{recursive:true,force:true});}
+}

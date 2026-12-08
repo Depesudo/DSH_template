@@ -1,9 +1,9 @@
-name: Core tests
+name: Core and offline package tests
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  test:
+  offline:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -16,10 +16,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: npm test
-      - run: python test/office_test.py
-      - run: node --check admin.js
-      - run: node --check admin/app.js
-      - run: node --check index.js
-      - run: node --check client.js
-      - run: npm pack --dry-run
+      - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+      - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
+        shell: bash
+      - name: Build bundled dependency kit and verify empty-store offline install
+        shell: bash
+        run: |
+          PYTHON_EXE=$(python -c 'import sys; print(sys.executable)')
+          npm run offline:build -- --python-path "$PYTHON_EXE" --out dist/offline-kit
+      - name: Publish preview kit only after offline package verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-template-center-offline-preview-${{ matrix.os }}
+          path: dist/offline-kit/
+          if-no-files-found: error

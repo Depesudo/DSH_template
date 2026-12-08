@@ -1,4 +1,4 @@
-# 安装与操作手册（0.1.0-alpha.3 开发预览）
+# 安装与操作手册（0.1.0-alpha.4 开发预览）
 
 不需要 RAGFlow、Agentic 或独立管理平台。普通用户在 DSH 对话中使用模板；管理员使用随包附带的本地管理工具维护模板。
 
@@ -6,18 +6,7 @@
 
 适配目标 DSH `0.2.2-rc.3`、Node.js `>=24.9.0`。Office 填充额外需要 Python 3.10+（仅标准库，无需 pip）。未完成 DSH 实机验收，先在测试 profile 安装，不绕过版本检查。已用 Linux Node 22.16.0 与 Python 3.13 通过核心测试。
 
-联网电脑获取开发分支源码并打包：
-
-```powershell
-git clone --branch feat/template-center-0.1.0 https://github.com/Depesudo/DSH_template.git
-cd DSH_template
-npm test
-python test/office_test.py
-npm pack
-dsh plugin --profile YOUR_PROFILE add "$PWD\dsh-template-center-0.1.0-alpha.3.tgz"
-```
-
-先执行 `dsh plugin --help` 核对命令并替换 profile、包路径。TGZ 不是完整离线包，详情见 [离线说明](update-offline.md)。
+**安装优先使用通过构建验收的完整离线套件**，而不是普通 `npm pack`。详见[离线构建、转拷和安装](update-offline.md)。Windows 双击 `tools/install-offline.cmd`；Linux 使用 `sh tools/install-offline.sh YOUR_PROFILE /usr/bin/python3`。无需在目标机执行 npm install 或 pip install；预装 DSH/Node，选择本机或套件内 Python，完全断网对话还需本地模型或可用的内网模型。工具不负责模型。实际 DSH 断网安装尚未验收，保留旧版及配置备份，先使用测试 profile。
 
 建立两个独立目录，例如 `D:\DSH_TEMPLATE\templates` 和 `D:\DSH_TEMPLATE\output`。在 DSH 插件配置中填写：
 
@@ -25,13 +14,13 @@ dsh plugin --profile YOUR_PROFILE add "$PWD\dsh-template-center-0.1.0-alpha.3.tg
 |---|---|---|
 | templateDir | D:\DSH_TEMPLATE\templates | 原模板、注册库 |
 | outputDir | D:\DSH_TEMPLATE\output | 生成结果，与模板目录不得重叠 |
-| pythonPath | C:\Python312\python.exe | Python 3 真实可执行文件绝对路径（Office 填充可选） |
+| pythonPath | C:\Python312\python.exe | Python 3 真实可执行文件绝对路径（完整 Office 功能必需） |
 
 配置 Python 前执行 `python --version`、`where.exe python`，避免选择 Windows Store 占位程序。Python 程序与目录配置仅由可信管理员维护。
 
 ## 2. 模板管理员：打开本地管理工具
 
-在源码目录，或将 TGZ 解压后进入含 `admin.js` 的 `package` 目录，运行：
+离线套件中双击 `tools/start-admin.cmd` 并填写本地模板目录；Linux `sh tools/start-admin.sh /绝对/模板目录`。启动工具先核对完整性。也可以在已确认可信的源码或解压插件目录运行：
 
 ```powershell
 npm run admin -- "D:\DSH_TEMPLATE\templates"
@@ -67,10 +56,12 @@ npm run admin -- "D:\DSH_TEMPLATE\templates"
 
 ## 4. 工具参数（开发测试）
 
+- `template_health`：无参数；返回 `storage.ready`、`python.ready/version`、`core_ready`、`office_ready` 和 `network_required=false`。这是本地插件能力诊断，不代表 DSH 或模型在线状态。
+
 - `template_search`：`query`（空格分隔短关键词），`format`（可选）。匹配名称、路径、分类、别名、说明，最多100条。
 - `template_detail`：`id`，返回 `sha256`、`version`（注册模板）、`fields`、`modes`；Office 处理失败时仅支持 copy 并给出 warning。
 - `template_generate`：`id`、`sha256`、注册模板必须传 `version`、可选 `values`（字段字符串对象）。不传 values 则原样复制。
 
 ## 5. 排错与验收
 
-找不到模板：检查两个目录、后缀和关键字；生成报版本变化：重新获取详情；Python 不可用：核对解释器路径；跨 run 报错：在 Office 重新键入完整占位符；管理页面无授权：使用本次启动打印的完整链接；报写锁：先确认没有其他更新进程，不要擅自删除锁。请按 [进度](progress.md) 完成 DSH 实机、真实 Office 软件和浏览器点击验收。
+找不到模板：检查两个目录、后缀和关键字；生成报版本变化：重新获取详情；Python 不可用：调用 template_health，核对真实绝对解释器路径及版本；运行离线套件的 doctor；跨 run 报错：在 Office 重新键入完整占位符；管理页面无授权：使用本次启动打印的完整链接；报写锁：先确认没有其他更新进程，不要擅自删除锁。请按 [进度](progress.md) 完成 DSH 实机、真实 Office 软件和浏览器点击验收。

@@ -1,6 +1,6 @@
 {
   "name": "dsh-template-center",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "description": "Local template registry for DSH",
   "type": "module",
   "main": "./index.js",
@@ -19,7 +19,8 @@
     "examples",
     "CHANGELOG.md",
     "admin.js",
-    "admin"
+    "admin",
+    "tools"
   ],
   "engines": {
     "node": ">=24.9.0",
@@ -43,6 +44,12 @@
   },
   "scripts": {
     "test": "node --test",
-    "admin": "node admin.js"
-  }
+    "admin": "node admin.js",
+    "offline:build": "node tools/build-offline.mjs",
+    "offline:verify": "node tools/verify-kit.mjs",
+    "doctor": "node tools/doctor.mjs"
+  },
+  "bundleDependencies": [
+    "@deepseek-ai/schemastery"
+  ]
 }

@@ -1,12 +1,13 @@
 import {spawn} from 'node:child_process';
+import {isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const script=fileURLToPath(new URL('./office.py',import.meta.url));
 export const officeFormats=new Set(['docx','xlsx','pptx']);
 export async function office(config,format,bytes,values){
  const get=v=>typeof v?.get==='function'?v.get():v;
  const executable=get(config.pythonPath);
- if(typeof executable!=='string'||!executable.trim())throw Error('请管理员配置 Python 3 可执行文件路径，或使用原样复制');
  if(values!==undefined&&(!values||typeof values!=='object'||Array.isArray(values)||Object.values(values).some(v=>typeof v!=='string'||v.length>100000)))throw Error('字段必须为字符串对象');
+ if(typeof executable!=='string'||!isAbsolute(executable))throw Error('请管理员配置 Python 3 可执行文件路径，或使用原样复制');
  const header=Buffer.from(JSON.stringify({format,...(values===undefined?{}:{values})})+'\n');if(header.length>5*1024*1024)throw Error('字段数据过大');
  return new Promise((resolve,reject)=>{const child=spawn(executable,['-I',script],{shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});let chunks=[],size=0,err='',done=false;
  const finish=(e,v)=>{if(done)return;done=true;clearTimeout(timer);e?reject(e):resolve(v);};
