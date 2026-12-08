@@ -6,14 +6,14 @@
 
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
-\`\`\`powershell
+```powershell
 git clone --branch feat/template-center-0.1.0 https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
 $r = Join-Path $PWD 'dist\windows-runtime'
 npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\python" --runtime-record "$r\runtime-provenance.json" --out dist/offline-kit
-\`\`\`
+```
 
 构建管线执行依赖捆绑、Node/Python/Office 测试、空 pnpm store 离线安装、插件工具调用、隐藏文件清单和上传后下载回验。只从完整成功的 Actions 运行下载 Windows x64 self-contained preview；Linux 当前仍是预装运行时预览。不要把普通 TGZ 或源码 ZIP 当作完整离线套件。
 
