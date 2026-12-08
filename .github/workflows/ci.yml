@@ -32,16 +32,48 @@ jobs:
         shell: powershell
         run: .\test\windows_installer_smoke.ps1 -Kit (Join-Path $PWD 'dist\offline-kit')
       - name: Upload candidate with all approved hidden runtime files
+        id: upload_windows
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.7-windows-x64-self-contained-preview
+          name: dsh-template-center-0.1.0-alpha.7-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
-      - name: Download actual uploaded candidate
+      - name: Download exact uploaded artifact ID
+        id: download_windows
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.7-windows-x64-self-contained-preview
+          artifact-ids: ${{ steps.upload_windows.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Backoff after transient artifact download failure
+        if: steps.download_windows.outcome == 'failure'
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 10
+          if (Test-Path -LiteralPath 'dist/downloaded-kit') { Remove-Item -LiteralPath 'dist/downloaded-kit' -Recurse -Force }
+      - name: Retry download of same artifact ID
+        id: download_windows_retry
+        if: steps.download_windows.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_windows.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Backoff before final artifact download attempt
+        if: steps.download_windows.outcome == 'failure' && steps.download_windows_retry.outcome == 'failure'
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 20
+          if (Test-Path -LiteralPath 'dist/downloaded-kit') { Remove-Item -LiteralPath 'dist/downloaded-kit' -Recurse -Force }
+      - name: Final download attempt (failure is fatal)
+        if: steps.download_windows.outcome == 'failure' && steps.download_windows_retry.outcome == 'failure'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_windows.outputs.artifact-id }}
+          merge-multiple: true
           path: dist/downloaded-kit/
       - name: Verify downloaded candidate manifest and public CMD preflight
         shell: powershell
@@ -65,15 +97,49 @@ jobs:
       - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
       - name: Build preinstalled-runtime developer preview
         run: npm run offline:build -- --python-path "$(python -c 'import sys; print(sys.executable)')" --out dist/offline-kit
-      - uses: actions/upload-artifact@v4
+      - name: Upload candidate with all approved hidden runtime files
+        id: upload_linux
+        uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.7-linux-preinstalled-preview
+          name: dsh-template-center-alpha.7-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
-      - uses: actions/download-artifact@v4
+      - name: Download exact uploaded artifact ID
+        id: download_linux
+        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          name: dsh-template-center-alpha.7-linux-preinstalled-preview
+          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Backoff after transient artifact download failure
+        if: steps.download_linux.outcome == 'failure'
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 10
+          if (Test-Path -LiteralPath 'dist/downloaded-kit') { Remove-Item -LiteralPath 'dist/downloaded-kit' -Recurse -Force }
+      - name: Retry download of same artifact ID
+        id: download_linux_retry
+        if: steps.download_linux.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Backoff before final artifact download attempt
+        if: steps.download_linux.outcome == 'failure' && steps.download_linux_retry.outcome == 'failure'
+        shell: pwsh
+        run: |
+          Start-Sleep -Seconds 20
+          if (Test-Path -LiteralPath 'dist/downloaded-kit') { Remove-Item -LiteralPath 'dist/downloaded-kit' -Recurse -Force }
+      - name: Final download attempt (failure is fatal)
+        if: steps.download_linux.outcome == 'failure' && steps.download_linux_retry.outcome == 'failure'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          merge-multiple: true
           path: dist/downloaded-kit/
       - name: Verify downloaded Linux candidate
         run: |

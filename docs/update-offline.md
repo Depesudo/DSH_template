@@ -1,5 +1,8 @@
 # 更新与全自包含离线部署（0.1.0-alpha.7 开发预览）
 
+> **本次指定的 Windows x64 alpha.7 候选包（已通过 Windows 构建、模拟安装、下载回验）：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48004857952/artifacts/16143500499)，约 67.7 MB；[Windows CI 记录](https://github.com/Depesudo/DSH_template/actions/runs/48004857952)。独立校验 2783 项全部匹配。真实 DSH Desktop 实机仍待验收。请使用此明确指定的候选包，不混合同版本其他构建，不下载源码或 Linux 包。
+
+
 按 [ADR-0003](decisions/ADR-0003.md) 和 [ADR-0004](decisions/ADR-0004.md)，Windows x64 完整套件自带插件侧 Node/npm/pnpm/Python 和安装、校验、诊断、管理及渲染工具。无需目标机另装开发工具、手动配置 PATH 或 Python。DSH 0.2.2-rc.3（已经可运行）、受支持 Windows x64、系统 PowerShell、浏览器为宿主前提；完全断网自然语言交互另需本地模型。Linux 当前仅预装型开发预览。禁止在隔离电脑下载依赖；Agentic/RAGFlow 暂缓。
 
 ## 已构建候选包

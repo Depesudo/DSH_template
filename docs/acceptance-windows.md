@@ -1,5 +1,8 @@
 # Windows x64 实机验收（0.1.0-alpha.7 开发候选）
 
+> **本次指定的 Windows x64 alpha.7 候选包（已通过 Windows 构建、模拟安装、下载回验）：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48004857952/artifacts/16143500499)，约 67.7 MB；[Windows CI 记录](https://github.com/Depesudo/DSH_template/actions/runs/48004857952)。独立校验 2783 项全部匹配。真实 DSH Desktop 实机仍待验收。请使用此明确指定的候选包，不混合同版本其他构建，不下载源码或 Linux 包。
+
+
 代码构建和自动测试由开发侧负责。alpha.5 Windows ZIP 已确认缺失 12 个隐藏文件，不再用于安装。alpha.7 必须等 [CI](https://github.com/Depesudo/DSH_template/actions/workflows/ci.yml?query=branch%3Afeat%2Ftemplate-center-0.1.0) 完整成功（包括上传后下载校验）才可用于现场验收。真实隔离网络、DSH 本体、Office/WPS 及本机安全策略仅现场能验证。以下先在独立测试 profile 操作，不在生产环境直接覆盖旧插件。Agentic/RAGFlow 暂缓。
 
 ## P0：最小现场验收

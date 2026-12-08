@@ -1,5 +1,8 @@
 # 安装与操作手册（0.1.0-alpha.7 开发预览）
 
+> **本次指定的 Windows x64 alpha.7 候选包（已通过 Windows 构建、模拟安装、下载回验）：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48004857952/artifacts/16143500499)，约 67.7 MB；[Windows CI 记录](https://github.com/Depesudo/DSH_template/actions/runs/48004857952)。独立校验 2783 项全部匹配。真实 DSH Desktop 实机仍待验收。请使用此明确指定的候选包，不混合同版本其他构建，不下载源码或 Linux 包。
+
+
 不需要 RAGFlow、Agentic 或独立管理平台。普通用户在 DSH 对话中使用模板；管理员使用随包附带的本地管理工具维护模板。
 
 ## 1. 技术管理员：安装与配置

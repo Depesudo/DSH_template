@@ -1,5 +1,8 @@
 # DSH Template Center
 
+> **本次指定的 Windows x64 alpha.7 候选包（已通过 Windows 构建、模拟安装、下载回验）：** [下载 ZIP](https://github.com/Depesudo/DSH_template/actions/runs/48004857952/artifacts/16143500499)，约 67.7 MB；[Windows CI 记录](https://github.com/Depesudo/DSH_template/actions/runs/48004857952)。独立校验 2783 项全部匹配。真实 DSH Desktop 实机仍待验收。请使用此明确指定的候选包，不混合同版本其他构建，不下载源码或 Linux 包。
+
+
 DSH 企业模板中心，当前版本 `0.1.0-alpha.7`（开发预览，尚未完成 DSH 实机验收）。不建设独立管理平台。插件提供搜索、详情、生成工具；随包附带本地浏览器管理工具，支持上传、分类、别名、版本归档与回滚。普通用户使用 DSH 对话，管理员维护模板，无需操作 Git。
 
 ## 快速开始
