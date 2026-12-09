@@ -1,6 +1,6 @@
-# Windows 安装排错（alpha.9）
+# Windows 安装排错（alpha.10）
 
-## alpha.9 统一兼容矩阵（开发候选）
+## alpha.10 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -15,6 +15,12 @@
 所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
 
 **发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
+
+## alpha.10 配置与目录故障
+
+- 配置页未显示：确认安装的是 alpha.10，并在插件管理器打开 `dsh-template-center` 详情页；alpha.9 的配置 slot key 与 npm 包名不一致，升级后需重新加载桌面页面。
+- 模板目录不存在：重新运行 alpha.10 的 `install-offline.cmd`，检查 `%LOCALAPPDATA%\\DSH-Template-Center\\templates` 和 `output`。不要手动编辑 manifest。
+- `template_health` 显示空配置：alpha.10 对空旧配置回退默认目录并自动创建；检查健康结果中的 `storage.template_dir` 与 `storage.output_dir`。
 
 ## 历史故障及处理
 
