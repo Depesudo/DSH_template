@@ -2,6 +2,7 @@ import { readdir, realpath, lstat, readFile, mkdir, writeFile, mkdtemp } from 'n
 import { resolve, relative, join, extname, basename, isAbsolute, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import {registered,registeredLoad} from './registry.js';
+import {defaultPaths} from './paths.js';
 import {office,officeFormats} from './office.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
