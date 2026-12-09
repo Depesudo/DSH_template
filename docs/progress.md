@@ -1,5 +1,15 @@
 # 开发进度
 
+## 2026-12-09 | alpha.10：修复配置页注册键及默认目录初始化
+
+- 根据用户实机 template_health：工具调用成功，内置 Python 3.12.10 / bundled 就绪；仅存储目录未配置，core_ready/office_ready=false。这证明插件宿主侧工具已加载，问题不在 Python 或完整安装链路。
+- 根因 1：plugins.bundle.config 是按 npm 包名 keyed；alpha.9 client.js 错误使用 key: 'template-center'，而 package.json / Plugin Manager 传入 dsh-template-center。ConfigForms 的命名空间仍应使用 Cordis patch id template-center，两个标识不能混用。
+- 根因 2：alpha.9 Config 的模板/输出默认值均为空；roots() 只创建输出目录，模板目录缺失时 realpath() 直接失败。
+- alpha.10 修复：配置 slot key 使用 dsh-template-center，ConfigForms 仍绑定 template-center；按 LOCALAPPDATA / XDG / macOS Application Support 生成每用户默认目录；安装准备阶段创建 templates/output；旧版空配置回退默认路径，核心调用自动创建缺失目录；health 返回实际目录路径。
+- 新增测试：配置 slot 与 patch namespace 契约、默认路径/空配置初始化、显式缺失目录创建、Windows 安装后两个目录存在。兼容矩阵保持 rc.3 / rc.5 / alpha.3 不变。
+- 当前工作分支 fix/alpha.10-template-init-config-ui。CI、真实桌面配置页面、DataElement/官方 Harness GUI、现有 alpha.9 安装升级和目录迁移仍待验收。alpha.10 未通过新 CI 前不发放测试包。
+
+
 ## 2026-12-08 | alpha.9 严格兼容门禁最终通过，指定 Windows 实机验收包
 
 - [CI run 48014552007](https://github.com/Depesudo/DSH_template/actions/runs/48014552007)，构建提交 `bae5eb08693e69ff3dc34f5e46a1a9d6a6ce7963`：六个作业全部成功（Windows 自包含、Linux 预装预览、三个真实上游 Harness 矩阵、compatibility-gate）。通过 npm --engine-strict 准备实际发布的 rc.3/rc.5（Node 24.9.0）及 alpha.3（Node 24.22.3）宿主；三个版本均记录 local TGZ CLI offline add、actual compatibility evaluator、actual Cordis plugin mount、native tool dispatch passed。
