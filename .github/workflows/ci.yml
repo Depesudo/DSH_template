@@ -199,8 +199,25 @@ jobs:
         run: |
           node ci/upstream-host-smoke.mjs (Join-Path $env:RUNNER_TEMP 'upstream-harness') (Join-Path $PWD 'dist\compat-kit') $env:HARNESS_VERSION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  client-ui-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare test-only React and browser dependencies (not shipped)
+        run: |
+          deps="$RUNNER_TEMP/template-client-smoke"
+          mkdir -p "$deps"
+          npm install --prefix "$deps" --ignore-scripts --no-audit --no-fund --save-exact react@19.2.0 react-dom@19.2.0 esbuild@0.25.12 playwright@1.56.1
+          node "$deps/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Real Chromium interaction test for plugin detail management
+        run: node ci/client-ui-smoke.mjs "$RUNNER_TEMP/template-client-smoke"
+
   compatibility-gate:
-    needs: [windows-self-contained, linux-preinstalled-preview, upstream-harness]
+    needs: [windows-self-contained, linux-preinstalled-preview, upstream-harness, client-ui-smoke]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "All three exact upstream Harness compatibility and authenticated management-route jobs and artifact checks passed. Desktop GUI field acceptance remains separate."
+      - run: echo "All three exact upstream Harness compatibility, authenticated management routes, Chromium UI smoke and artifact checks passed. Desktop GUI field acceptance remains separate."
