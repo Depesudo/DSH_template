@@ -32,6 +32,7 @@
 | [ADR-0004](docs/decisions/ADR-0004.md) | 全自包含离线交付 |
 | [ADR-0005](docs/decisions/ADR-0005.md) | DSH Desktop 原生 Plugin Manager 适配 |
 | [ADR-0006](docs/decisions/ADR-0006.md) | 三版本兼容矩阵和门禁 |
+| [ADR-0007](docs/decisions/ADR-0007.md) | 配置页注册身份与默认模板存储目录 |
 | [变更记录](CHANGELOG.md) | 版本历史 |
 
 公开仓库只存代码、文档和虚构示例；禁止提交企业真实模板、凭据、内网地址及生成文件。
