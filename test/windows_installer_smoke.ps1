@@ -16,7 +16,7 @@ try {
   if (Get-Command dsh,node,python,pnpm,npm -ErrorAction SilentlyContinue) { throw 'Smoke PATH unexpectedly contains system DSH/development tools.' }
   Push-Location $transferred
   try {
-    & cmd.exe /d /c 'set "PSExecutionPolicyPreference=Restricted" && call tools\install-offline.cmd -InstallRoot "%LOCALAPPDATA%\test-versions" -ConfirmTrustAndBackup < nul'
+    & cmd.exe /d /c 'set "PSExecutionPolicyPreference=Restricted" && call tools\install-offline.cmd -ConfirmTrustAndBackup < nul'
     if ($LASTEXITCODE -ne 0) { throw 'Public CMD kit preparation failed.' }
   } finally { Pop-Location }
   $manifest = Get-Content -Raw (Join-Path $transferred 'offline-manifest.json') | ConvertFrom-Json
@@ -68,7 +68,7 @@ if not "%npm_config_offline%"=="true" exit /b 27
 exit /b 0
 '@
   Set-Content -LiteralPath $launcher -Value ($mock.Replace('__VERSION__','0.2.2-rc.5')) -Encoding Ascii
-  & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode Native -InstallRoot (Join-Path $env:LOCALAPPDATA 'test-versions') -ConfirmTrustAndBackup
+  & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode Native -ConfirmTrustAndBackup
   if (Test-Path -LiteralPath $env:DSH_COMPAT_TEST_LOG) { throw 'Native mode unexpectedly invoked CLI.' }
   . (Join-Path $versionDir 'tools\host-selection.ps1')
   $discovered=@(Get-HarnessLaunchers)
