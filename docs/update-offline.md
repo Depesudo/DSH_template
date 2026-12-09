@@ -21,7 +21,7 @@
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch feat/template-center-0.1.0 https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.10-template-init-config-ui https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
