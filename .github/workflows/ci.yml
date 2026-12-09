@@ -2,6 +2,9 @@ name: Core and self-contained offline package tests
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: dsh-template-center-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   windows-self-contained:
     runs-on: windows-latest
