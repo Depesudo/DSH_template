@@ -20,8 +20,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Public CMD kit preparation failed.' }
   } finally { Pop-Location }
   $manifest = Get-Content -Raw (Join-Path $transferred 'offline-manifest.json') | ConvertFrom-Json
-  $rollbackOutput = & cmd.exe /d /c "set ""PSExecutionPolicyPreference=Restricted"" && call tools\rollback-offline.cmd -Version $($manifest.version) < nul" 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0 -or $rollbackOutput -notmatch [regex]::Escape('Verified package to restore:')) { throw 'Public CMD rollback failed under restrictive PowerShell process policy.' }
+  $env:DSH_TEST_ROLLBACK_VERSION = $manifest.version
+  $rollbackOutput = & cmd.exe /d /c 'set "PSExecutionPolicyPreference=Restricted" && call tools\rollback-offline.cmd -Version %DSH_TEST_ROLLBACK_VERSION% < nul' 2>&1 | Out-String
+  Remove-Item Env:\DSH_TEST_ROLLBACK_VERSION -ErrorAction SilentlyContinue
+  if ($LASTEXITCODE -ne 0 -or $rollbackOutput -notmatch [regex]::Escape('Verified package to restore:')) { throw "Public CMD rollback failed under restrictive PowerShell process policy: $rollbackOutput" }
   $policyAfter = (Get-ExecutionPolicy -List | ConvertTo-Json -Compress)
   if ($policyBefore -cne $policyAfter) { throw 'Installer changed a persistent PowerShell execution policy.' }
   $versionDir = Join-Path (Join-Path $env:LOCALAPPDATA 'test-versions') $manifest.version
