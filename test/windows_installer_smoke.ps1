@@ -31,7 +31,7 @@ try {
   if ($LASTEXITCODE -ne 0 -or $rollbackOutput -notmatch [regex]::Escape('Verified package to restore:')) { throw "Public CMD rollback failed under restrictive PowerShell process policy: $rollbackOutput" }
   $policyAfter = (Get-ExecutionPolicy -List | ConvertTo-Json -Compress)
   if ($policyBefore -cne $policyAfter) { throw 'Installer changed a persistent PowerShell execution policy.' }
-  $versionDir = Join-Path (Join-Path $env:LOCALAPPDATA 'test-versions') $manifest.version
+  $versionDir = Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA 'DSH-Template-Center') 'versions') $manifest.version
   $packagePath = Join-Path $versionDir 'plugin.tgz'
   if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Persistent plugin package missing.' }
   $defaultRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center'
@@ -75,7 +75,7 @@ exit /b 0
   if ($launcher -notin $discovered) { throw 'Expected bundled CLI was not discovered.' }
   foreach ($v in @('0.2.2-rc.3','0.2.2-rc.5')) {
     Set-Content -LiteralPath $launcher -Value ($mock.Replace('__VERSION__',$v)) -Encoding Ascii
-    & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode HarnessCli -Profile desktop -DshCliPath $launcher -InstallRoot (Join-Path $env:LOCALAPPDATA 'test-versions') -ConfirmTrustAndBackup
+    & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode HarnessCli -Profile desktop -DshCliPath $launcher -ConfirmTrustAndBackup
     if (-not (Test-Path -LiteralPath $env:DSH_COMPAT_TEST_LOG) -or (Get-Content -Raw -LiteralPath $env:DSH_COMPAT_TEST_LOG).Trim() -ne $packagePath) { throw "CLI mock did not receive persistent package on $v" }
     Remove-Item -LiteralPath $env:DSH_COMPAT_TEST_LOG
   }
