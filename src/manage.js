@@ -3,9 +3,10 @@
 // or as a model tool. The current plugin config, never a client-supplied path,
 // is the authority for the template library.
 import {createHash} from 'node:crypto';
-import {roots,scan,load} from './core.js';
+import {roots,scan,load,analyzeTemplate} from './core.js';
 import {publish,history,rollback,registeredLoad,registered} from './registry.js';
 import {health} from './health.js';
+import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './analysis.js';
 
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
 const FILE_LIMIT=25*1024*1024;
@@ -84,6 +85,23 @@ export function createManagementHandler(config){
       // Never apply a stale page's write to a newly selected library.
       if(b.library!==library)throw Error('模板目录已变化，请刷新模板列表后重试');
       switch(b.action){
+        case 'analyze-upload':{
+          record(b,['action','library','name','data']);
+          const name=validateText(b.name,180,true),format=name.split('.').at(-1).toLowerCase();
+          if(!formats.has(format))throw Error('模板格式无效');
+          const report=await analyzeBytes(config,format,fileBytes(b.data));
+          request.signal.throwIfAborted();
+          return json({...report,fieldDefinitions:defaultDefinitions(report)});
+        }
+        case 'analyze-existing':{
+          record(b,['action','library','id','expectedVersion']);
+          if(!managedId(b.id)||!positive(b.expectedVersion))throw Error('注册模板或版本无效');
+          const current=await registeredLoad(source,b.id);
+          if(current.item.version!==b.expectedVersion)throw Error('版本冲突，请刷新后重试');
+          const report=await analyzeBytes(config,current.item.format,current.bytes);
+          request.signal.throwIfAborted();
+          return json({...report,fieldDefinitions:current.item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,current.item.fieldDefinitions)});
+        }
         case 'history':
           record(b,['action','library','id']);
           if(!managedId(b.id))throw Error('注册模板ID无效');
@@ -96,24 +114,48 @@ export function createManagementHandler(config){
           return json({name:result.item.name,data:result.bytes.toString('base64')});
         }
         case 'publish':{
-          record(b,['action','library','id','expectedVersion','meta','data','note']);
+          record(b,['action','library','id','expectedVersion','meta','data','note','analysisSha','fieldDefinitions','confirmFieldChange']);
           record(b.meta,['name','category','aliases','description']);
           const note=validateText(b.note??'',300);
-          let bytes;
+          let bytes,current;
+          if(own(b,'confirmFieldChange')&&typeof b.confirmFieldChange!=='boolean')throw Error('字段变化确认无效');
           if(own(b,'id')){
             if(!managedId(b.id)||!positive(b.expectedVersion))throw Error('注册模板或版本无效');
-            if(own(b,'data'))bytes=fileBytes(b.data);
-            else{
-              const current=await registeredLoad(source,b.id);
-              if(current.item.version!==b.expectedVersion)throw Error('版本冲突，请刷新后重试');
-              bytes=current.bytes;
-            }
+            current=await registeredLoad(source,b.id);
+            if(current.item.version!==b.expectedVersion)throw Error('版本冲突，请刷新后重试');
+            bytes=own(b,'data')?fileBytes(b.data):current.bytes;
           }else{
             if(own(b,'expectedVersion'))throw Error('新模板不可指定旧版本');
             bytes=fileBytes(b.data);
           }
+          const name=validateText(b.meta.name,180,true),format=name.split('.').at(-1).toLowerCase();
+          if(!formats.has(format)||current&&current.item.format!==format)throw Error('不能变更原模板格式，请新建');
+          const next=await analyzeBytes(config,format,bytes);
+          let definitions;
+          if(own(b,'fieldDefinitions')){
+            if(b.analysisSha!==next.sha256)throw Error('文件与解析预览不一致，请重新解析');
+            definitions=validateDefinitions(next,b.fieldDefinitions);
+          }else if(own(b,'analysisSha'))throw Error('缺少字段定义');
+          if(current){
+            let before;
+            if(current.sha256===next.sha256)before=next;
+            else{
+              try{before=await analyzeBytes(config,current.item.format,current.bytes);}
+              catch{if(b.confirmFieldChange!==true||definitions===undefined)throw Error('旧版解析失败，必须在编辑页重新确认字段后发布');}
+            }
+            const oldDefs=before?(current.item.fieldDefinitions===undefined?defaultDefinitions(before):validateDefinitions(before,current.item.fieldDefinitions)):[];
+            if(definitions===undefined){
+              if(current.sha256!==next.sha256&&oldDefs.some(d=>d.candidate))throw Error('已映射空白区域的模板必须在编辑页重新解析确认');
+              if(before&&!sameKeys(before.fields,next.fields))throw Error('占位符发生变化，请在编辑页核对字段并确认后发布');
+              if(current.item.fieldDefinitions!==undefined)definitions=validateDefinitions(next,current.item.fieldDefinitions);
+            }
+            const effective=definitions??defaultDefinitions(next);
+            const changed=!before||!sameKeys(oldDefs.map(d=>d.key),effective.map(d=>d.key))||
+              JSON.stringify(oldDefs.map(d=>[d.key,d.candidate??null,d.type,d.required]).sort())!==JSON.stringify(effective.map(d=>[d.key,d.candidate??null,d.type,d.required]).sort());
+            if(changed&&b.confirmFieldChange!==true)throw Error('字段或填写规则发生变化，需要管理员确认');
+          }
           request.signal.throwIfAborted();
-          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note}));
+          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note,fieldDefinitions:definitions}));
         }
         case 'rollback':
           record(b,['action','library','id','targetVersion','expectedVersion']);

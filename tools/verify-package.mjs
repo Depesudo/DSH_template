@@ -21,13 +21,15 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     const installed=join(project,'node_modules','dsh-template-center');
     const packageManifest=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
     assert.equal(packageManifest.engines?.dsh,harnessRange,'Packed plugin must match the explicit compatibility matrix');
+    assert.match(await readFile(join(installed,'skills','enterprise-template','SKILL.md'),'utf8'),/name: enterprise-template/);
     const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
     const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
     const configValue=Config({templateDir,outputDir,pythonPath:bundledPython?'':pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);
     const call=(name,args={})=>tools.get(name).execute(args);
     const ready=await call('template_health');assert.equal(ready.office_ready,true,JSON.stringify(ready));if(bundledPython)assert.equal(ready.python.source,'bundled');
     const {templates}=await call('template_search',{query:'offline'});assert.equal(templates.length,1);
-    const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
+    const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);assert.equal(detail.fieldDefinitions[0].key,'topic');
+    const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);
     const out=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'OFFLINE_OK'}});assert.equal(await readFile(out.path,'utf8'),'OFFLINE_OK');
     // Validate all three Office formats via actual installed renderer and tool calls.
     const make=String.raw`import sys,zipfile,pathlib

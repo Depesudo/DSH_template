@@ -51,7 +51,7 @@ try{
   }
   const report=JSON.parse(npm(['pack','--json','--pack-destination',packed]));
   const p=report[0];if(!p?.filename||!p.files)throw Error('Missing npm pack report');
-  const paths=new Set(p.files.map(f=>f.path));for(const name of ['@deepseek-ai/schemastery','@deepseek-ai/cosmokit','@standard-schema/spec'])if(!paths.has('node_modules/'+name+'/package.json'))throw Error('Bundled dependency missing: '+name);
+  const paths=new Set(p.files.map(f=>f.path));if(!paths.has('skills/enterprise-template/SKILL.md'))throw Error('Bundled enterprise skill omitted by npm pack');for(const name of ['@deepseek-ai/schemastery','@deepseek-ai/cosmokit','@standard-schema/spec'])if(!paths.has('node_modules/'+name+'/package.json'))throw Error('Bundled dependency missing: '+name);
   const tgz=join(packed,p.filename);const pnpmCli=opt['--pnpm-cli']??join(npm(['root','-g']).trim(),'pnpm','bin','pnpm.cjs');
   let nodeRuntime,provenance;
   if(full){
@@ -75,7 +75,7 @@ try{
   run('tar',['-xzf',tgz,'-C',extract]);
   const packageDir=join(extract,'package');
   if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));if(JSON.stringify(Object.entries(packedRuntime).sort())!==JSON.stringify(Object.entries(expected).sort()))throw Error('Embedded Python content differs from verified runtime');}
-  for(const name of ['admin.js','admin','src','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
+  for(const name of ['admin.js','admin','src','skills','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
   const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,harnessVersions,desktopTargets,node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
   assertPublishableInventory(manifest.files);

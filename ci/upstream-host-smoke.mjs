@@ -52,6 +52,7 @@ try{
   if(version==='0.2.3-alpha.3')await ctx.plugin((await load('@deepseek-ai/dsh-session-projection')).default);
   await ctx.plugin((await load('@deepseek-ai/dsh-system-prompt')).default);
   await ctx.plugin((await load('@deepseek-ai/dsh-tools')).default);
+  await ctx.plugin((await load('@deepseek-ai/dsh-skill')).default);
   const native=await load(version==='0.2.3-alpha.3'?'@deepseek-ai/dsh-tool-registry-native':'@deepseek-ai/dsh-tool-executor-native');
   await ctx.plugin(native);
   // Exercise the real published Connection registry (not an HTTP auth mock).
@@ -74,10 +75,13 @@ try{
     assert(result&&!result.isError,name+': '+JSON.stringify(result));
     return result.value;
   }
+  const skills=await ctx.skills.list();assert(skills.some(s=>s.name==='enterprise-template'),'Bundled Skill not registered in real host');
+  const skill=await ctx.skills.get('enterprise-template');assert.match(skill.content,/template_generate/);
   const health=await call('template_health');
   assert.equal(health.core_ready,true);assert.equal(health.office_ready,true);assert.equal(health.python.source,'bundled');
   const {templates}=await call('template_search',{query:'hello'});assert.equal(templates.length,1);
   const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
+  const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);
   const output=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'REAL_HARNESS_OK'}});
   assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
   // Dispatch through the real Connection exact-route owner gate on each
@@ -99,6 +103,8 @@ try{
   const data=Buffer.from('{{topic}}').toString('base64');
   await manage({action:'publish',library,meta,data},403,{principal:{kind:'test-non-owner'}});
   await manage({action:'list'},403,{principal:{kind:'test-non-owner'}});
+  await manage({action:'analyze-upload',library,name:'managed.md',data},403,{principal:{kind:'test-non-owner'}});
+  const preview=await manage({action:'analyze-upload',library,name:'managed.md',data});assert.deepEqual(preview.fields,['topic']);
   assert.equal((await manage({action:'list'})).total,1,'denied write must not publish');
   const first=await manage({action:'publish',library,meta,data});
   assert.equal(first.version,1);

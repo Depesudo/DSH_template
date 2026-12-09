@@ -1,6 +1,6 @@
 {
   "name": "dsh-template-center",
-  "version": "0.1.0-alpha.12",
+  "version": "0.1.0-alpha.13",
   "description": "Local template registry for DSH",
   "type": "module",
   "main": "./index.js",
@@ -22,7 +22,8 @@
     "admin",
     "tools",
     "runtime/python",
-    "runtime/bundled.json"
+    "runtime/bundled.json",
+    "skills"
   ],
   "engines": {
     "node": ">=24.9.0",

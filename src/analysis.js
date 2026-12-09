@@ -1,0 +1,68 @@
+import {createHash} from 'node:crypto';
+import {office,officeFormats} from './office.js';
+const keyPattern=/^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const fieldTypes=new Set(['text','long_text','number','date']);
+const exactFields=text=>[...new Set([...text.matchAll(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g)].map(x=>x[1]))];
+const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
+export async function analyzeBytes(config,format,bytes){
+ const sha256=createHash('sha256').update(bytes).digest('hex');
+ let report={fields:[],snippets:[],candidates:[],preview_limited:false};
+ if(['md','txt'].includes(format)){
+   const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   report.fields=exactFields(text);
+   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   report.snippets=lines.slice(0,40).map((text,i)=>({part:'text:'+String(i+1),text:text.slice(0,240)}));
+   report.preview_limited=lines.length>40;
+ }else if(officeFormats.has(format))report=await office(config,format,bytes,undefined,{analysis:true});
+ else if(format!=='pdf')throw Error('不支持的模板格式');
+ if(report.fields.length>200)throw Error('模板字段超过200个');
+ return {...report,sha256,format,status:report.fields.length?'fillable':report.candidates.length?'needs_review':'copy_only',content_is_untrusted:true};
+}
+export function defaultDefinitions(report){
+ return report.fields.map(key=>({key,label:key,type:'text',required:true,instructions:''}));
+}
+export function normalizeDefinitions(definitions){
+ if(!Array.isArray(definitions)||definitions.length>200)throw Error('字段定义必须为数组，最多200项');
+ const keys=new Set(),locations=new Set();
+ return definitions.map(d=>{
+   if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!['key','label','type','required','instructions','candidate'].includes(k))||
+     typeof d.key!=='string'||!keyPattern.test(d.key)||keys.has(d.key)||!clean(d.label,80)||!d.label.trim()||!fieldTypes.has(d.type)||typeof d.required!=='boolean'||!clean(d.instructions??'',300))throw Error('字段定义无效或字段名重复');
+   keys.add(d.key);
+   const result={key:d.key,label:d.label.trim(),type:d.type,required:d.required,instructions:(d.instructions??'').trim()};
+   if(d.candidate!==undefined){
+     if(!clean(d.candidate,180)||!d.candidate||locations.has(d.candidate)||locations.size>=80)throw Error('候选区域无效或重复');
+     locations.add(d.candidate);result.candidate=d.candidate;
+   }
+   return result;
+ });
+}
+export function validateDefinitions(report,definitions){
+ const defs=normalizeDefinitions(definitions),expected=new Set(report.fields),locations=new Set(report.candidates.map(c=>c.id));
+ for(const d of defs){
+   if(d.candidate!==undefined){
+     if(expected.has(d.key)||!locations.has(d.candidate))throw Error('字段绑定与模板解析结果不一致');
+   }else if(!expected.delete(d.key))throw Error('字段定义包含不存在的占位符');
+ }
+ // A candidate must never use an existing placeholder name (including one already removed).
+ if(expected.size||defs.some(d=>d.candidate&&report.fields.includes(d.key)))throw Error('字段定义遗漏原占位符或字段名冲突');
+ return defs;
+}
+export function bindingsFor(defs){return Object.fromEntries(defs.filter(d=>d.candidate).map(d=>[d.candidate,d.key]));}
+export function valuesFor(defs,values){
+ if(!values||typeof values!=='object'||Array.isArray(values)||Object.keys(values).some(k=>!defs.some(d=>d.key===k)))throw Error('字段值包含未知字段');
+ const result=Object.create(null);
+ for(const d of defs){
+   const v=Object.hasOwn(values,d.key)?values[d.key]:undefined;
+   if(v===undefined&&!d.required){result[d.key]='';continue;}
+   if(typeof v!=='string'||v.length>100000||(d.required&&!v.trim()))throw Error('缺少或无效必填字段: '+d.key);
+   if(v.trim()&&d.type==='number'&&(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v.trim())||!Number.isFinite(Number(v))))throw Error('数字字段格式无效: '+d.key);
+   if(v.trim()&&d.type==='date'){
+     const date=v.trim();let valid=false;
+     try{valid=/^\d{4}-\d{2}-\d{2}$/.test(date)&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;}catch{}
+     if(!valid)throw Error('日期字段须为有效 YYYY-MM-DD: '+d.key);
+   }
+   result[d.key]=v;
+ }
+ return result;
+}
+export function sameKeys(a,b){return a.length===b.length&&a.every(x=>b.includes(x));}

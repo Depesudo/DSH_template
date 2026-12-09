@@ -72,6 +72,7 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   if(integrityOnly)return {manifest};
   const pkg=JSON.parse(await readFile(join(dir,'package.json'),'utf8'));
   if(pkg.name!==manifest.package||pkg.version!==manifest.version||pkg.engines?.dsh!==manifest.dsh)throw Error('Kit package metadata disagrees with compatibility manifest');
+  if(pkg.files?.includes('skills')&&!Object.hasOwn(actual,'skills/enterprise-template/SKILL.md'))throw Error('Bundled enterprise skill is missing');
   if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('Offline kit OS/architecture mismatch');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
   if(manifest.kind==='self-contained'){

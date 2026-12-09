@@ -61,6 +61,9 @@ try{
   await page.getByLabel('分类',{exact:true}).fill('办公');
   await page.getByLabel('别名（逗号分隔）',{exact:true}).fill('会议纪要');
   await page.getByLabel('用途说明',{exact:true}).fill('初版会议模板');
+  await button('解析模板').click();
+  await status('解析完成，请核对字段定义和候选区域');
+  await page.getByLabel('字段名称 1',{exact:true}).fill('会议主题');
   await button('发布模板').click();
   await status('已发布 meeting.md · 版本 1');
   // Metadata-only update should not require a new file.
@@ -76,6 +79,9 @@ try{
   await status('已请求下载 meeting.md');
   // File replacement creates another version, then restore the first one.
   await page.locator('input[type=file]').setInputFiles({name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('v3 {{topic}}')});
+  await button('解析模板').click();
+  await status('解析完成，请核对字段定义和候选区域');
+  assert.equal(await page.getByLabel('字段名称 1',{exact:true}).inputValue(),'会议主题');
   await button('发布新版本').click();
   await status('已发布 meeting.md · 版本 3');
   await button('恢复版本 1').click();
@@ -120,7 +126,7 @@ try{
   const batch=page.locator('[data-template-batch]');
   const batchFiles=batch.locator('input[type=file]');
   const selection=[
-    {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('batch meeting')},
+    {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('batch meeting {{topic}}')},
     {name:'report.txt',mimeType:'text/plain',buffer:Buffer.from('batch report')},
     {name:'unmatched.pdf',mimeType:'application/pdf',buffer:Buffer.from('unmatched')},
   ];
@@ -133,6 +139,8 @@ try{
   await button('确认批量发布').click();
   await status('批量完成：成功 2，失败 0，未确认 0，未执行 1');
   assert.equal((await publish({action:'history',library:snap.library,id:initialMeeting.id}))[0].version,initialMeeting.version+1);
+  const meetingHistory=await publish({action:'history',library:snap.library,id:initialMeeting.id});
+  assert.equal(meetingHistory[0].fieldDefinitions[0].label,'会议主题');
   const reportHistory=await publish({action:'history',library:snap.library,id:report.id});
   assert.equal(reportHistory[0].version,2);assert.equal(reportHistory[0].category,'研发');assert.equal(reportHistory[0].note,'年度更新');
   const reportData=await publish({action:'download',library:snap.library,id:report.id,expectedVersion:2});

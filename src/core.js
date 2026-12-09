@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import {registered,registeredLoad} from './registry.js';
 import {defaultPaths} from './paths.js';
 import {office,officeFormats} from './office.js';
+import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor} from './analysis.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
 const hash = b => createHash('sha256').update(b).digest('hex');
@@ -40,7 +41,12 @@ export async function scan(source) {
 export function search(items,query='',format) {
   if(typeof query!=='string' || query.length>500) throw Error('查询必须为不超过500字符的文本');
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return items.filter(t=>(!format || t.format===format)&&terms.every(x=>[t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(x))).slice(0,100);
+  const ranked=items.filter(t=>!format||t.format===format).map((t,index)=>{
+    const name=t.name.toLowerCase(),aliases=(t.aliases??[]).map(x=>x.toLowerCase()),category=t.category.toLowerCase(),description=(t.description??'').toLowerCase(),path=t.relativePath.toLowerCase();
+    const weights=terms.map(x=>name===x||aliases.includes(x)?12:name.includes(x)?8:aliases.some(a=>a.includes(x))?7:category.includes(x)?5:description.includes(x)?3:path.includes(x)?2:0);
+    return {t,index,score:weights.reduce((a,b)=>a+b,0),matches:weights.filter(Boolean).length};
+  });
+  return ranked.filter(x=>!terms.length||x.matches===terms.length).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,100).map(x=>x.t);
 }
 export async function load(source,id) {
   source=await realpath(source);
@@ -73,9 +79,19 @@ export async function generate(config,args) {
   const {source,output}=await roots(config); const {item,bytes,sha256}=await load(source,args.id);
   if(args.sha256!==sha256 || (item.registered&&args.version!==item.version)) throw Error('模板版本发生变化或缺少注册版本号，请重新读取并确认');
   let result=bytes;
-  if(args.values!==undefined){ if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),args.values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,args.values);else throw Error('PDF 仅支持原样复制'); }
+  if(args.values!==undefined){
+    let values=args.values,bindings;
+    if(item.fieldDefinitions!==undefined){const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');values=valuesFor(defs,values);bindings=bindingsFor(defs);}
+    if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,values,{bindings});else throw Error('PDF 仅支持原样复制');
+  }
   const dir=await mkdtemp(join(output,'task-')); const path=join(dir,item.name); await writeFile(path,result,{flag:'wx'});
   return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};
 }
 
-export async function detail(config,id){const {item,bytes,sha256}=await load((await roots(config)).source,id);let keys=[],modes=['copy'],warning; if(['md','txt'].includes(item.format)){keys=fields(bytes.toString('utf8'));modes.push('fill');}else if(officeFormats.has(item.format)){try{keys=await office(config,item.format,bytes);modes.push('fill');}catch(e){warning=e.message;}}return {...item,sha256,fields:keys,modes,...(warning?{warning}:{})};}
+export async function analyzeTemplate(config,id){const {item,bytes}=await load((await roots(config)).source,id);const report=await analyzeBytes(config,item.format,bytes);const definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);return {...report,id:item.id,version:item.version??null,fieldDefinitions:definitions};}
+export async function detail(config,id){
+ const {item,bytes,sha256}=await load((await roots(config)).source,id);let keys=[],modes=['copy'],warning,definitions=[];
+ try{const report=await analyzeBytes(config,item.format,bytes);definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);keys=definitions.map(d=>d.key);if(keys.length)modes.push('fill');}
+ catch(e){warning=e.message;}
+ return {...item,sha256,fields:keys,fieldDefinitions:definitions,modes,...(warning?{warning}:{})};
+}

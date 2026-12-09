@@ -1,6 +1,7 @@
 import {mkdir,realpath,lstat,readFile,writeFile,rename,rm} from 'node:fs/promises';
 import {join,extname,basename} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
+import {normalizeDefinitions} from './analysis.js';
 export const digest=b=>createHash('sha256').update(b).digest('hex');
 const formats=new Set(['docx','xlsx','pptx','pdf','md','txt']);
 const limit=25*1024*1024;
@@ -22,10 +23,16 @@ function latest(x){return x.versions.at(-1);}
 function item(x,v=latest(x)){return {id:x.id,...v.meta,relativePath:v.meta.category+'/'+v.meta.name,size:v.size,sha256:v.sha256,version:v.version,registered:true,publishedAt:v.publishedAt};}
 function version(x,meta,sha256,size,note){if(x.versions.length>=100)throw Error('版本数达到100，请管理员归档');const v={version:x.versions.length+1,meta,sha256,size,publishedAt:new Date().toISOString(),note:text(note??'',300)};x.versions.push(v);return item(x,v);}
 export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>item(x));}
-export async function publish(source,{id,expectedVersion,meta,bytes,note}){
+export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDefinitions}){
  const m=metadata(meta);if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>limit)throw Error('上传大小须为1字节至25MiB');
  return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
- const sha=digest(bytes),objects=await checkedDir(join(dir,'objects')),p=join(objects,sha);try{await object(dir,{sha256:sha,size:bytes.length});}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(objects,'tmp-'+randomUUID());try{await writeFile(tmp,bytes,{flag:'wx',mode:0o600});await rename(tmp,p);}finally{await rm(tmp,{force:true});}}
+ const sha=digest(bytes);
+ if(fieldDefinitions!==undefined)m.fieldDefinitions=normalizeDefinitions(fieldDefinitions);
+ else if(id&&latest(x).meta.fieldDefinitions!==undefined){
+   if(latest(x).sha256!==sha)throw Error('已配置字段的模板必须在插件详情页重新解析并确认后更新');
+   m.fieldDefinitions=latest(x).meta.fieldDefinitions;
+ }
+ const objects=await checkedDir(join(dir,'objects')),p=join(objects,sha);try{await object(dir,{sha256:sha,size:bytes.length});}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(objects,'tmp-'+randomUUID());try{await writeFile(tmp,bytes,{flag:'wx',mode:0o600});await rename(tmp,p);}finally{await rm(tmp,{force:true});}}
  return version(x,m,sha,bytes.length,note);});
 }
 export async function history(source,id){const dir=await state(source),x=record(await readState(dir),id);return x.versions.map(v=>({...item(x,v),note:v.note})).reverse();}

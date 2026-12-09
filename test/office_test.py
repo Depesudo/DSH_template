@@ -33,4 +33,31 @@ class OfficeTests(unittest.TestCase):
     def test_invalid_archive(self):
         with self.assertRaises(zipfile.BadZipFile):engine.process('docx',b'not zip')
 
+
+    def test_word_candidate(self):
+        name='word/document.xml'
+        data=package('docx',{name:f'<w:document xmlns:w="{engine.W}"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Project</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl></w:body></w:document>'})
+        report=engine.process('docx',data,analysis=True)
+        self.assertEqual(report['fields'],[])
+        self.assertEqual(report['candidates'],[{'id':name+'#row:1','label':'Project'}])
+        with self.assertRaises(ValueError):engine.process('docx',data,{'project':'A'},bindings={name+'#row:2':'project'})
+        result=engine.process('docx',data,{'project':'A & B'},bindings={name+'#row:1':'project'})
+        with zipfile.ZipFile(io.BytesIO(result)) as z:
+            self.assertIn('A &amp; B',z.read(name).decode())
+            self.assertIn('Project',z.read(name).decode())
+            self.assertEqual(z.read('keep.bin'),b'\x00\x01')
+    def test_excel_candidate(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{name:f'<s:worksheet xmlns:s="{engine.S}"><s:sheetData><s:row><s:c r="A1" t="inlineStr"><s:is><s:t>Budget</s:t></s:is></s:c><s:c r="B1" s="1"/><s:c r="C1"><s:f>1+1</s:f></s:c></s:row></s:sheetData></s:worksheet>'})
+        report=engine.process('xlsx',data,analysis=True)
+        self.assertEqual(report['candidates'],[{'id':name+'#cell:B1','label':'Budget'}])
+        out=engine.process('xlsx',data,{'budget':'100'},bindings={name+'#cell:B1':'budget'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            xml=z.read(name).decode()
+            self.assertIn('100',xml);self.assertIn('1+1',xml);self.assertIn('s="1"',xml)
+    def test_merged_excel_and_word_skipped(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{name:f'<worksheet xmlns="{engine.S}"><sheetData><row><c r="A1" t="inlineStr"><is><t>Label</t></is></c><c r="B1"/></row></sheetData><mergeCells><mergeCell ref="A1:B1"/></mergeCells></worksheet>'})
+        self.assertEqual(engine.process('xlsx',data,analysis=True)['candidates'],[])
+
 if __name__=='__main__':unittest.main(verbosity=2)
