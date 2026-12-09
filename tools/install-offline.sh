@@ -5,6 +5,9 @@ profile=${1:-}
 python=${2:-}
 case "$profile" in ''|*[!a-zA-Z0-9_-]*|desktop) echo 'Usage: sh tools/install-offline.sh NON_DESKTOP_PROFILE [ABSOLUTE_PYTHON_PATH]' >&2; exit 1;; esac
 if [ -n "$python" ]; then node "$base/verify-kit.mjs" --python "$python"; else node "$base/verify-kit.mjs"; fi
+data_root=${XDG_DATA_HOME:-$HOME/.local/share}/DSH-Template-Center
+mkdir -p "$data_root/templates" "$data_root/output"
+printf 'Template directory: %s\\nOutput directory: %s\\n' "$data_root/templates" "$data_root/output"
 version=$(dsh --version)
 case "$version" in 0.2.2-rc.3|0.2.2-rc.5|0.2.3-alpha.3) ;; *) echo 'Unsupported DSH version; expected rc.3, rc.5 or alpha.3' >&2; exit 1;; esac
 printf 'Confirm trusted kit, intended profile, network disconnected and profile backed up; install? (y/N) '
