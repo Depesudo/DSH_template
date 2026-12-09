@@ -1,6 +1,6 @@
-# Windows 安装排错（alpha.10）
+# Windows 安装排错（alpha.11）
 
-## alpha.10 统一兼容矩阵（开发候选）
+## alpha.11 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -15,6 +15,13 @@
 所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
 
 **发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
+
+## alpha.11 管理入口故障
+
+- 打开插件详情页而不是设置的只读列表；启用插件后重新加载桌面，选择「模板管理」。
+- 管理接口 HTTP 403：仅宿主 owner 可访问，不要关闭认证或授予未知权限。
+- HTTP 404/接口不可用：确认 alpha.11 已加载、桌面载体支持 Connection Fetch 通道。请保留完整日志；旧 start-admin.cmd 可作为显式备用，不自动开放任何端口。
+- 目录已变化或版本冲突：刷新列表重新选择模板。不得绕过目录/版本检查。
 
 ## alpha.10 配置与目录故障
 

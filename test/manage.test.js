@@ -1,0 +1,86 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,readFile,realpath,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createManagementHandler,MANAGEMENT_PATH} from '../src/manage.js';
+
+async function fixture(t){
+  const dir=await mkdtemp(join(tmpdir(),'template-management-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:''};
+  const handler=createManagementHandler(config);
+  async function call(payload,status=200){
+    const response=await handler(new Request('http://fixture'+MANAGEMENT_PATH,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    return response.json();
+  }
+  return {dir,config,handler,call};
+}
+const meta={name:'meeting.md',category:'office',description:'meeting note',aliases:['minutes']};
+const data=Buffer.from('{{topic}}').toString('base64');
+test('integrated management lists configured directories, publishes, updates metadata, downloads and rolls back',async t=>{
+  const {config,call}=await fixture(t);
+  const initial=await call({action:'list'});
+  assert.equal(initial.template_dir,await realpath(config.templateDir));
+  assert.equal(initial.output_dir,await realpath(config.outputDir));
+  assert.equal(initial.total,0);
+  const library=initial.library;
+  const first=await call({action:'publish',library,meta,data,note:'v1'});
+  assert.equal(first.version,1);
+  const found=await call({action:'list',query:'minutes',format:'md'});
+  assert.equal(found.total,1);assert.equal(found.items[0].id,first.id);
+  const second=await call({action:'publish',library,id:first.id,expectedVersion:1,meta:{...meta,category:'research'},note:'metadata only'});
+  assert.equal(second.version,2);assert.equal(second.sha256,first.sha256);
+  const downloaded=await call({action:'download',library,id:first.id,expectedVersion:2});
+  assert.equal(downloaded.data,data);
+  const history=await call({action:'history',library,id:first.id});
+  assert.deepEqual(history.map(v=>v.version),[2,1]);
+  const third=await call({action:'rollback',library,id:first.id,expectedVersion:2,targetVersion:1});
+  assert.equal(third.version,3);assert.equal(third.category,'office');
+  assert.equal((await call({action:'history',library,id:first.id})).length,3);
+  assert.equal((await call({action:'health'})).core_ready,true);
+});
+test('reject stale library, stale version, arbitrary paths, invalid file data and unsupported actions',async t=>{
+  const {dir,config,call}=await fixture(t);
+  const {library}=await call({action:'list'});
+  const first=await call({action:'publish',library,meta,data});
+  for(const request of [
+    {action:'publish',library,meta,data:'not base64'},
+    {action:'publish',library,meta:{...meta,name:'../unsafe.md'},data},
+    {action:'publish',library,id:first.id,expectedVersion:9,meta,data},
+    {action:'download',library,id:first.id,expectedVersion:9},
+    {action:'download',library,id:'../secret'},
+    {action:'list',templateDir:dir},
+    {action:'delete',library,id:first.id},
+  ])assert.equal(typeof (await call(request,400)).error,'string');
+  config.templateDir=join(dir,'other-library');
+  assert.match((await call({action:'publish',library,meta,data},400)).error,/目录已变化/);
+  assert.equal((await call({action:'list'})).total,0);
+  config.templateDir=join(dir,'templates');
+  assert.equal((await call({action:'history',library,id:first.id})).length,1);
+});
+test('direct folder templates can be found and downloaded without modification; list is paginated',async t=>{
+  const {config,call}=await fixture(t);
+  await mkdir(config.templateDir,{recursive:true});
+  for(let n=0;n<51;n++)await writeFile(join(config.templateDir,'item-'+n+'.txt'),'source');
+  const first=await call({action:'list'});
+  assert.equal(first.total,51);assert.equal(first.items.length,50);
+  const second=await call({action:'list',offset:50});
+  assert.equal(second.items.length,1);
+  const item=second.items[0];
+  const file=await call({action:'download',library:first.library,id:item.id});
+  assert.equal(Buffer.from(file.data,'base64').toString(),'source');
+  assert.equal(await readFile(join(config.templateDir,item.name),'utf8'),'source');
+});
+test('reject non-POST, malformed JSON, unsupported content type and oversized declarations',async t=>{
+  const {handler}=await fixture(t);
+  const url='http://fixture'+MANAGEMENT_PATH;
+  assert.equal((await handler(new Request(url))).status,405);
+  for(const init of [
+    {headers:{'content-type':'text/plain'},body:'{}'},
+    {headers:{'content-type':'application/json'},body:'{'},
+    {headers:{'content-type':'application/json','content-length':String(37*1024*1024)},body:'{}'},
+  ])assert.equal((await handler(new Request(url,{method:'POST',...init}))).status,400);
+});

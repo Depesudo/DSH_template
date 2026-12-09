@@ -40,7 +40,7 @@ jobs:
         id: upload_windows
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.10-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-0.1.0-alpha.11-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -108,7 +108,7 @@ jobs:
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.10-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-alpha.11-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -203,4 +203,4 @@ jobs:
     needs: [windows-self-contained, linux-preinstalled-preview, upstream-harness]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "All three exact upstream Harness compatibility jobs and artifact checks passed. Desktop GUI field acceptance remains separate."
+      - run: echo "All three exact upstream Harness compatibility and authenticated management-route jobs and artifact checks passed. Desktop GUI field acceptance remains separate."

@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-09 | alpha.11：插件详情页内集成模板管理
+
+- 从已通过兼容门禁的 alpha.10 验收基线 e954565420890b08833ade726973f6bdbc4e58d4 创建独立分支 feat/alpha.11-integrated-template-management，保留旧版本回退。三个目标 Harness 的 Connection exact Fetch registry 均在真实宿主分发前检查 owner principal；使用该受认证通道，不开独立端口，不增加模型管理工具。
+- 插件详情页提供模板管理与运行配置标签；默认进入模板管理，自动读取当前模板目录，支持搜索/格式筛选/分页、上传、分类及别名用途更新、下载、历史与回退、健康检查。切换目录拒绝旧页面写入，元数据更新也保留历史；保留 standalone 管理作为备用。
+- 新增管理接口请求大小、路径与版本约束，以及 Node 回归、真实三版本 Connection owner/non-owner 测试；CI 未通过前不发放新包。实际官方 Electron 与 DataElement GUI 仍需实机验收，不以组件 smoke 等同桌面。
+
 ## 2026-12-09 | alpha.10 最终兼容门禁通过，指定 Windows 实机验收包
 
 - 上次失败 run 48216608174：Windows 25/26 Node 测试通过，唯一失败为 test/offline.test.js 健康检查路径断言，TEMP 使用 RUNNER~1 短路径而 realpath 返回 runneradmin 长路径。修复提交 362ae1afc4fc62349fa1e53353f2be074fb685f2，对预期路径调用 realpath，保留严格断言，增加目录存在及重复 health 不覆盖已有模板/输出文件的验证。

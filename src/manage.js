@@ -1,0 +1,132 @@
+// The DSH Connection exact Fetch registry admits only owner peers before this
+// handler is called. Do not expose this handler through an anonymous web route
+// or as a model tool. The current plugin config, never a client-supplied path,
+// is the authority for the template library.
+import {createHash} from 'node:crypto';
+import {roots,scan,load} from './core.js';
+import {publish,history,rollback,registeredLoad} from './registry.js';
+import {health} from './health.js';
+
+export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
+const FILE_LIMIT=25*1024*1024;
+const BODY_LIMIT=36*1024*1024;
+const PAGE_SIZE=50;
+const formats=new Set(['docx','xlsx','pptx','pdf','md','txt']);
+const validId=id=>typeof id==='string'&&(/^[a-f0-9]{64}$/.test(id)||/^managed-[a-f0-9-]{36}$/.test(id));
+const managedId=id=>validId(id)&&id.startsWith('managed-');
+const positive=n=>Number.isSafeInteger(n)&&n>0;
+const own=(o,k)=>Object.hasOwn(o,k);
+function record(value,allowed){
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!allowed.includes(k)))throw Error('请求参数无效');
+  return value;
+}
+function validateText(value,max,required=false){
+  if(typeof value!=='string'||value.length>max||(required&&!value.trim()))throw Error('文本参数无效');
+  return value;
+}
+function json(value,status=200){return Response.json(value,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});}
+async function readBody(request){
+  const contentType=request.headers.get('content-type')?.split(';',1)[0]?.trim().toLowerCase();
+  const length=request.headers.get('content-length');
+  if(contentType!=='application/json'||(length!==null&&(!/^\d+$/.test(length)||Number(length)>BODY_LIMIT))||!request.body)throw Error('请求格式或大小无效');
+  const reader=request.body.getReader();
+  let size=0,parts=[];
+  try{
+    for(;;){
+      request.signal.throwIfAborted();
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>BODY_LIMIT){await reader.cancel();throw Error('请求超过36MiB');}
+      parts.push(Buffer.from(value));
+    }
+  }finally{reader.releaseLock();}
+  return JSON.parse(Buffer.concat(parts).toString('utf8'));
+}
+function fileBytes(data){
+  if(typeof data!=='string'||!data.length||data.length>4*Math.ceil(FILE_LIMIT/3)||!/^[A-Za-z0-9+/]*={0,2}$/.test(data))throw Error('文件数据无效或超过25MiB');
+  const bytes=Buffer.from(data,'base64');
+  if(!bytes.length||bytes.length>FILE_LIMIT||bytes.toString('base64')!==data)throw Error('文件数据无效或超过25MiB');
+  return bytes;
+}
+function keyFor({source,output}){
+  return createHash('sha256').update(JSON.stringify([source,output])).digest('hex');
+}
+export function createManagementHandler(config){
+  return async request=>{
+    if(request.method!=='POST')return json({error:'仅支持POST'},405);
+    try{
+      const b=await readBody(request);
+      if(!b||typeof b!=='object'||Array.isArray(b))throw Error('请求参数无效');
+      if(b.action==='health'){
+        record(b,['action']);
+        return json(await health(config));
+      }
+      const dirs=await roots(config),library=keyFor(dirs),source=dirs.source;
+      request.signal.throwIfAborted();
+      if(b.action==='list'){
+        record(b,['action','query','format','offset']);
+        const q=validateText(b.query??'',500).trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const format=b.format??'';
+        if(format!==''&&!formats.has(format))throw Error('格式筛选无效');
+        const offset=b.offset??0;
+        if(!Number.isSafeInteger(offset)||offset<0||offset>6000)throw Error('分页参数无效');
+        const rows=(await scan(source)).filter(t=>(!format||t.format===format)&&q.every(word=>[t.name,t.category,t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(word)));
+        return json({library,template_dir:source,output_dir:dirs.output,total:rows.length,offset,page_size:PAGE_SIZE,items:rows.slice(offset,offset+PAGE_SIZE)});
+      }
+      // Never apply a stale page's write to a newly selected library.
+      if(b.library!==library)throw Error('模板目录已变化，请刷新模板列表后重试');
+      switch(b.action){
+        case 'history':
+          record(b,['action','library','id']);
+          if(!managedId(b.id))throw Error('注册模板ID无效');
+          return json(await history(source,b.id));
+        case 'download':{
+          record(b,['action','library','id','expectedVersion']);
+          if(!validId(b.id))throw Error('模板ID无效');
+          const result=await load(source,b.id);
+          if(result.item.registered&&result.item.version!==b.expectedVersion)throw Error('模板版本已变化，请刷新');
+          return json({name:result.item.name,data:result.bytes.toString('base64')});
+        }
+        case 'publish':{
+          record(b,['action','library','id','expectedVersion','meta','data','note']);
+          record(b.meta,['name','category','aliases','description']);
+          const note=validateText(b.note??'',300);
+          let bytes;
+          if(own(b,'id')){
+            if(!managedId(b.id)||!positive(b.expectedVersion))throw Error('注册模板或版本无效');
+            if(own(b,'data'))bytes=fileBytes(b.data);
+            else{
+              const current=await registeredLoad(source,b.id);
+              if(current.item.version!==b.expectedVersion)throw Error('版本冲突，请刷新后重试');
+              bytes=current.bytes;
+            }
+          }else{
+            if(own(b,'expectedVersion'))throw Error('新模板不可指定旧版本');
+            bytes=fileBytes(b.data);
+          }
+          request.signal.throwIfAborted();
+          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note}));
+        }
+        case 'rollback':
+          record(b,['action','library','id','targetVersion','expectedVersion']);
+          if(!managedId(b.id)||!positive(b.targetVersion)||!positive(b.expectedVersion)||b.targetVersion>=b.expectedVersion)throw Error('回退版本无效');
+          request.signal.throwIfAborted();
+          return json(await rollback(source,b));
+        default:throw Error('未知管理操作');
+      }
+    }catch(error){return json({error:String(error?.message??error).slice(0,500)},400);}
+  };
+}
+export function registerManagement(ctx,config){
+  // The tools-only/CLI composition remains usable without Connection.
+  // Cordis injection owns registration lifetime, including disable/uninstall.
+  if(typeof ctx.inject!=='function')return;
+  ctx.inject(['connection'],host=>{
+    if(typeof host.connection?.fetch?.register!=='function')return;
+    host.effect(()=>host.connection.fetch.register({
+      path:MANAGEMENT_PATH,methods:['POST'],requestBody:'streaming',
+      fetch:createManagementHandler(config),
+    }));
+  });
+}

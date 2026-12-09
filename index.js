@@ -1,11 +1,13 @@
 import Schema from '@deepseek-ai/schemastery';
 import { defaultPaths } from './src/paths.js';
 import { health } from './src/health.js';
+import { registerManagement } from './src/manage.js';
 import { roots,scan,search,detail,generate } from './src/core.js';
 export const name='template-center';
 export const inject=['tools'];
 export const Config=Schema.object({templateDir:Schema.string().default(defaultPaths.templateDir).description('模板目录绝对路径；默认自动初始化').volatile(),outputDir:Schema.string().default(defaultPaths.outputDir).description('独立输出目录绝对路径；默认自动初始化').volatile(),pythonPath:Schema.string().default('').description('Python 3 可执行文件（仅开发包；完整包自动选择内置运行时）').volatile()});
 export function apply(ctx,config={}) {
+ registerManagement(ctx,config);
  const str={type:'string'};
  function reg(name,description,properties,required,execute){ctx.tools.register({name,description,parameters:{type:'object',properties,required,additionalProperties:false},output:{schema:{type:'object',additionalProperties:true},render:(_args,value)=>[{type:'text',text:JSON.stringify(value)}]},async execute(args={}){if(!args||typeof args!=='object'||Array.isArray(args)||Object.keys(args).some(k=>!Object.hasOwn(properties,k))||required.some(k=>typeof args[k]!=='string')||Object.entries(args).some(([k,v])=>properties[k]?.type==='string'&&typeof v!=='string')||(args.version!==undefined&&(!Number.isSafeInteger(args.version)||args.version<1))||(args.values!==undefined&&(!args.values||typeof args.values!=='object'||Array.isArray(args.values)||Object.values(args.values).some(v=>typeof v!=='string')))) throw Error('参数无效'); return execute(args);}});}
  reg('template_health','Check local template storage and Python Office renderer readiness without any network call. Use before troubleshooting offline generation.',{},[],()=>health(config));

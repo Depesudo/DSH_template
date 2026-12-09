@@ -54,6 +54,16 @@ try{
   await ctx.plugin((await load('@deepseek-ai/dsh-tools')).default);
   const native=await load(version==='0.2.3-alpha.3'?'@deepseek-ai/dsh-tool-registry-native':'@deepseek-ai/dsh-tool-executor-native');
   await ctx.plugin(native);
+  // Exercise the real published Connection registry (not an HTTP auth mock).
+  // Older versions take a browser-auth provider that is unused by in-process
+  // dispatch. The owner/non-owner distinction is enforced by the real registry.
+  const connection=await load('@deepseek-ai/dsh-client-connection');
+  await ctx.plugin({name:'template-center-connection-fixture',apply(c){
+    if(version==='0.2.3-alpha.3'){
+      new connection.ConnectionAuthentication(c);
+      new connection.HostConnectionService(c,[]);
+    }else new connection.HostConnectionService(c,[],{});
+  }});
   const templateDir=join(dir,'templates'),outputDir=join(dir,'output');
   await mkdir(templateDir);await writeFile(join(templateDir,'hello.md'),'{{topic}}');
   await ctx.plugin(loaded,{templateDir,outputDir,pythonPath:''});
@@ -70,6 +80,35 @@ try{
   const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
   const output=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'REAL_HARNESS_OK'}});
   assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
+  // Dispatch through the real Connection exact-route owner gate on each
+  // published Harness. This is not a desktop renderer or network-login test.
+  const shared=ctx.connection.createSharedFetchHandler('/api');
+  const path='/api/dsh-template-center/manage';
+  const request=payload=>new Request('http://fixture'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+  async function manage(payload,status=200,peer=ctx.connection.browserPeer){
+    const response=await shared.fetch(request(payload),peer);
+    const raw=await response.text();
+    assert.equal(response.status,status,raw);
+    return status===200?JSON.parse(raw):raw;
+  }
+  assert.equal(shared.requestBodyMode({method:'POST',url:new URL('http://fixture'+path)}),'streaming');
+  const listing=await manage({action:'list'});
+  assert.equal(listing.total,1);
+  const library=listing.library;
+  const meta={name:'managed.md',category:'fixture',description:'integration',aliases:['check']};
+  const data=Buffer.from('{{topic}}').toString('base64');
+  await manage({action:'publish',library,meta,data},403,{principal:{kind:'test-non-owner'}});
+  await manage({action:'list'},403,{principal:{kind:'test-non-owner'}});
+  assert.equal((await manage({action:'list'})).total,1,'denied write must not publish');
+  const first=await manage({action:'publish',library,meta,data});
+  assert.equal(first.version,1);
+  const second=await manage({action:'publish',library,id:first.id,expectedVersion:1,meta:{...meta,category:'updated'}});
+  assert.equal(second.version,2);
+  assert.equal((await manage({action:'download',library,id:first.id,expectedVersion:2})).data,data);
+  assert.equal((await manage({action:'history',library,id:first.id})).length,2);
+  assert.equal((await manage({action:'rollback',library,id:first.id,targetVersion:1,expectedVersion:2})).version,3);
+  console.log('REAL CONNECTION '+version+': owner-gated template management list, publish, metadata update, download, history and rollback passed; non-owner denied.');
+
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
 }finally{
   if(ctx)await ctx.fiber.dispose();
