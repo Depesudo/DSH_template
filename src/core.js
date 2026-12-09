@@ -7,13 +7,17 @@ const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
 const hash = b => createHash('sha256').update(b).digest('hex');
 const inside = (root, path) => { const r = relative(root,path); return r !== '' && r !== '..' && !r.startsWith('..'+sep) && !isAbsolute(r); };
-export async function roots(config) {
+export async function roots(config={},defaults=defaultPaths) {
   const get = v => typeof v?.get === 'function' ? v.get() : v;
-  const a = get(config.templateDir), b = get(config.outputDir);
-  if (!a || !b || !isAbsolute(a) || !isAbsolute(b)) throw Error('请配置两个独立的绝对路径');
-  const source = await realpath(a); await mkdir(b,{recursive:true}); const output = await realpath(b);
-  if (relative(source,output)==='' || inside(source,output) || inside(output,source)) throw Error('模板和输出目录不得重叠');
-  if (!(await lstat(source)).isDirectory() || !(await lstat(output)).isDirectory()) throw Error('配置路径必须为目录');
+  const choose = (value,fallback) => typeof value==='string'&&value.trim()?value.trim():fallback;
+  const a=choose(get(config?.templateDir),defaults.templateDir);
+  const b=choose(get(config?.outputDir),defaults.outputDir);
+  if(!isAbsolute(a)||!isAbsolute(b)) throw Error('模板和输出目录必须是独立的绝对路径');
+  await mkdir(a,{recursive:true});
+  await mkdir(b,{recursive:true});
+  const source=await realpath(a), output=await realpath(b);
+  if(relative(source,output)==='' || inside(source,output) || inside(output,source)) throw Error('模板和输出目录不得重叠');
+  if(!(await lstat(source)).isDirectory() || !(await lstat(output)).isDirectory()) throw Error('配置路径必须为目录');
   return {source,output};
 }
 export async function scan(source) {
