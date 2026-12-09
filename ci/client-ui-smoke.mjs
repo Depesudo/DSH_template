@@ -61,6 +61,9 @@ try{
   await page.getByLabel('分类',{exact:true}).fill('办公');
   await page.getByLabel('别名（逗号分隔）',{exact:true}).fill('会议纪要');
   await page.getByLabel('用途说明',{exact:true}).fill('初版会议模板');
+  await button('解析模板').click();
+  await status('解析完成，请核对字段定义和候选区域');
+  await page.getByLabel('字段名称 1',{exact:true}).fill('会议主题');
   await button('发布模板').click();
   await status('已发布 meeting.md · 版本 1');
   // Metadata-only update should not require a new file.
@@ -76,6 +79,9 @@ try{
   await status('已请求下载 meeting.md');
   // File replacement creates another version, then restore the first one.
   await page.locator('input[type=file]').setInputFiles({name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('v3 {{topic}}')});
+  await button('解析模板').click();
+  await status('解析完成，请核对字段定义和候选区域');
+  assert.equal(await page.getByLabel('字段名称 1',{exact:true}).inputValue(),'会议主题');
   await button('发布新版本').click();
   await status('已发布 meeting.md · 版本 3');
   await button('恢复版本 1').click();
@@ -143,6 +149,38 @@ try{
   await status('匹配完成，请核对每个目标及当前版本。');
   await batch.getByLabel('目标模板 different.md 2').selectOption(initialMeeting.id);
   assert(await button('确认批量发布').isDisabled());
+  // Add is a separate workflow. Duplicate existing names and invalid Office files are not silently registered.
+  await button('批量新增').click();
+  const add=page.locator('[data-template-batch-add]');
+  await add.getByLabel('默认分类',{exact:true}).fill('研发');
+  await add.locator('input[type=file]').setInputFiles([
+    {name:'proposal.md',mimeType:'text/markdown',buffer:Buffer.from('Project: {{project}}')},
+    {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('{{topic}}')},
+    {name:'guide.txt',mimeType:'text/plain',buffer:Buffer.from('Instructions')},
+    {name:'invalid.docx',mimeType:'application/octet-stream',buffer:Buffer.from('not OOXML')}
+  ]);
+  await status('解析结束：成功 3，失败 1，未解析 0。请审核后发布。');
+  assert(await add.getByLabel('选择新增 1').isChecked());
+  assert(!(await add.getByLabel('选择新增 2').isChecked()));
+  assert(await add.getByLabel('选择新增 3').isChecked());
+  assert(await add.getByLabel('选择新增 4').isDisabled());
+  assert(await button('确认批量新增').isDisabled());
+  await add.getByLabel('选择新增 2').check();
+  assert(await button('确认批量新增').isDisabled());
+  await add.getByLabel('选择新增 2').uncheck();
+  await add.locator('article').nth(0).getByText('编辑名称、分类与字段',{exact:true}).click();
+  await add.getByLabel('新增别名 1').fill('立项申请');
+  await add.getByLabel('字段名称 1',{exact:true}).fill('项目名称');
+  await add.getByLabel('统一登记说明').fill('首次登记');
+  await add.getByLabel('确认所选模板字段').check();
+  await button('确认批量新增').click();
+  await status('新增完成：成功 2，失败 0，未确认 0，未执行 2');
+  const added=await publish({action:'batch-candidates'});
+  const proposal=added.items.find(x=>x.name==='proposal.md');
+  assert.equal(proposal.version,1);assert.equal(proposal.category,'研发');assert.deepEqual(proposal.aliases,['立项申请']);assert.equal(proposal.fieldDefinitions[0].label,'项目名称');
+  assert.equal(added.items.filter(x=>x.name==='meeting.md').length,1);
+  assert.equal(added.items.find(x=>x.name==='guide.txt').version,1);
+  assert.equal(added.items.some(x=>x.name==='invalid.docx'),false);
   // A narrower host settings pane should not cause page-wide horizontal overflow.
   await page.setViewportSize({width:520,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));

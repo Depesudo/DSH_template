@@ -33,4 +33,35 @@ class OfficeTests(unittest.TestCase):
     def test_invalid_archive(self):
         with self.assertRaises(zipfile.BadZipFile):engine.process('docx',b'not zip')
 
+
+    def test_word_candidate_default_namespace(self):
+        name='word/document.xml'
+        data=package('docx',{name:f'<document xmlns="{engine.W}"><body><tbl><tr><tc><p><r><t>Project</t></r></p></tc><tc><p/></tc></tr></tbl></body></document>'})
+        report=engine.process('docx',data,analysis=True)
+        self.assertEqual(report['fields'],[])
+        self.assertEqual(report['candidates'],[{'id':name+'#row:1','label':'Project'}])
+        with self.assertRaises(ValueError):engine.process('docx',data,{'project':'A'},bindings={name+'#row:2':'project'})
+        result=engine.process('docx',data,{'project':'A & B'},bindings={name+'#row:1':'project'})
+        with zipfile.ZipFile(io.BytesIO(result)) as z:
+            xml=z.read(name);self.assertIn('A &amp; B',xml.decode())
+            self.assertIn('Project',xml.decode())
+            self.assertEqual(z.read('keep.bin'),b'\x00\x01')
+            from xml.dom import minidom
+            self.assertEqual(len(minidom.parseString(xml).getElementsByTagNameNS(engine.W,'t')),2)
+    def test_excel_candidate_prefixed_namespace(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{name:f'<s:worksheet xmlns:s="{engine.S}"><s:sheetData><s:row><s:c r="A1" t="inlineStr"><s:is><s:t>Budget</s:t></s:is></s:c><s:c r="B1" s="1"/><s:c r="C1"><s:f>1+1</s:f></s:c></s:row></s:sheetData></s:worksheet>'})
+        report=engine.process('xlsx',data,analysis=True)
+        self.assertEqual(report['candidates'],[{'id':name+'#cell:B1','label':'Budget'}])
+        out=engine.process('xlsx',data,{'budget':'100'},bindings={name+'#cell:B1':'budget'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            xml=z.read(name)
+            self.assertIn('100',xml.decode());self.assertIn('1+1',xml.decode());self.assertIn('s="1"',xml.decode())
+            from xml.dom import minidom
+            self.assertEqual(len(minidom.parseString(xml).getElementsByTagNameNS(engine.S,'t')),2)
+    def test_merged_excel_skipped(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{name:f'<worksheet xmlns="{engine.S}"><sheetData><row><c r="A1" t="inlineStr"><is><t>Label</t></is></c><c r="B1"/></row></sheetData><mergeCells><mergeCell ref="A1:B1"/></mergeCells></worksheet>'})
+        self.assertEqual(engine.process('xlsx',data,analysis=True)['candidates'],[])
+
 if __name__=='__main__':unittest.main(verbosity=2)

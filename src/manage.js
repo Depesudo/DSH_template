@@ -113,9 +113,12 @@ export function createManagementHandler(config){
           if(result.item.registered&&result.item.version!==b.expectedVersion)throw Error('模板版本已变化，请刷新');
           return json({name:result.item.name,data:result.bytes.toString('base64')});
         }
+        case 'batch-add':
         case 'publish':{
           record(b,['action','library','id','expectedVersion','meta','data','note','analysisSha','fieldDefinitions','confirmFieldChange']);
           record(b.meta,['name','category','aliases','description']);
+          const newOnly=b.action==='batch-add';
+          if(newOnly&&(own(b,'id')||own(b,'expectedVersion')||own(b,'confirmFieldChange')||!own(b,'fieldDefinitions')||!own(b,'analysisSha')))throw Error('批量新增必须确认解析字段，且不能指定现有模板或版本');
           const note=validateText(b.note??'',300);
           let bytes,current;
           if(own(b,'confirmFieldChange')&&typeof b.confirmFieldChange!=='boolean')throw Error('字段变化确认无效');
@@ -155,7 +158,7 @@ export function createManagementHandler(config){
             if(changed&&b.confirmFieldChange!==true)throw Error('字段或填写规则发生变化，需要管理员确认');
           }
           request.signal.throwIfAborted();
-          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note,fieldDefinitions:definitions}));
+          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note,fieldDefinitions:definitions,uniqueNew:newOnly}));
         }
         case 'rollback':
           record(b,['action','library','id','targetVersion','expectedVersion']);

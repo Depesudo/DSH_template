@@ -113,6 +113,11 @@ try{
   assert.equal((await manage({action:'download',library,id:first.id,expectedVersion:2})).data,data);
   assert.equal((await manage({action:'history',library,id:first.id})).length,2);
   assert.equal((await manage({action:'rollback',library,id:first.id,targetVersion:1,expectedVersion:2})).version,3);
+  const add={action:'batch-add',library,meta:{...meta,name:'new.md'},data,analysisSha:preview.sha256,fieldDefinitions:preview.fieldDefinitions};
+  await manage(add,403,{principal:{kind:'test-non-owner'}});
+  const newlyAdded=await manage(add);assert.equal(newlyAdded.version,1);
+  assert.match(await manage(add,400),/同名/);
+  assert.equal((await manage({action:'history',library,id:newlyAdded.id})).length,1);
   console.log('REAL CONNECTION '+version+': owner-gated template management list, publish, metadata update, download, history and rollback passed; non-owner denied.');
 
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');

@@ -109,3 +109,32 @@ test('batch snapshot excludes raw files and each publish protects the target ver
   config.outputDir=join(config.templateDir,'..','output-next');
   assert.match((await call({action:'publish',library,id:b.id,expectedVersion:2,meta:otherMeta,data:newData},400)).error,/目录已变化/);
 });
+
+
+test('batch-add requires reviewed analysis, preserves new version 1, rejects duplicates under the registry lock and leaves original records intact',async t=>{
+ const {config,call}=await fixture(t);
+ const {library}=await call({action:'list'});
+ const first=await call({action:'publish',library,meta,data});
+ const bytes=Buffer.from('Project: {{project}}').toString('base64');
+ const preview=await call({action:'analyze-upload',library,name:'proposal.md',data:bytes});
+ assert.deepEqual(preview.fields,['project']);
+ const defs=[{...preview.fieldDefinitions[0],label:'Project name',type:'text',required:true}];
+ const payload={action:'batch-add',library,meta:{name:'proposal.md',category:'research',aliases:['proposal'],description:'new'},data:bytes,analysisSha:preview.sha256,fieldDefinitions:defs,note:'batch'};
+ assert.match((await call({...payload,id:first.id},400)).error,/不能指定/);
+ const {fieldDefinitions,...without}=payload;
+ assert.match((await call(without,400)).error,/确认解析/);
+ assert.match((await call({...payload,analysisSha:'invalid'},400)).error,/不一致/);
+ assert.match((await call({...payload,fieldDefinitions:[]},400)).error,/遗漏/);
+ const v=await call(payload);assert.equal(v.version,1);assert.deepEqual(v.fieldDefinitions,defs);
+ assert.match((await call({...payload,meta:{...payload.meta,name:'PROPOSAL.md',category:'Research'}},400)).error,/同名/);
+ assert.equal((await call({action:'history',library,id:first.id})).length,1);
+ assert.equal((await call({action:'history',library,id:v.id})).length,1);
+ const {detail,generate}=await import('../src/core.js');
+ const d=await detail(config,v.id);
+ const out=await generate(config,{id:v.id,sha256:d.sha256,version:1,values:{project:'A'}});
+ assert.equal(await readFile(out.path,'utf8'),'Project: A');
+ const other=await call({...payload,meta:{...payload.meta,category:'office'}});
+ assert.notEqual(other.id,v.id);assert.equal(other.version,1);
+ config.outputDir=join(config.templateDir,'..','output-new');
+ assert.match((await call(payload,400)).error,/目录已变化/);
+});

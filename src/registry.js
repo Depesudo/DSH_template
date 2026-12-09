@@ -23,9 +23,10 @@ function latest(x){return x.versions.at(-1);}
 function item(x,v=latest(x)){return {id:x.id,...v.meta,relativePath:v.meta.category+'/'+v.meta.name,size:v.size,sha256:v.sha256,version:v.version,registered:true,publishedAt:v.publishedAt};}
 function version(x,meta,sha256,size,note){if(x.versions.length>=100)throw Error('版本数达到100，请管理员归档');const v={version:x.versions.length+1,meta,sha256,size,publishedAt:new Date().toISOString(),note:text(note??'',300)};x.versions.push(v);return item(x,v);}
 export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>item(x));}
-export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDefinitions}){
+export const registrationKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
+export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDefinitions,uniqueNew=false}){
  const m=metadata(meta);if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>limit)throw Error('上传大小须为1字节至25MiB');
- return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
+ return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');if(uniqueNew&&r.records.some(row=>{const old=latest(row).meta;return registrationKey(old.category,old.name)===registrationKey(m.category,m.name);}))throw Error('同分类下已有同名注册模板，请改名、调整分类或使用批量替换');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
  const sha=digest(bytes);
  if(fieldDefinitions!==undefined)m.fieldDefinitions=normalizeDefinitions(fieldDefinitions);
  else if(id&&latest(x).meta.fieldDefinitions!==undefined){

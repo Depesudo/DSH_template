@@ -1,6 +1,6 @@
-# 更新与全自包含离线部署（0.1.0-alpha.13.1）
+# 更新与全自包含离线部署（0.1.0-alpha.14）
 
-## alpha.13 统一兼容矩阵（开发候选）
+## alpha.14 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch feat/alpha.13-intelligent-template-skill https://github.com/Depesudo/DSH_template.git
+git clone --branch feat/alpha.14-batch-import https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -46,3 +46,5 @@ Windows 安装准备阶段会在 `%LOCALAPPDATA%\\DSH-Template-Center` 下创建
 ## 5. 严格离线注意事项
 
 保持断外网。CLI 显式 --offline；原生管理器的 registry 探测和现有 profile 依赖缓存需真实验收。禁止在隔离设备联网下载依赖。完整包自带插件运行工具，Linux 仍为预装型预览。
+
+alpha.14 新增批量登记和字段审核，注册 schema 保持1，旧模板历史可继续读取。Windows 安装脚本沿用 alpha.13.1 修复；Linux 仍需预装运行环境并配置 pythonPath。
