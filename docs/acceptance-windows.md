@@ -1,6 +1,6 @@
-# Windows x64 实机验收（alpha.9）
+# Windows x64 实机验收（alpha.10）
 
-## alpha.9 统一兼容矩阵（开发候选）
+## alpha.10 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -16,6 +16,6 @@
 
 **发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
 
-## 实机验收清单（兼容门禁成功后）
+## 实机验收清单（alpha.10）
 
-确认实际产品、准确宿主版本、已备份且断外网。使用上述两种适配方式之一，记录安装、启用、重启、配置互不重叠的 templateDir/outputDir、pythonPath 留空、template_health 的 core_ready/office_ready=true 和 python.source=bundled。测试搜索、详情、Markdown/Word/Excel/PPT 填充及 PDF 复制；实际 Office/WPS 格式、本机管理页上传和历史回退、移除原传输目录后复验、升级与回退。错误日志需遮盖账号、密钥、企业内容。开发侧完成门禁前不要求用户调试。
+确认实际产品、准确宿主版本、已备份且断外网。使用上述两种适配方式之一。安装准备后必须存在 `%LOCALAPPDATA%\\DSH-Template-Center\\templates` 和 `output` 两个目录；在插件管理器的 `dsh-template-center` 详情页必须看到企业模板中心配置区。检查默认路径可直接使用，或修改为两个不重叠的绝对路径。调用 template_health，核对 storage.template_dir、storage.output_dir、core_ready/office_ready=true 和 python.source=bundled。测试搜索、详情、Markdown/Word/Excel/PPT 填充及 PDF 复制；实际 Office/WPS 格式、本机管理页上传和历史回退、移除原传输目录后复验、升级与回退。错误日志需遮盖账号、密钥、企业内容。开发侧完成门禁前不要求用户调试。
