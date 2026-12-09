@@ -1,6 +1,6 @@
-# 更新与全自包含离线部署（0.1.0-alpha.9）
+# 更新与全自包含离线部署（0.1.0-alpha.10）
 
-## alpha.9 统一兼容矩阵（开发候选）
+## alpha.10 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -33,7 +33,7 @@ npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\p
 
 ## 3. 本地管理和更新
 
-管理员从持久版本目录双击 tools/start-admin.cmd，上传/更新模板。模板文件更新不需要重新安装插件。管理数据保存在模板目录下的隐藏 .template-center 目录；备份时须包含它。
+Windows 安装准备阶段会在 `%LOCALAPPDATA%\\DSH-Template-Center` 下创建 `templates` 与 `output`。alpha.10 配置表单默认使用这两个目录；旧版空配置也会回退到默认路径。插件健康检查会返回实际路径。管理员从持久版本目录双击 tools/start-admin.cmd，上传/更新模板。模板文件更新不需要重新安装插件。管理数据保存在模板目录下的隐藏 .template-center 目录；备份时须包含它。
 
 ## 4. 插件升级与回退
 
