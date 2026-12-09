@@ -1,5 +1,13 @@
 # 开发进度
 
+## 2026-12-09 | alpha.11 集成管理最终门禁通过，指定 Windows 实机验收包
+
+- [CI run 48238424914](https://github.com/Depesudo/DSH_template/actions/runs/48238424914)（构建提交 ae53e1e499a7bb2d8d62a7a32b16fd8f5e74515e）于 UTC 05:50:17 全部 7 个作业通过。修复前端括号语法错误及浏览器测试 runner 不兼容（固定 Ubuntu 24.04），未跳过测试。
+- Linux 30/30 Node、8/8 Python 测试通过，Windows 自包含包、离线安装准备与上传后清单复验通过。真实 Chromium/React fixture 测试覆盖 slot、列表、搜索/筛选、上传、元数据修改、新文件版本、下载字节、历史恢复、健康检查/配置标签和载体 hook。
+- 三个实际发布的 Harness rc.3、rc.5、alpha.3 均通过真实 Connection owner-gated 管理接口 list、publish、metadata update、download、history、rollback；非 owner 被拒绝。真实宿主离线 TGZ 安装、兼容评估、Cordis 加载和工具调用均通过。
+- 唯一指定 Windows x64 实机验收包：[artifact 16252874303](https://github.com/Depesudo/DSH_template/actions/runs/48238424914/artifacts/16252874303)，67,747,029 bytes，ZIP SHA256 82b8e99a6060fbb17f9861cc3c30a086e804c4f99ba471110aa67c935e3a4b08。未过期，GitHub metadata 与上传、四次 CI 下载日志一致。未另行本地下载解包。
+- 开发侧门禁通过，原生 Electron/DataElement GUI、真实断网企业 profile 的升级、配置保存及重启持久化仍待现场验收；Chromium fixture 和真实宿主 Connection 分发并非完整桌面端端到端验收。旧版及模板库保留备份；不标记为稳定版。
+
 ## 2026-12-09 | alpha.11：插件详情页内集成模板管理
 
 - 从已通过兼容门禁的 alpha.10 验收基线 e954565420890b08833ade726973f6bdbc4e58d4 创建独立分支 feat/alpha.11-integrated-template-management，保留旧版本回退。三个目标 Harness 的 Connection exact Fetch registry 均在真实宿主分发前检查 owner principal；使用该受认证通道，不开独立端口，不增加模型管理工具。
