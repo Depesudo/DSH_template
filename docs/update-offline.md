@@ -1,6 +1,6 @@
-# 更新与全自包含离线部署（0.1.0-alpha.11）
+# 更新与全自包含离线部署（0.1.0-alpha.12）
 
-## alpha.11 统一兼容矩阵（开发候选）
+## alpha.12 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -21,7 +21,7 @@
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch feat/alpha.11-integrated-template-management https://github.com/Depesudo/DSH_template.git
+git clone --branch feat/alpha.12-ui-batch-replacement https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -33,7 +33,7 @@ npm run offline:build -- --node-dir "$r\node-v24.9.0-win-x64" --python-dir "$r\p
 
 ## 3. 本地管理和更新
 
-Windows 安装准备阶段会在 `%LOCALAPPDATA%\\DSH-Template-Center` 下创建 `templates` 与 `output`。alpha.10 配置表单默认使用这两个目录；旧版空配置也会回退到默认路径。插件健康检查会返回实际路径。管理员优先从 DSH 插件详情页的「模板管理」上传/更新模板；持久版本目录 tools/start-admin.cmd 保留作备用。模板文件更新不需要重新安装插件。管理数据保存在模板目录下的隐藏 .template-center 目录；备份时须包含它。
+Windows 安装准备阶段会在 `%LOCALAPPDATA%\\DSH-Template-Center` 下创建 `templates` 与 `output`。alpha.10 配置表单默认使用这两个目录；旧版空配置也会回退到默认路径。插件健康检查会返回实际路径。管理员优先从 DSH 插件详情页的「模板管理」上传/更新模板；持久版本目录 tools/start-admin.cmd 保留作备用。模板文件更新不需要重新安装插件。alpha.12 支持在插件详情页批量替换已注册模板：唯一同名匹配或手工指定目标，预览确认后逐项发布，失败单独显示，旧版本保留。最多50个文件、单文件25MiB、总计250MiB。管理数据保存在模板目录下的隐藏 .template-center 目录；备份时须包含它。
 
 ## 4. 插件升级与回退
 

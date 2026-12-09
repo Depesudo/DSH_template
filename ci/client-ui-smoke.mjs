@@ -106,6 +106,48 @@ try{
   await carrier.goto(origin+'/?carrier=1');
   await carrier.getByText('已加载 1 个模板',{exact:true}).waitFor({timeout:20000});
   assert(await carrier.evaluate(()=>window.__templateCarrierCalls)>0);
+
+  // Batch uses the complete registered snapshot independently of list filtering.
+  const before=await handler(new Request('http://fixture'+MANAGEMENT_PATH,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'batch-candidates'})}));
+  const snap=await before.json();
+  const initialMeeting=snap.items.find(x=>x.name==='meeting.md');
+  const publish=async payload=>{
+    const response=await handler(new Request('http://fixture'+MANAGEMENT_PATH,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));
+    assert.equal(response.status,200);return response.json();
+  };
+  const report=await publish({action:'publish',library:snap.library,meta:{name:'report.txt',category:'研发',aliases:['report'],description:'报告'},data:Buffer.from('old report').toString('base64')});
+  await button('批量替换').click();
+  const batch=page.locator('[data-template-batch]');
+  const batchFiles=batch.locator('input[type=file]');
+  const selection=[
+    {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('batch meeting')},
+    {name:'report.txt',mimeType:'text/plain',buffer:Buffer.from('batch report')},
+    {name:'unmatched.pdf',mimeType:'application/pdf',buffer:Buffer.from('unmatched')},
+  ];
+  await batchFiles.setInputFiles(selection);
+  await status('匹配完成，请核对每个目标及当前版本。');
+  assert.equal(await batch.getByLabel('目标模板 meeting.md 1').inputValue(),initialMeeting.id);
+  assert.equal(await batch.getByLabel('目标模板 report.txt 2').inputValue(),report.id);
+  assert.equal(await batch.getByLabel('目标模板 unmatched.pdf 3').inputValue(),'');
+  await batch.getByLabel('统一更新说明').fill('年度更新');
+  await button('确认批量发布').click();
+  await status('批量完成：成功 2，失败 0，未确认 0，未执行 1');
+  assert.equal((await publish({action:'history',library:snap.library,id:initialMeeting.id}))[0].version,initialMeeting.version+1);
+  const reportHistory=await publish({action:'history',library:snap.library,id:report.id});
+  assert.equal(reportHistory[0].version,2);assert.equal(reportHistory[0].category,'研发');assert.equal(reportHistory[0].note,'年度更新');
+  const reportData=await publish({action:'download',library:snap.library,id:report.id,expectedVersion:2});
+  assert.equal(Buffer.from(reportData.data,'base64').toString(),'batch report');
+  // Duplicate target must never be published, even with two same-format filenames.
+  await button('清空 / 重新选择').click();
+  await batchFiles.setInputFiles([selection[0],{name:'different.md',mimeType:'text/markdown',buffer:Buffer.from('duplicate')}]);
+  await status('匹配完成，请核对每个目标及当前版本。');
+  await batch.getByLabel('目标模板 different.md 2').selectOption(initialMeeting.id);
+  assert(await button('确认批量发布').isDisabled());
+  // A narrower host settings pane should not cause page-wide horizontal overflow.
+  await page.setViewportSize({width:520,height:900});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  assert.deepEqual(errors,[]);
+
   console.log('REAL CHROMIUM/REACT: integrated slot, list/search/filter, upload, metadata edit, new file version, download bytes, history restore, health/config tabs and carrier hook passed.');
 }finally{
   await browser?.close();

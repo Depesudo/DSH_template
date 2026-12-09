@@ -84,3 +84,28 @@ test('reject non-POST, malformed JSON, unsupported content type and oversized de
     {headers:{'content-type':'application/json','content-length':String(37*1024*1024)},body:'{}'},
   ])assert.equal((await handler(new Request(url,{method:'POST',...init}))).status,400);
 });
+
+test('batch snapshot excludes raw files and each publish protects the target version and library',async t=>{
+  const {config,call}=await fixture(t);
+  const {library}=await call({action:'list'});
+  await writeFile(join(config.templateDir,'raw.md'),'untouched');
+  const a=await call({action:'publish',library,meta,data});
+  const b=await call({action:'publish',library,meta:{...meta,name:'other.md',category:'other'},data});
+  const snapshot=await call({action:'batch-candidates'});
+  assert.equal(snapshot.library,library);
+  assert.deepEqual(snapshot.items.map(x=>x.id),[a.id,b.id]);
+  assert.equal((await call({action:'batch-candidates',path:'/any'},400)).error,'请求参数无效');
+  const newData=Buffer.from('revised').toString('base64');
+  const updated=await call({action:'publish',library,id:a.id,expectedVersion:a.version,meta,data:newData,note:'batch'});
+  assert.equal(updated.version,2);
+  assert.match((await call({action:'publish',library,id:a.id,expectedVersion:a.version,meta,data:newData},400)).error,/版本冲突/);
+  const otherMeta={...meta,name:'other.md',category:'other'};
+  const second=await call({action:'publish',library,id:b.id,expectedVersion:b.version,meta:otherMeta,data:newData,note:'batch'});
+  assert.equal(second.version,2);
+  assert.deepEqual((await call({action:'history',library,id:a.id})).map(x=>x.version),[2,1]);
+  assert.equal(await readFile(join(config.templateDir,'raw.md'),'utf8'),'untouched');
+  config.outputDir=join(config.outputDir,'new-output');
+  // Use a different non-overlapping output path; the old snapshot cannot write.
+  config.outputDir=join(config.templateDir,'..','output-next');
+  assert.match((await call({action:'publish',library,id:b.id,expectedVersion:2,meta:otherMeta,data:newData},400)).error,/目录已变化/);
+});

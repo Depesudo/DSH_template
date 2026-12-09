@@ -4,7 +4,7 @@
 // is the authority for the template library.
 import {createHash} from 'node:crypto';
 import {roots,scan,load} from './core.js';
-import {publish,history,rollback,registeredLoad} from './registry.js';
+import {publish,history,rollback,registeredLoad,registered} from './registry.js';
 import {health} from './health.js';
 
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
@@ -64,6 +64,13 @@ export function createManagementHandler(config){
       }
       const dirs=await roots(config),library=keyFor(dirs),source=dirs.source;
       request.signal.throwIfAborted();
+      // Snapshot only managed records, not a scan of raw folder files. Bounded by the registry limit (1000).
+      if(b.action==='batch-candidates'){
+        record(b,['action']);
+        const items=await registered(source);
+        request.signal.throwIfAborted();
+        return json({library,items});
+      }
       if(b.action==='list'){
         record(b,['action','query','format','offset']);
         const q=validateText(b.query??'',500).trim().toLowerCase().split(/\s+/).filter(Boolean);

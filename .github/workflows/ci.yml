@@ -36,11 +36,17 @@ jobs:
       - name: Verify native preparation and selected CLI compatibility matrix
         shell: powershell
         run: .\test\windows_installer_smoke.ps1 -Kit (Join-Path $PWD 'dist\offline-kit')
+      - name: Read package version for artifact naming
+        id: package_version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Upload candidate with all approved hidden runtime files
         id: upload_windows
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.11-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-${{ steps.package_version.outputs.version }}-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -104,11 +110,17 @@ jobs:
         run: sh -n tools/install-offline.sh && sh -n tools/start-admin.sh && node --check ci/upstream-host-smoke.mjs
       - name: Build preinstalled-runtime developer preview
         run: npm run offline:build -- --python-path "$(python -c 'import sys; print(sys.executable)')" --out dist/offline-kit
+      - name: Read package version for artifact naming
+        id: package_version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Upload candidate with all approved hidden runtime files
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.11-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
