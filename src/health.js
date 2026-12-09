@@ -20,7 +20,7 @@ export async function probePython(executable) {
 }
 export async function health(config={}) {
   let storage;
-  try{await roots(config);storage={ready:true};}catch{storage={ready:false,reason:'Configure separate accessible template and output directories'};}
+  try{const dirs=await roots(config);storage={ready:true,template_dir:dirs.source,output_dir:dirs.output};}catch(e){storage={ready:false,reason:e?.message??'Template and output directories are unavailable'};}
   const runtime=resolvePython(config);
   const python={...await probePython(runtime.executable),source:runtime.source};
   return {storage,python,core_ready:storage.ready,office_ready:storage.ready&&python.ready,network_required:false,notes:['Plugin tools use local files and local Python only. DSH and the selected model are separate prerequisites.','PDF copy only.']};
