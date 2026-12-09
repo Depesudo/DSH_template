@@ -1,11 +1,27 @@
 @echo off
+setlocal
+set "KIT=%~dp0.."
+set "NODE=%KIT%\runtime\node\node.exe"
+if not exist "%NODE%" (
+  echo Private Node runtime missing. Use a complete retained offline kit.
+  pause
+  exit /b 1
+)
+"%NODE%" "%~dp0verify-kit.mjs"
+set "verifyResult=%ERRORLEVEL%"
+if not "%verifyResult%"=="0" (
+  echo Offline kit integrity verification failed. Do not continue.
+  pause
+  exit /b %verifyResult%
+)
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS%" (
   echo Windows PowerShell 5.1 not found at the standard system path.
   pause
   exit /b 1
 )
-"%PS%" -NoProfile -File "%~dp0rollback-offline.ps1" %*
+rem Bypass applies only to this verified rollback process; no system policy is changed.
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0rollback-offline.ps1" %*
 set "result=%ERRORLEVEL%"
 pause
 exit /b %result%

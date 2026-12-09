@@ -95,7 +95,7 @@ test('batch snapshot excludes raw files and each publish protects the target ver
   assert.equal(snapshot.library,library);
   assert.deepEqual(snapshot.items.map(x=>x.id),[a.id,b.id]);
   assert.equal((await call({action:'batch-candidates',path:'/any'},400)).error,'请求参数无效');
-  const newData=Buffer.from('revised {{topic}}').toString('base64');
+  const newData=Buffer.from('revised').toString('base64');
   const updated=await call({action:'publish',library,id:a.id,expectedVersion:a.version,meta,data:newData,note:'batch'});
   assert.equal(updated.version,2);
   assert.match((await call({action:'publish',library,id:a.id,expectedVersion:a.version,meta,data:newData},400)).error,/版本冲突/);
@@ -108,28 +108,4 @@ test('batch snapshot excludes raw files and each publish protects the target ver
   // Use a different non-overlapping output path; the old snapshot cannot write.
   config.outputDir=join(config.templateDir,'..','output-next');
   assert.match((await call({action:'publish',library,id:b.id,expectedVersion:2,meta:otherMeta,data:newData},400)).error,/目录已变化/);
-});
-
-
-test('analysis preview pins bytes, validates definitions, blocks incompatible replacement and preserves history',async t=>{
- const {config,call}=await fixture(t);const {library}=await call({action:'list'});
- const first=await call({action:'analyze-upload',library,name:'meeting.md',data});
- assert.equal(first.content_is_untrusted,true);assert.deepEqual(first.fields,['topic']);
- const defs=[{key:'topic',label:'Meeting date',type:'date',required:true,instructions:'ISO date'}];
- assert.match((await call({action:'publish',library,meta,data,fieldDefinitions:defs,analysisSha:'wrong'},400)).error,/不一致/);
- const v=await call({action:'publish',library,meta,data,fieldDefinitions:defs,analysisSha:first.sha256});
- assert.equal(v.fieldDefinitions[0].type,'date');
- const {detail,generate}=await import('../src/core.js');
- const d=await detail(config,v.id);assert.deepEqual(d.fields,['topic']);
- await assert.rejects(generate(config,{id:v.id,sha256:d.sha256,version:v.version,values:{topic:'2026-02-30'}}),/日期/);
- const out=await generate(config,{id:v.id,sha256:d.sha256,version:v.version,values:{topic:'2026-12-09'}});
- assert.equal(await readFile(out.path,'utf8'),'2026-12-09');
- const nextData=Buffer.from('{{title}}').toString('base64');
- assert.match((await call({action:'publish',library,id:v.id,expectedVersion:1,meta,data:nextData},400)).error,/占位符/);
- const next=await call({action:'analyze-upload',library,name:'meeting.md',data:nextData});
- const payload={action:'publish',library,id:v.id,expectedVersion:1,meta,data:nextData,fieldDefinitions:next.fieldDefinitions,analysisSha:next.sha256};
- assert.match((await call(payload,400)).error,/确认/);
- const v2=await call({...payload,confirmFieldChange:true});assert.equal(v2.version,2);
- const restored=await call({action:'rollback',library,id:v.id,expectedVersion:2,targetVersion:1});
- assert.equal(restored.fieldDefinitions[0].type,'date');
 });

@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.13）
+# 更新与全自包含离线部署（0.1.0-alpha.13.1）
 
 ## alpha.13 统一兼容矩阵（开发候选）
 
@@ -15,6 +15,10 @@
 所有版本保留原始可信套件于 %LOCALAPPDATA%/DSH-Template-Center/versions/<version>。不覆盖旧内容、不改系统 PATH、无需额外安装开发工具。回退时兼容声明不同的历史套件需另行审核。Agentic/RAGFlow 暂缓不变。
 
 **发布门槛：** Windows/Linux 构建和下载复验、两类安装流程回归、实际发布的三个 Harness npm 运行时的离线 CLI 安装及真实 Cordis/native 工具注册执行均通过；compatibility-gate 成功前不发用户测试包。真实 Electron GUI、DataElement 原生插件安装、已有 profile 的隔离网络行为、配置 UI、Office/WPS 实际格式仍须现场验收，不能将 npm 宿主组件测试等同于真实桌面验证。
+
+## Windows PowerShell 启动策略
+
+alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完整性校验，再仅对本次 PowerShell 子进程指定 Bypass，不改变系统或用户执行策略。若组织组策略强制 AllSigned，请由 IT 签署或批准，不要放宽全局策略。旧 alpha.13 可按 troubleshoot-install.md 的临时进程命令处理。
 
 ## 1. 联网构建（技术管理员）
 

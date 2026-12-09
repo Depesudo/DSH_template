@@ -65,9 +65,6 @@ def elements(node, ns, tag=None):
 def only_elements(node, ns, tags):
     return all(x.namespaceURI == ns and x.localName in tags for x in node.childNodes if x.nodeType == Node.ELEMENT_NODE)
 
-def child_element(doc, parent, ns, name):
-    return doc.createElementNS(ns,(parent.prefix+':' if parent.prefix else '')+name)
-
 def plain(node, ns, tag='t'):
     return ''.join(''.join(c.data for c in n.childNodes if c.nodeType in (Node.TEXT_NODE, Node.CDATA_SECTION_NODE)) for n in node.getElementsByTagNameNS(ns, tag))
 
@@ -123,10 +120,10 @@ def describe_part(name, data, spec, shared, bindings):
             if plain(right,W)!='': continue
             def write(value,p=p):
                 runs=elements(p,W,'r')
-                run=runs[0] if runs else child_element(doc,p,W,'r')
+                run=runs[0] if runs else doc.createElementNS(W,'w:r')
                 if not runs:p.appendChild(run)
                 ts=elements(run,W,'t')
-                t=ts[0] if ts else child_element(doc,run,W,'t')
+                t=ts[0] if ts else doc.createElementNS(W,'w:t')
                 if not ts:run.appendChild(t)
                 while t.firstChild:t.removeChild(t.firstChild)
                 t.appendChild(doc.createTextNode(value))
@@ -152,7 +149,7 @@ def describe_part(name, data, spec, shared, bindings):
                     if prev_label and match[2]==prev_match[2] and col_num(match[1])==col_num(prev_match[1])+1 and only_elements(c,S,set()) and c.getAttribute('t') in ('','n','inlineStr'):
                         def write(value,c=c):
                             c.setAttribute('t','inlineStr')
-                            inline=child_element(doc,c,S,'is');t=child_element(doc,inline,S,'t')
+                            inline=doc.createElementNS(S,'is');t=doc.createElementNS(S,'t')
                             t.appendChild(doc.createTextNode(value));inline.appendChild(t);c.appendChild(inline)
                         candidate(name+'#cell:'+ref,prev_label,write)
                 previous=(match,label) if match else None

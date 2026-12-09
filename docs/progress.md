@@ -153,7 +153,3 @@ run 48013289714 Linux 构建/回验成功，Windows PowerShell 语法门禁发�
 
 - 0.1.0-alpha.2：范围及文档修订，暂缓 Agentic/RAGFlow；GitHub 授权解除、开发分支首次源码提交。6项核心测试通过。
 - 0.1.0-alpha.1：基础目录扫描、关键词检索、详情哈希、原样复制及文本替换。6项核心测试通过；DSH 实机未测。
-
-## alpha.13 开发候选
-
-延续已通过 CI 的 alpha.12，增加本地模板结构解析、管理端字段确认、字段约束、版本差异保护、通用 Skill 注册与离线包集成。发布前需通过 Windows、Linux、Chromium 及三个真实 Harness 组件测试；实际桌面 GUI、Office/WPS 和模型调用仍须现场验收。

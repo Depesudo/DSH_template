@@ -7,6 +7,7 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ('dsh-template-smoke-' + [guid]::Ne
 New-Item -ItemType Directory -Path $root | Out-Null
 $originalPath = $env:Path
 $originalLocalAppData = $env:LOCALAPPDATA
+$policyBefore = (Get-ExecutionPolicy -List | ConvertTo-Json -Compress)
 try {
   $transferred = Join-Path $root 'transfer kit'
   Copy-Item -LiteralPath $Kit -Destination $transferred -Recurse
@@ -15,10 +16,14 @@ try {
   if (Get-Command dsh,node,python,pnpm,npm -ErrorAction SilentlyContinue) { throw 'Smoke PATH unexpectedly contains system DSH/development tools.' }
   Push-Location $transferred
   try {
-    & cmd.exe /d /c 'call tools\install-offline.cmd -InstallRoot "%LOCALAPPDATA%\test-versions" -ConfirmTrustAndBackup < nul'
+    & cmd.exe /d /c 'set "PSExecutionPolicyPreference=Restricted" && call tools\install-offline.cmd -InstallRoot "%LOCALAPPDATA%\test-versions" -ConfirmTrustAndBackup < nul'
     if ($LASTEXITCODE -ne 0) { throw 'Public CMD kit preparation failed.' }
   } finally { Pop-Location }
   $manifest = Get-Content -Raw (Join-Path $transferred 'offline-manifest.json') | ConvertFrom-Json
+  $rollbackOutput = & cmd.exe /d /c "set ""PSExecutionPolicyPreference=Restricted"" && call tools\rollback-offline.cmd -Version $($manifest.version) < nul" 2>&1 | Out-String
+  if ($LASTEXITCODE -ne 0 -or $rollbackOutput -notmatch [regex]::Escape('Verified package to restore:')) { throw 'Public CMD rollback failed under restrictive PowerShell process policy.' }
+  $policyAfter = (Get-ExecutionPolicy -List | ConvertTo-Json -Compress)
+  if ($policyBefore -cne $policyAfter) { throw 'Installer changed a persistent PowerShell execution policy.' }
   $versionDir = Join-Path (Join-Path $env:LOCALAPPDATA 'test-versions') $manifest.version
   $packagePath = Join-Path $versionDir 'plugin.tgz'
   if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Persistent plugin package missing.' }

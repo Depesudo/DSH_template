@@ -63,10 +63,8 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [list,L]=useState(null),[selected,S]=useState(null),[versions,V]=useState([]);
    const [category,C]=useState('未分类'),[aliases,A]=useState(''),[description,D]=useState(''),[note,N]=useState('');
    const [file,U]=useState(null),[status,T]=useState(''),[busy,B]=useState(false),[ready,R]=useState(null);
-   const [preview,setPreview]=useState(null),[definitions,setDefinitions]=useState([]);
    const active=useRef(null),fileInput=useRef(null);
-   function clearPreview(){setPreview(null);setDefinitions([]);}
-   function clearFile(){U(null);clearPreview();if(fileInput.current)fileInput.current.value='';}
+   function clearFile(){U(null);if(fileInput.current)fileInput.current.value='';}
    function reset(){S(null);V([]);C('未分类');A('');D('');N('');clearFile();}
    async function run(fn){
      if(active.current)return;
@@ -90,54 +88,17 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      return()=>{const controller=active.current;active.current=null;controller?.abort();};
    },[]);
    const reload=(offset=0)=>run(async signal=>{reset();await refresh(signal,offset);});
-   async function analyze(signal){
-     if(!list||(!selected&&!file))throw Error('请先选择模板文件或注册模板');
-     const report=file?await api({action:'analyze-upload',library:list.library,name:file.name,data:await encodeFile(file)},signal):
-       await api({action:'analyze-existing',library:list.library,id:selected.id,expectedVersion:selected.version},signal);
-     signal.throwIfAborted();
-     const prior=selected?.fieldDefinitions??[];
-     const defs=file?report.fieldDefinitions.map(d=>prior.find(p=>!p.candidate&&p.key===d.key)??d):report.fieldDefinitions;
-     setPreview(report);setDefinitions(defs);T('解析完成，请核对字段定义和候选区域');
-   }
-   const updateDefinition=(index,patch)=>setDefinitions(old=>old.map((d,i)=>i===index?{...d,...patch}:d));
-   function addCandidate(candidate){
-     if(definitions.some(d=>d.candidate===candidate.id))return;
-     let n=1;while(definitions.some(d=>d.key==='field_'+n))n++;
-     setDefinitions(old=>[...old,{key:'field_'+n,label:candidate.label,type:'text',required:true,instructions:'',candidate:candidate.id}]);
-   }
-   function renderPreview(){
-     if(!preview)return null;
-     const candidateRows=preview.candidates.map(candidate=>h('div',{key:candidate.id,className:'tc-item'},
-       h('strong',null,candidate.label),h('div',{className:'tc-meta'},candidate.id),
-       button('添加字段',()=>addCandidate(candidate),busy||definitions.some(d=>d.candidate===candidate.id),{'aria-label':'添加字段 '+candidate.label})));
-     const definitionRows=definitions.map((d,i)=>h('fieldset',{key:d.candidate??d.key,className:'tc-item',style:{border:'1px solid var(--tc-line)',borderRadius:8,margin:'8px 0',padding:8,minWidth:0}},
-       h('legend',null,'字段 '+(i+1)),
-       label('字段键',field(d.key,value=>updateDefinition(i,{key:value}),{disabled:busy||!d.candidate,maxLength:64,'aria-label':'字段键 '+(i+1)})),
-       label('字段名称',field(d.label,value=>updateDefinition(i,{label:value}),{disabled:busy,maxLength:80,'aria-label':'字段名称 '+(i+1)})),
-       label('字段类型',h('select',{value:d.type,disabled:busy,style:inputStyle,onChange:e=>updateDefinition(i,{type:e.target.value}),'aria-label':'字段类型 '+(i+1)},...Object.entries({text:'文本',long_text:'长文本',number:'数字',date:'日期'}).map(([key,name])=>h('option',{key,value:key},name)))),
-       h('label',{style:group},h('input',{type:'checkbox',checked:d.required,disabled:busy,onChange:e=>updateDefinition(i,{required:e.target.checked}),'aria-label':'必填 '+(i+1)}),'必填'),
-       label('填写要求',field(d.instructions,value=>updateDefinition(i,{instructions:value}),{disabled:busy,maxLength:300,'aria-label':'填写要求 '+(i+1)})),
-       d.candidate?button('移除映射',()=>setDefinitions(old=>old.filter(x=>x.candidate!==d.candidate)),busy):null));
-     return h('div',{className:'tc-card','data-template-analysis':''},
-       h('strong',null,'解析结果：'+preview.fields.length+' 个占位符 / '+preview.candidates.length+' 个候选区域'),
-       preview.preview_limited?h('p',{className:'tc-muted'},'结构预览已达到上限，仅展示部分内容。'):null,
-       preview.snippets.length?h('details',{className:'tc-paths'},h('summary',null,'查看本地结构片段'),...preview.snippets.map((s,i)=>h('div',{key:i},s.part+'：'+s.text))):null,
-       candidateRows.length?h('div',null,h('p',{className:'tc-muted'},'仅添加确认需要填写的区域；替换文件后需重新确认空白区域映射。'),...candidateRows):null,
-       definitionRows.length?h('div',null,...definitionRows):h('p',{className:'tc-muted'},'尚无可填写字段，可原样复制。'));
-   }
    async function save(signal){
      if(!list)throw Error('请先刷新模板库');
      if(!selected&&!file)throw Error('请选择模板文件');
      if(!category.trim())throw Error('请填写分类');
-     if(file&&!preview){await analyze(signal);return;}
-     if(preview&&definitions.some(d=>!d.label.trim()||!d.key.trim()))throw Error('请填写字段名称和键');
-     if(!globalThis.confirm(preview?'确认当前字段定义与填写规则并发布？旧版本将保留，未确认候选区域不会自动填写。':selected?'确认发布新版本？原版本将保留。':'确认登记并发布新模板？'))return;
+     if(!globalThis.confirm(selected?'确认发布新版本？原版本将保留。':'确认登记并发布新模板？'))return;
      const data=file?await encodeFile(file):undefined;
      signal.throwIfAborted();
      const item=await api({action:'publish',library:list.library,
        ...(selected?{id:selected.id,expectedVersion:selected.version}:{}),
        meta:{name:file?.name??selected.name,category:category.trim(),aliases:aliases.split(/[,，]/).map(x=>x.trim()).filter(Boolean),description:description.trim()},
-       note:note.trim(),...(data===undefined?{}:{data}),...(preview?{analysisSha:preview.sha256,fieldDefinitions:definitions,confirmFieldChange:true}:{})},signal);
+       note:note.trim(),...(data===undefined?{}:{data})},signal);
      const next=await refresh(signal);await choose(item,next.library,signal);T('已发布 '+item.name+' · 版本 '+item.version);
    }
    const revert=v=>run(async signal=>{
@@ -185,10 +146,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      h('section',{style:panel,className:'tc-card','aria-label':'模板编辑'},
        h('h4',null,selected?'编辑：'+selected.name:'上传新模板'),
        h('form',{onSubmit:e=>{e.preventDefault();void run(save);}},
-         label(selected?'替换模板文件（可不选，仅更新元数据）':'模板文件（最大25MiB）',h('input',{type:'file',ref:fileInput,accept:'.docx,.xlsx,.pptx,.pdf,.md,.txt',disabled:busy||!list,onChange:e=>{U(e.target.files?.[0]??null);clearPreview();},style:inputStyle})),
-         h('div',{style:group},button('解析模板',()=>run(analyze),busy||!list||(!file&&!selected))),
-         h('p',{className:'tc-muted'},'解析在本机进行。上传文件须先解析；已有字段可点击解析模板维护。'),
-         renderPreview(),
+         label(selected?'替换模板文件（可不选，仅更新元数据）':'模板文件（最大25MiB）',h('input',{type:'file',ref:fileInput,accept:'.docx,.xlsx,.pptx,.pdf,.md,.txt',disabled:busy||!list,onChange:e=>U(e.target.files?.[0]??null),style:inputStyle})),
          label('分类',field(category,C,{disabled:busy,maxLength:80,required:true})),
          label('别名（逗号分隔）',field(aliases,A,{disabled:busy,maxLength:1600})),
          label('用途说明',h('textarea',{value:description,onChange:e=>D(e.target.value),disabled:busy,maxLength:500,style:inputStyle})),
@@ -292,7 +250,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        button('确认批量发布',()=>run(execute),busy||finished||duplicate||!matched,{className:'tc-primary'}),
        busy&&finished?button('停止后续',()=>{stop.current=true;setStatus('正在完成当前项，之后停止。');}):null,
        button('清空 / 重新选择',()=>{setRows([]);setTargets([]);setLibrary('');setNote('');setStatus('');setFinished(false);if(picker.current)picker.current.value='';},busy)),
-     h('p',{className:'tc-muted'},'批量更新逐项解析校验；占位符变化或已有空白区域映射的模板需在编辑页单独确认。失败不覆盖旧版本。若连接中断，先核对历史再重试。')
+     h('p',{className:'tc-muted'},'批量更新逐项提交，失败不覆盖旧版本。若连接中断或页面关闭，先查看模板历史确认结果，再选择尚未成功的文件重新匹配。')
    );
  }
 

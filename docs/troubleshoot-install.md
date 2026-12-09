@@ -1,6 +1,6 @@
-# Windows 安装排错（alpha.11）
+# Windows 安装排错（alpha.13.1）
 
-## alpha.11 统一兼容矩阵（开发候选）
+## alpha.13.1 统一兼容矩阵（开发候选）
 
 | 宿主 | 精确 Harness 版本 | 安装路径 |
 |---|---|---|
@@ -28,6 +28,16 @@
 - 配置页未显示：确认安装的是 alpha.10，并在插件管理器打开 `dsh-template-center` 详情页；alpha.9 的配置 slot key 与 npm 包名不一致，升级后需重新加载桌面页面。
 - 模板目录不存在：重新运行 alpha.10 的 `install-offline.cmd`，检查 `%LOCALAPPDATA%\\DSH-Template-Center\\templates` 和 `output`。不要手动编辑 manifest。
 - `template_health` 显示空配置：alpha.10 对空旧配置回退默认目录并自动创建；检查健康结果中的 `storage.template_dir` 与 `storage.output_dir`。
+
+## PowerShell 提示脚本未签名或执行策略阻止（alpha.13.1）
+
+旧版 alpha.13 的 CMD 启动器没有给已验证的安装脚本指定进程级执行策略，因此 Windows RemoteSigned 等策略可能拒绝未签名的 install-offline.ps1。alpha.13.1 已修复：CMD 先用套件内置 Node 校验完整性，再以 `-NoProfile -ExecutionPolicy Bypass` 启动该次 PowerShell 进程；不会修改 LocalMachine、CurrentUser 或注册表中的执行策略。rollback-offline.cmd 同样处理。
+
+若仍在使用旧 alpha.13，可在确认套件来自官方 GitHub 构建且已完整解压后，在套件根目录运行：
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\tools\install-offline.ps1"
+```
+这只影响该 PowerShell 进程，安装脚本启动后会先运行离线完整性校验。不要运行 `Set-ExecutionPolicy Unrestricted` 或修改机器级策略。若组织通过 MachinePolicy/UserPolicy 强制 AllSigned/Restricted，进程参数不能覆盖组策略；请交由 IT 按组织流程签署或批准脚本，不要尝试规避组策略。
 
 ## 历史故障及处理
 
