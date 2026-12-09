@@ -78,6 +78,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Persistent kit verification failed.' }
 $packagePath = Join-Path $dest 'plugin.tgz'
 if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Persistent plugin.tgz is missing.' }
 
+# Initialize the same per-user directories used by the plugin's Config defaults.
+$dataRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center'
+$templateDir = Join-Path $dataRoot 'templates'
+$outputDir = Join-Path $dataRoot 'output'
+New-Item -ItemType Directory -Force -Path $templateDir,$outputDir | Out-Null
+if (-not (Test-Path -LiteralPath $templateDir -PathType Container) -or -not (Test-Path -LiteralPath $outputDir -PathType Container)) {
+  throw 'Could not initialize the default template and output directories.'
+}
+Write-Host "Template directory: $templateDir"
+Write-Host "Output directory: $outputDir"
+
 if ($Mode -eq 'HarnessCli') {
   $nodeDir = Join-Path $dest 'runtime\node'
   $settings=@{Path="$env:Path;$nodeDir";npm_config_offline='true';npm_config_registry='http://127.0.0.1:9/';npm_config_fetch_retries='0';npm_config_audit='false';npm_config_fund='false';COREPACK_ENABLE_NETWORK='0'}
