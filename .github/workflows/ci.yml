@@ -37,7 +37,7 @@ jobs:
         id: upload_windows
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-0.1.0-alpha.9-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-0.1.0-alpha.10-windows-x64-self-contained-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -105,7 +105,7 @@ jobs:
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-alpha.9-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-alpha.10-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
