@@ -200,7 +200,7 @@ jobs:
           node ci/upstream-host-smoke.mjs (Join-Path $env:RUNNER_TEMP 'upstream-harness') (Join-Path $PWD 'dist\compat-kit') $env:HARNESS_VERSION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   client-ui-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
