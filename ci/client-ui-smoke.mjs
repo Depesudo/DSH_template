@@ -120,7 +120,7 @@ try{
   const batch=page.locator('[data-template-batch]');
   const batchFiles=batch.locator('input[type=file]');
   const selection=[
-    {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('batch meeting')},
+    {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('batch meeting {{topic}}')},
     {name:'report.txt',mimeType:'text/plain',buffer:Buffer.from('batch report')},
     {name:'unmatched.pdf',mimeType:'application/pdf',buffer:Buffer.from('unmatched')},
   ];
