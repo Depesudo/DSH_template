@@ -1,9 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
-
-const root = new URL('../', import.meta.url);
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const client = await readFile(new URL('../client.js', import.meta.url), 'utf8');
 const patch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
