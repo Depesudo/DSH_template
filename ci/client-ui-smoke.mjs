@@ -152,7 +152,7 @@ try{
   // Add is a separate workflow. Duplicate existing names and invalid Office files are not silently registered.
   await button('批量新增').click();
   const add=page.locator('[data-template-batch-add]');
-  await add.getByLabel('默认分类',{exact:true}).fill('研发');
+  await add.getByLabel('默认分类',{exact:true}).fill(initialMeeting.category);
   await add.locator('input[type=file]').setInputFiles([
     {name:'proposal.md',mimeType:'text/markdown',buffer:Buffer.from('Project: {{project}}')},
     {name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('{{topic}}')},
@@ -177,7 +177,7 @@ try{
   await status('新增完成：成功 2，失败 0，未确认 0，未执行 2');
   const added=await publish({action:'batch-candidates'});
   const proposal=added.items.find(x=>x.name==='proposal.md');
-  assert.equal(proposal.version,1);assert.equal(proposal.category,'研发');assert.deepEqual(proposal.aliases,['立项申请']);assert.equal(proposal.fieldDefinitions[0].label,'项目名称');
+  assert.equal(proposal.version,1);assert.equal(proposal.category,initialMeeting.category);assert.deepEqual(proposal.aliases,['立项申请']);assert.equal(proposal.fieldDefinitions[0].label,'项目名称');
   assert.equal(added.items.filter(x=>x.name==='meeting.md').length,1);
   assert.equal(added.items.find(x=>x.name==='guide.txt').version,1);
   assert.equal(added.items.some(x=>x.name==='invalid.docx'),false);

@@ -304,7 +304,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  function BatchAdd({onBusy}){
    const [rows,setRows]=useState([]),[existing,setExisting]=useState([]),[library,setLibrary]=useState('');
    const [category,setCategory]=useState('未分类'),[note,setNote]=useState(''),[status,setStatus]=useState('');
-   const [busy,setBusy]=useState(false),[finished,setFinished]=useState(false),[reviewed,setReviewed]=useState(false);
+   const [busy,setBusy]=useState(false),[finished,setFinished]=useState(false),[reviewed,setReviewed]=useState(false),[editing,setEditing]=useState(-1);
    const active=useRef(null),stop=useRef(false),picker=useRef(null);
    const supported=new Set(['docx','xlsx','pptx','pdf','md','txt']);
    const existingKeys=new Set(existing.map(x=>registryKey(x.category,x.name)));
@@ -323,9 +323,9 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      catch(error){if(!controller.signal.aborted)setStatus(String(error?.message??error));}
      finally{if(active.current===controller){active.current=null;setBusy(false);onBusy(false);}}
    }
-   function reset(){setRows([]);setExisting([]);setLibrary('');setStatus('');setFinished(false);setReviewed(false);stop.current=false;if(picker.current)picker.current.value='';}
+   function reset(){setRows([]);setExisting([]);setLibrary('');setStatus('');setFinished(false);setReviewed(false);setEditing(-1);stop.current=false;if(picker.current)picker.current.value='';}
    async function prepare(files,signal){
-     setRows([]);setExisting([]);setLibrary('');setFinished(false);setReviewed(false);setStatus('');stop.current=false;
+     setRows([]);setExisting([]);setLibrary('');setFinished(false);setReviewed(false);setEditing(-1);setStatus('');stop.current=false;
      if(!files.length)return;
      if(files.length>50||files.reduce((sum,f)=>sum+f.size,0)>250*1024*1024)throw Error('每批最多50个文件，总大小不得超过250MiB。');
      const result=await api({action:'batch-candidates'},signal);
@@ -392,12 +392,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        return h('article',{key:i,className:'tc-item','data-state':row.state},
          h('label',{style:group},h('input',{type:'checkbox',checked:row.selected,disabled:disabled||!row.report,onChange:e=>change(i,{selected:e.target.checked}),'aria-label':'选择新增 '+(i+1)}),h('strong',null,row.file.name),h('span',{className:'tc-pill'},row.report?(row.definitions.length+' 个字段'):'未解析')),
          h('p',{className:'tc-muted'},clash&&!finished?'同分类已有同名模板或本批重复':row.hint),
-         row.report?h('details',null,h('summary',null,'编辑名称、分类与字段'),
+         row.report?h('div',null,button(editing===i?'收起编辑':'编辑名称、分类与字段',()=>setEditing(editing===i?-1:i),busy,{'aria-expanded':editing===i}),editing===i?h('div',null,
            label('登记文件名',field(row.name,v=>change(i,{name:v}),{disabled,maxLength:180,'aria-label':'登记文件名 '+(i+1)})),
            label('分类',field(row.category,v=>change(i,{category:v}),{disabled,maxLength:80,'aria-label':'新增分类 '+(i+1)})),
            label('别名（逗号分隔）',field(row.aliases,v=>change(i,{aliases:v}),{disabled,maxLength:1600,'aria-label':'新增别名 '+(i+1)})),
            label('用途说明',field(row.description,v=>change(i,{description:v}),{disabled,maxLength:500,'aria-label':'新增用途 '+(i+1)})),
-           h(FieldReview,{report:row.report,definitions:row.definitions,onChange:defs=>change(i,{definitions:defs}),disabled})):null);
+           h(FieldReview,{report:row.report,definitions:row.definitions,onChange:defs=>change(i,{definitions:defs}),disabled})):null):null);
      })):null,
      rows.length?h('label',{style:group},h('input',{type:'checkbox',checked:reviewed,disabled:disabled||blocked||!selected.length,onChange:e=>setReviewed(e.target.checked),'aria-label':'确认所选模板字段'}),'我已核对所选模板的字段和分类；未添加的候选区域不自动填写。'):null,
      h('div',{className:'tc-batch-actions'},
