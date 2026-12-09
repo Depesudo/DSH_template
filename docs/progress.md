@@ -1,5 +1,13 @@
 # 开发进度
 
+## 2026-12-09 | alpha.10 最终兼容门禁通过，指定 Windows 实机验收包
+
+- 上次失败 run 48216608174：Windows 25/26 Node 测试通过，唯一失败为 test/offline.test.js 健康检查路径断言，TEMP 使用 RUNNER~1 短路径而 realpath 返回 runneradmin 长路径。修复提交 362ae1afc4fc62349fa1e53353f2be074fb685f2，对预期路径调用 realpath，保留严格断言，增加目录存在及重复 health 不覆盖已有模板/输出文件的验证。
+- [CI run 48221078754](https://github.com/Depesudo/DSH_template/actions/runs/48221078754)（构建提交 362ae1afc4fc62349fa1e53353f2be074fb685f2）六个作业全部成功；Windows、Linux 各 26/26 Node 和 8/8 Python 单元测试通过；空 pnpm store、不可达 registry、离线 TGZ 安装及核心工具验证通过。Windows 实际 CMD 安装准备入口、默认 templates/output 目录创建、持久套件及删除传输目录复验、官方 CLI 选择和未知版本拒绝（模拟 CLI）通过。
+- 三个实际发布 Harness npm 宿主 rc.3/rc.5（Node 24.9.0）及 alpha.3（Node 24.22.3）均通过本地 TGZ 离线 CLI 安装、真实兼容性评估、Cordis 插件加载、原生工具调用，compatibility-gate 成功。
+- 唯一指定 Windows 实机验收包：[artifact 16246225681](https://github.com/Depesudo/DSH_template/actions/runs/48221078754/artifacts/16246225681)，67,727,854 bytes，ZIP SHA256：611193c85aa5f819922bb9966ad7f4473504973be0cb71b3fd8a752caf320277。GitHub artifact 元数据、构建上传及四次 CI 下载日志一致，产物未过期。此次核验依据 CI 清单复验及 artifact 元数据，未另行在本地下载解包。
+- 开发侧兼容门禁通过，可按 [Windows 实机验收清单](acceptance-windows.md) 升级验收。配置页 slot/namespace 的静态契约测试通过，但实际 Electron/DataElement GUI 配置页显示、保存及重启持久化、alpha.9 实机升级与现有用户配置保留、真实企业断网 profile 安装、Office/WPS 格式仍待验收。尚非正式稳定版；不得将核心宿主测试等同桌面 GUI 验收。独立 DSH 侧栏管理入口不属于本次已完成修复。不要使用其他 alpha.10 批次，保留原有数据和旧版本备份。
+
 ## 2026-12-09 | alpha.10：修复配置页注册键及默认目录初始化
 
 - 根据用户实机 template_health：工具调用成功，内置 Python 3.12.10 / bundled 就绪；仅存储目录未配置，core_ready/office_ready=false。这证明插件宿主侧工具已加载，问题不在 Python 或完整安装链路。
