@@ -22,6 +22,9 @@ try {
   $versionDir = Join-Path (Join-Path $env:LOCALAPPDATA 'test-versions') $manifest.version
   $packagePath = Join-Path $versionDir 'plugin.tgz'
   if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Persistent plugin package missing.' }
+  $defaultRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center'
+  if (-not (Test-Path -LiteralPath (Join-Path $defaultRoot 'templates') -PathType Container)) { throw 'Default template directory was not initialized.' }
+  if (-not (Test-Path -LiteralPath (Join-Path $defaultRoot 'output') -PathType Container)) { throw 'Default output directory was not initialized.' }
   $output = & (Join-Path $versionDir 'tools\install-offline.ps1') -VerifyOnly 2>&1 | Out-String
   if ($LASTEXITCODE -ne 0) { throw 'Persistent kit VerifyOnly failed.' }
   $node = Join-Path $versionDir 'runtime\node\node.exe'
