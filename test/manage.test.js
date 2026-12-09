@@ -95,7 +95,7 @@ test('batch snapshot excludes raw files and each publish protects the target ver
   assert.equal(snapshot.library,library);
   assert.deepEqual(snapshot.items.map(x=>x.id),[a.id,b.id]);
   assert.equal((await call({action:'batch-candidates',path:'/any'},400)).error,'请求参数无效');
-  const newData=Buffer.from('revised').toString('base64');
+  const newData=Buffer.from('revised {{topic}}').toString('base64');
   const updated=await call({action:'publish',library,id:a.id,expectedVersion:a.version,meta,data:newData,note:'batch'});
   assert.equal(updated.version,2);
   assert.match((await call({action:'publish',library,id:a.id,expectedVersion:a.version,meta,data:newData},400)).error,/版本冲突/);
