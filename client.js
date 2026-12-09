@@ -137,7 +137,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          item.description?h('p',{style:{margin:'5px 0',fontSize:13}},item.description):null,
          h('div',{style:group},
            item.registered?button('编辑 / 历史',()=>run(signal=>choose(item,list.library,signal)),busy,{'aria-label':'编辑 '+item.name}):null,
-           button('下载',()=>download(item),busy,{'aria-label':'下载 '+item.name})))))),
+           button('下载',()=>download(item),busy,{'aria-label':'下载 '+item.name}))))),
        list?h('div',{style:group},
          button('上一页',()=>reload(Math.max(0,list.offset-list.page_size)),busy||list.offset===0),
          h('span',null,(list.total?list.offset+1:0)+'–'+Math.min(list.offset+list.page_size,list.total)+' / '+list.total),
