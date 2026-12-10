@@ -1,5 +1,7 @@
 # 开发方案与版本路线
 
+最新阶段核查见 [项目阶段总结与待办](roadmap-status.md)。下方保留原路线及技术决策历史；alpha.14 当前管理路由采用宿主 owner-only Connection，独立临时管理工具为备用。
+
 ## 目标与范围
 无需独立平台；DSH 插件提供智能体工具及配置界面，附带本地管理工具，未来可由原生 UI 取代。原文件、插件程序和可选 Skill 资源独立更新。Agentic 与 RAGFlow 暂不接入，未来待定；[ADR-0001](decisions/ADR-0001.md) 不变。[ADR-0002](decisions/ADR-0002.md) 记录管理界面与 Office 技术决策。[ADR-0003](decisions/ADR-0003.md) 将整个插件及全部配套工具离线可用提升为所有版本强制发布条件。插件运行时不访问外网；依赖捆绑、Office 本地解释器、管理页面本地资源、诊断和安装/更新工具必须同版本交付。[ADR-0004](decisions/ADR-0004.md) 明确 Windows 完整离线套件自带 Node/npm/pnpm/Python；DSH 本体、模型和操作系统仍为独立前提，Linux 自包含版待适配。ADR-0006 扩展 ADR-0005：原生安装为安全默认，官方 Harness CLI 独立选择，精确版本检查。
 

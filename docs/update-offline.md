@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.14）
+# 更新与全自包含离线部署（0.1.0-alpha.14.1）
 
 ## alpha.14 统一兼容矩阵（开发候选）
 
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch feat/alpha.14-batch-import https://github.com/Depesudo/DSH_template.git
+git clone --branch docs/alpha.14.1-usage-only https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1

@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.14 已通过，alpha.14.1 使用说明专项
+
+- alpha.14 CI 48255048966 七个作业全部成功，Node 32/32、Python 11/11、Chromium、Windows/Linux、三个真实 Harness 组件及最终门禁均通过。Windows artifact 16260438428，Linux artifact 16260711369；实际桌面及 Office/WPS 仍待验收。
+- alpha.14.1 精简插件 README 及短描述、独立用户手册；开发进度及架构单独维护，不进入插件介绍。代码行为与 alpha.14 相同；新构建须重新通过门禁。
+- [阶段总结与待办](roadmap-status.md) 汇总当前开发与历史路线差距。
+
 ## 2026-12-09 | alpha.11 集成管理最终门禁通过，指定 Windows 实机验收包
 
 - [CI run 48238424914](https://github.com/Depesudo/DSH_template/actions/runs/48238424914)（构建提交 ae53e1e499a7bb2d8d62a7a32b16fd8f5e74515e）于 UTC 05:50:17 全部 7 个作业通过。修复前端括号语法错误及浏览器测试 runner 不兼容（固定 Ubuntu 24.04），未跳过测试。

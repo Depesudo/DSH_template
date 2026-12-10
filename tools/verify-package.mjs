@@ -21,6 +21,10 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     const installed=join(project,'node_modules','dsh-template-center');
     const packageManifest=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
     assert.equal(packageManifest.engines?.dsh,harnessRange,'Packed plugin must match the explicit compatibility matrix');
+    const readme=await readFile(join(installed,'README.md'),'utf8');
+    assert.match(packageManifest.description,/企业模板中心/);
+    for(const section of ['快速开始','批量新增','批量替换','智能体使用示例','运行配置','安装、升级与排错'])assert(readme.includes(section),'Packed usage guide missing: '+section);
+    assert.doesNotMatch(readme,/开发进度|发布门槛|开发候选|ADR-\d|compatibility-gate|CHANGELOG\.md|docs\/progress\.md/,'Plugin introduction must contain user instructions only');
     assert.match(await readFile(join(installed,'skills','enterprise-template','SKILL.md'),'utf8'),/name: enterprise-template/);
     const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
     const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
