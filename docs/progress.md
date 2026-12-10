@@ -1,5 +1,17 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.2 独立安装最终门禁通过，指定验收包
+
+- [CI 48470162133](https://github.com/Depesudo/DSH_template/actions/runs/48470162133)（构建提交 34a316dd7f8f74ecab544d4da33c74cd06f43880）于 UTC 04:18:23 完成，13/13 作业及最终门禁成功。Windows 8.3 短路径测试问题已通过 canonical realpath 复验解决。
+- Linux 完整/轻量包及 Windows 完整包各在 rc.3、rc.5、alpha.3 真实发布宿主验证独立升级（9/9 场景成功）：删除合成旧 TGZ、旧 store，使用当前包及新 store，保留无关插件自身有效来源、配置和 patch。未下载或引入历史发行包。Node 39/39、Python 11/11、公共安装脚本回归、真实 OOXML 读回、Chromium 管理界面、实际 Skill/工具和 owner-only 管理路由通过。
+- 本轮指定实机验收产物（同一通过门禁构建提交、GitHub artifact 未过期；未另行在本地下载）：
+  - [Linux 轻量版](https://github.com/Depesudo/DSH_template/actions/runs/48470162133/artifacts/16365785716)，298373 bytes，ZIP SHA256 cfcbdf6aa3af6866cccc818dfbbf4ada2a3ee352902d3f21c5609b349680b168。
+  - [Windows x64 完整版](https://github.com/Depesudo/DSH_template/actions/runs/48470162133/artifacts/16366510212)，67838684 bytes，ZIP SHA256 63039521c382b85039b63b7c16d7b398e6bedaff68c3a544c5502747d2dc851b。
+  - [Linux x86_64 glibc 完整版](https://github.com/Depesudo/DSH_template/actions/runs/48470162133/artifacts/16364833752)，181854232 bytes，ZIP SHA256 e5ed3639da208f22a398de2cf43c63e7094cef215651d694cac513405bc18a75。
+- 用户现场 web profile 建议使用轻量包及原 CLI 安装命令（停止对应宿主、备份配置/模板、断外网），由当前安装脚本重绑定本插件旧本地引用并调用宿主离线 install；无需找回 alpha.14。原生插件管理器遇旧引用失效须使用显式 repair-offline 入口；仅选择新版 TGZ 本身不能保证绕过宿主原有失效引用。其他插件缺失来源由其管理员处理。
+- 自动化验证通过不代表企业真实设备/原生桌面 GUI、Office/WPS 视觉及运行时准入完成。独立安装回归为永久门禁，P0 现场验收待确认，P1/P2 未启动。本提交只记录验证，不改变上述构建交付基线。
+
+
 ## 2026-12-10 | alpha.15.2 第一轮独立升级验证与 Windows 路径修复
 
 - [CI 48468551756](https://github.com/Depesudo/DSH_template/actions/runs/48468551756)（构建提交 7c65e6a1a2a83506cd7b7ffad6655ba66f4e5bc2）结束：9 项成功、3 项失败、最终门禁跳过。三种离线包构建、完整性、下载复验、Windows/Linux 公共安装脚本回归、两平台真实 OOXML 读回、Chromium 均通过；Linux Node 39/39、Python 11/11。
