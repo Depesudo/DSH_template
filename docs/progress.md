@@ -1,5 +1,17 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15 最终发布门禁通过，指定实机验收包
+
+- [CI 48451608407](https://github.com/Depesudo/DSH_template/actions/runs/48451608407)（构建提交 05802bcc2d0f92443e06049f91d4d9aabeae5926）于 UTC 01:55:22 完成，13/13 作业成功，包括三种离线包、两平台真实 OOXML 读回、Chromium、Windows/Linux 各三个实际发布 Harness 及 compatibility-gate。Linux Node 35/35、Python 11/11；空 pnpm store、不可达 registry 的离线安装及工具调用通过。
+- Linux 完整包验证私有 pnpm 入口、限制 PATH 的安装准备和回退选择、删除传输目录后的持久运行时复验、重复准备不覆盖数据；Linux 轻量包验证显式安装解释器选择、自动复用及无效显式配置拒绝。三个 Linux 真实宿主 CLI 安装、兼容性评估、Skill/工具挂载及 owner-only 管理接口均通过；此前 pnpm ENOENT 已解决。
+- Windows/Linux 真实 DOCX/XLSX/PPTX 文件读回通过，Word 页眉/正文、Excel 单元格、PPT 文本及简单空白区域映射测试通过，样本的未修改样式与公式得到保留。此为 OOXML 库读回，不等同实际 Office/WPS 视觉验收。
+- 本轮指定实机验收产物（仅使用以下构建提交对应 artifact，GitHub metadata 与 CI 下载复验一致；未在本地另行下载）：
+  - [Windows x64 完整包](https://github.com/Depesudo/DSH_template/actions/runs/48451608407/artifacts/16357755161)，67,813,036 bytes，ZIP SHA256 eff3281cb83405cb2b90575e2c76c572b277fcc44ac7b529ded6e35fd75f3da2。
+  - [Linux x86_64 glibc 完整包](https://github.com/Depesudo/DSH_template/actions/runs/48451608407/artifacts/16355289996)，181,837,161 bytes，ZIP SHA256 1e52b73322b76fe53bd36a231e2a0925cff1ecf8a710ac8f62e445ff05a86e1a；内层 tar.gz 保留执行位。
+  - [Linux 轻量包](https://github.com/Depesudo/DSH_template/actions/runs/48451608407/artifacts/16356873359)，273,003 bytes，ZIP SHA256 7d3f6a3eba0638377366a8f80a8b7ec21b6fd34c7e6dcdfb86aeb1c069b14d5d。
+- P0 开发侧自动化门禁已通过，可进行企业设备实机测试；原生桌面 GUI、企业实际断网 profile、实际 Office/WPS 视觉与业务正确性、运行时许可/安全准入及签名仍未验收。完整 Linux 包仅 x86_64 glibc，宿主及模型独立准备。P1/P2 尚未启动。
+- 本次验收结果仅追加仓库记录，不重新打包或改变已通过的安装包；交付基线为上述构建提交，而非后续纯文档提交。
+
 ## 2026-12-10 | alpha.15 第三轮 CI 与 Linux 宿主 pnpm 入口修复
 
 - [CI 48450264777](https://github.com/Depesudo/DSH_template/actions/runs/48450264777)（bf07a667364c0f5778dd023b7cbe177b40eabf7f）：三种包均构建、上传及复验成功；Windows 三宿主、两平台 OOXML 读回、Chromium 成功；Linux 完整包限制 PATH 安装/回退通过，Python 运行时一致性问题已解决。Linux 三个实际宿主在 CLI add 阶段均失败：spawn pnpm ENOENT。最终门禁跳过；本批 artifact 仅候选，不交付。
