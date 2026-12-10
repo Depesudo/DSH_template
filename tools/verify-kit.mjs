@@ -82,7 +82,7 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
     const nodePath=windows?'runtime/node/node.exe':'runtime/node/node';
     const pythonExe=windows?'runtime/python/python.exe':'runtime/python/bin/python3';
     if(!(windows||linux)||manifest.arch!=='x64'||manifest.nodeRuntime?.mode!=='bundled'||manifest.nodeRuntime.executable!==nodePath||manifest.python?.mode!=='bundled'||manifest.python.executable!==pythonExe)throw Error('Invalid self-contained runtime metadata');
-    for(const p of [nodePath,pythonExe,'runtime/node/LICENSE','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/pnpm/bin/pnpm.cjs','runtime/bundled.json','runtime-provenance.json',...(windows?['runtime/node/npm.cmd','runtime/node/pnpm.cmd']:[])])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
+    for(const p of [nodePath,pythonExe,'runtime/node/LICENSE','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/pnpm/bin/pnpm.cjs','runtime/bundled.json','runtime-provenance.json',...(windows?['runtime/node/npm.cmd','runtime/node/pnpm.cmd']:['runtime/bin/pnpm'])])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
     const nodeExe=join(dir,...nodePath.split('/'));
     const probe=spawnSync(nodeExe,['--version'],{encoding:'utf8',timeout:5000,windowsHide:true});
     if(probe.status!==0||probe.stdout?.trim()!==manifest.nodeRuntime.version)throw Error('Private Node version mismatch or unavailable');
@@ -90,6 +90,10 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
     if(npm.status!==0||npm.stdout?.trim()!==manifest.nodeRuntime.npmVersion)throw Error('Private npm unavailable or version mismatch');
     const pnpm=spawnSync(nodeExe,[join(dir,'runtime','pnpm','bin','pnpm.cjs'),'--version'],{encoding:'utf8',timeout:10000,windowsHide:true});
     if(pnpm.status!==0||pnpm.stdout?.trim()!=='11.28.5')throw Error('Private pnpm unavailable or version mismatch');
+    if(linux){
+      const shim=spawnSync('pnpm',['--version'],{env:{...process.env,PATH:join(dir,'runtime','bin')},encoding:'utf8',timeout:10000});
+      if(shim.status!==0||shim.stdout?.trim()!=='11.28.5')throw Error('Private Linux pnpm executable shim unavailable or version mismatch');
+    }
   }
   if(manifest.python?.mode==='bundled'){
     const p=manifest.python.executable;

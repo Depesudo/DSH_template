@@ -1,5 +1,10 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15 第三轮 CI 与 Linux 宿主 pnpm 入口修复
+
+- [CI 48450264777](https://github.com/Depesudo/DSH_template/actions/runs/48450264777)（bf07a667364c0f5778dd023b7cbe177b40eabf7f）：三种包均构建、上传及复验成功；Windows 三宿主、两平台 OOXML 读回、Chromium 成功；Linux 完整包限制 PATH 安装/回退通过，Python 运行时一致性问题已解决。Linux 三个实际宿主在 CLI add 阶段均失败：spawn pnpm ENOENT。最终门禁跳过；本批 artifact 仅候选，不交付。
+- 修复：Linux 完整包内增加 runtime/bin/pnpm 可执行 shim，调用同套件私有 Node/pnpm；仅向目标宿主子进程 PATH 注入 shim 目录，避免改变宿主 Node 版本。CLI 安装、可选明确宿主启动器辅助脚本、完整性校验、限制 PATH 测试及实际三宿主矩阵同步适配。轻量包 CLI 要求预装 pnpm。修复待新 CI 全量复验；实际桌面仍待验收。
+
 ## 2026-12-10 | alpha.15 第二轮 CI 与 Linux 完整包修复
 
 - [CI 48448685420](https://github.com/Depesudo/DSH_template/actions/runs/48448685420)（9adb18832390845cd1b8aa34790abbe2654b91ac）结束：Windows 完整包、Linux 轻量包（含自动检测/安装路径联动）、Chromium、Windows/Linux 真实 OOXML 互操作、Windows 三实际宿主全部通过。Linux 完整包 Node 35/35、Python 11/11、空 store 不可达 registry 安装及已安装渲染 smoke 通过，但随后 Python 运行时文件清单不一致，导致完整包未发布；Linux 三宿主与最终门禁跳过。该轮 Windows/Linux 轻量产物仅为未整体通过的候选，不交付。

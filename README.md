@@ -57,7 +57,7 @@
 
 Windows x64 完整包：解压，运行 tools/check-offline.cmd 和 tools/install-offline.cmd，推荐选择模式 1，再在目标 DSH 插件页从脚本输出的本地 plugin.tgz 路径安装。升级前备份模板库和配置，保留旧持久版本目录；不要直接覆盖旧套件。
 
-Linux x86_64 glibc：完整包在 GitHub 下载 ZIP 中包含 .tar.gz；使用 tar -xzf 解开内层归档，保留执行权限。在套件根目录运行 sh tools/check-offline.sh 和 sh tools/install-offline.sh --prepare，再用脚本输出的本地 plugin.tgz 路径安装。完整包含私有 Node/npm/pnpm/Python；轻量包需要预装 Node.js、Python。轻量包也支持自动识别或安装时指定 Python。
+Linux x86_64 glibc：完整包在 GitHub 下载 ZIP 中包含 .tar.gz；使用 tar -xzf 解开内层归档，保留执行权限。在套件根目录运行 sh tools/check-offline.sh 和 sh tools/install-offline.sh --prepare，再用脚本输出的本地 plugin.tgz 路径安装。完整包含私有 Node/npm/pnpm/Python；轻量包需要预装 Node.js、Python，CLI 安装还需 pnpm。若 Linux 宿主提示找不到 pnpm，按用户手册使用完整包内 run-dsh-offline.sh 启动已选定的宿主，不修改系统 PATH。轻量包也支持自动识别或安装时指定 Python。
 
 兼容 DSH 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3；不要绕过宿主兼容检查。DataElement DSH Desktop 使用原生插件管理器。插件运行不要求外网，宿主与所选模型需独立准备。
 

@@ -73,6 +73,11 @@ try{
     const pnpmDir=join(kit,'runtime','pnpm');if(windows)await inventory(pnpmRoot);await cp(pnpmRoot,pnpmDir,{recursive:true,force:false,errorOnExist:true,...(linux?{filter:publicFiles}:{})});
     const pnpmVersion=run(nodeExe,[join(pnpmDir,'bin','pnpm.cjs'),'--version']).trim();if(pnpmVersion!=='11.28.5')throw Error('Expected pnpm 11.28.5');
     if(windows)await writeFile(join(nodeDir,'pnpm.cmd'),'@echo off\r\n"%~dp0node.exe" "%~dp0..\\pnpm\\bin\\pnpm.cjs" %*\r\n');
+    if(linux){
+      // Separate shim directory: the host keeps its own Node version.
+      const bin=join(kit,'runtime','bin');await mkdir(bin);
+      await writeFile(join(bin,'pnpm'),'#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -- "${0%/*}" && pwd)\nexec "$base/../node/node" "$base/../pnpm/bin/pnpm.cjs" "$@"\n',{mode:0o755});
+    }
     provenance=JSON.parse((await readFile(opt['--runtime-record'],'utf8')).replace(/^\uFEFF/,''));
     if(provenance.node?.version!=='24.9.0'||nodeRuntime.version!=='v'+provenance.node.version||provenance.python?.version!==(windows?'3.12.10':'3.12.12')||python.version!==provenance.python.version||![provenance.node.sha256,provenance.python.sha256].every(v=>/^[a-f0-9]{64}$/.test(v??'')))throw Error('Runtime provenance/version mismatch');
     await writeFile(join(kit,'runtime-provenance.json'),JSON.stringify({...provenance,pnpmVersion},null,2)+'\n');

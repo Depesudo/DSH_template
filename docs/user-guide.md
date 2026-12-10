@@ -37,7 +37,7 @@ sh tools/check-offline.sh --python /opt/approved/python3
 sh tools/install-offline.sh --prepare /opt/approved/python3
 ~~~
 
-请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；可选第二参数为自定义解释器绝对路径。原生桌面使用 --prepare。
+请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；可选第二参数为自定义解释器绝对路径。原生桌面使用 --prepare。完整包 CLI 安装会为该次宿主进程临时加入私有 pnpm 入口，不覆盖宿主 Node；轻量包 CLI 需自行准备 pnpm。若已安装的 Linux 桌面宿主提示 pnpm not found，请先完全退出宿主并从持久完整包目录执行 sh tools/run-dsh-offline.sh /absolute/path/to/your/dsh-launcher（换成实际已确认兼容的宿主启动器绝对路径），再通过插件页安装本地 TGZ。该辅助入口校验套件并仅设置子进程 PATH 和离线包管理器环境，不修改系统全局配置，不替代宿主版本检查。
 
 回退：sh tools/rollback-offline.sh 0.1.0-alpha.15 self-contained（轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径在 DSH 中选择历史包。旧版本与模板库需保留备份。
 

@@ -69,3 +69,5 @@ tar -czf dsh-template-center-0.1.0-alpha.15-linux-x64.tar.gz -C dist/offline-kit
 目标机使用 docs/user-guide.md Linux 步骤；原生 --prepare 不要求 PATH 中有 dsh/node/python。轻量包保留原预装环境构建方式；自动可信系统路径或已确认安装选择，无须修改宿主 profile。
 
 CI 发布门禁新增 Linux 完整包构建和下载复验、限制 PATH 下安装持久化及回退选择、Linux 三个 Harness 真实组件、Windows/Linux 真实 OOXML 读回测试。企业设备断外网和实际 Office/WPS 视觉验收仍单独执行。
+
+Linux 完整包增加 runtime/bin/pnpm 独立可执行入口，仅将该 shim 目录加入宿主子进程 PATH，保留原宿主 Node。CLI 安装与 run-dsh-offline.sh 辅助启动均使用该入口，完整性复验会以仅 shim 的 PATH 实际运行 pnpm --version；真实 Linux 宿主矩阵必须使用该入口，不以联网安装系统 pnpm 掩盖缺陷。轻量包 CLI 需已有 pnpm。

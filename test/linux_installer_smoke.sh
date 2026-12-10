@@ -21,5 +21,20 @@ env PATH="$work/bin" /bin/sh "$retained/tools/doctor.sh" "$root/templates" "$roo
 printf 'original' > "$root/templates/existing.txt"
 printf 'y\n' | env PATH="$work/bin" /bin/sh "$retained/tools/install-offline.sh" --prepare
 [ "$(cat "$root/templates/existing.txt")" = original ]
+# Verify the public host launcher and CLI installer use the private pnpm without
+# introducing a second Node into the host PATH. The real host is a separate gate.
+cat > "$work/bin/dsh" <<'SH'
+#!/bin/sh
+set -eu
+if [ "${1:-}" = --version ]; then printf '0.2.2-rc.3\n'; exit 0; fi
+[ "$(pnpm --version)" = 11.28.5 ]
+if command -v node >/dev/null; then echo 'Unexpected system or shadowing Node' >&2; exit 1; fi
+[ "$npm_config_offline" = true ]
+[ "$npm_config_registry" = http://127.0.0.1:9/ ]
+printf 'PRIVATE PNPM HOST ENTRY PASS\n'
+SH
+chmod +x "$work/bin/dsh"
+env PATH="$work/bin" /bin/sh "$retained/tools/run-dsh-offline.sh" "$work/bin/dsh" test
+printf 'y\n' | env PATH="$work/bin" /bin/sh "$retained/tools/install-offline.sh" template-test
 env PATH="$work/bin" /bin/sh "$retained/tools/rollback-offline.sh" "$version" self-contained
 echo 'LINUX FULL KIT: native preparation, restricted PATH, retained runtime after transfer removal, idempotent reuse and rollback selection passed.'

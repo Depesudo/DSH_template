@@ -25,6 +25,13 @@ if(process.platform==='win32'){
   const oldPath=Object.entries(process.env).find(([k])=>k.toLowerCase()==='path')?.[1]??'';
   for(const key of Object.keys(env))if(key.toLowerCase()==='path')delete env[key];
   env.Path=oldPath+delimiter+localNode;
+}else if(process.platform==='linux'){
+  const privateBin=join(kit,'runtime','bin');
+  env.PATH=privateBin+delimiter+(process.env.PATH??'');
+  const check=spawnSync('pnpm',['--version'],{env:{...env,PATH:privateBin},encoding:'utf8',timeout:10000});
+  assert.equal(check.status,0,check.error?.message??check.stderr);
+  assert.equal(check.stdout.trim(),'11.28.5');
+  console.log('REAL HOST: bundled Linux pnpm shim available without system pnpm; host Node '+process.version);
 }
 function cliRun(args){
   const p=spawnSync(process.execPath,[cli,...args],{cwd:dir,env,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024,windowsHide:true});

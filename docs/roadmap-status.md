@@ -4,7 +4,7 @@
 
 已通过门禁的 alpha.14：提交 cc0654f22b77f63b4c7f3c4f39b21dcff873b8ab；[CI 48255048966](https://github.com/Depesudo/DSH_template/actions/runs/48255048966) 七个作业成功。Node 32/32、Python 11/11，Chromium 管理交互，Windows 自包含/受限 PowerShell 安装回退，Linux 预装运行时离线构建，三实际发布 Harness（rc.3、rc.5、alpha.3）组件离线安装、技能和工具注册及 owner-only 管理接口均通过。已上传并下载复验的 Windows 与 Linux artifact 分别为 16260438428、16260711369。真实桌面、企业断网 profile 和 Office/WPS 格式保真仍需现场验收。
 
-alpha.14.1 仅清理用户介绍、使用手册和短描述，CI 48446628550 已成功。alpha.15 P0 开发候选已实现 Linux 自动检测、安装路径联动、完整包与新 CI 测试；第二轮 CI 48448685420：Windows/轻量包、两平台真实 Office 读回、Chromium、Windows 三宿主通过；Linux 完整包因运行时清单差异失败，已提交防止字节码写入及逐文件诊断修复，待复验。现场验收仍未完成。
+alpha.14.1 仅清理用户介绍、使用手册和短描述，CI 48446628550 已成功。alpha.15 P0 开发候选已实现 Linux 自动检测、安装路径联动、完整包与新 CI 测试；第二轮 CI 48448685420：Windows/轻量包、两平台真实 Office 读回、Chromium、Windows 三宿主通过；Linux 完整包因运行时清单差异失败，防止字节码写入及逐文件诊断修复已在第三轮 CI 48450264777 通过，三种包均生成并复验。Linux 三宿主因缺少 pnpm 可执行入口失败，已提交独立私有 shim 和子进程 PATH 修复，待完整门禁复验。现场验收仍未完成。
 
 ## 已完成的开发
 
@@ -42,9 +42,9 @@ P0：alpha.15 代码已接入 Linux Python 易用性/离线运行时，核验全
 |---|---|---|
 | 可信 Python 自动探测 | CI 通过 | Linux 实际系统检测、单测 |
 | 安装路径联动 | 轻量包 CI 通过 | 版本级 0600 选择文件、轻量包安装联动及优先级回归 |
-| Linux x64 完整包 | 清单不一致，修复待复验 | 固定来源构建、内置 TGZ、tar 传输、下载复验 |
-| Linux 安装/回退 | 轻量包通过，完整包待验 | 限制 PATH、删除传输目录及版本目录复验 |
+| Linux x64 完整包 | 第三轮构建通过，待最终门禁 | 固定来源构建、内置 TGZ、tar 传输、下载复验 |
+| Linux 安装/回退 | 两种包准备/回退通过，CLI shim 待复验 | 限制 PATH、删除传输目录及版本目录复验 |
 | Windows/Linux Office 真实样本 | 两平台 CI 通过 | 三格式真实文件读回及候选区域样式检查 |
-| Windows/Linux 三版本宿主 | Windows 3/3，Linux 待验 | 六个真实发布宿主组件作业 |
+| Windows/Linux 三版本宿主 | Windows 3/3，Linux pnpm 入口修复待复验 | 六个真实发布宿主组件作业 |
 | 企业现场验收 | 待实机 | 两平台验收清单 |
 | P1/P2 | 未启动 | 保持原计划不变 |
