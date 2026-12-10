@@ -1,7 +1,7 @@
 // Real published Harness components, isolated profile, no model, no mock tool registry.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdtemp,mkdir,writeFile,readFile,rm,access} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,rm,access,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,delimiter} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -10,7 +10,7 @@ import {harnessRange,harnessVersions} from '../tools/compatibility.mjs';
 const [hostArg,kitArg,version,mode='full']=process.argv.slice(2);
 const light=mode==='light';assert(['full','light'].includes(mode));assert(!light||process.platform==='linux');
 assert(harnessVersions.includes(version),'Unexpected matrix version');
-const host=resolve(hostArg),kit=resolve(kitArg);
+const host=await realpath(resolve(hostArg)),kit=await realpath(resolve(kitArg));
 const req=createRequire(join(host,'package.json'));
 const load=async name=>import(pathToFileURL(req.resolve(name)).href);
 const cli=join(host,'node_modules','@deepseek-ai','dsh','lib','bin.js');
@@ -19,14 +19,20 @@ assert.equal(hostPkg.version,version);
 const {repairProfileSource}=await import(pathToFileURL(join(kit,'tools','repair-profile-source.mjs')).href);
 const {getDshRuntimeVersion,evaluatePluginCompatibility}=await load('@deepseek-ai/dsh-app-boot');
 assert.equal(getDshRuntimeVersion(),version);
-const dir=await mkdtemp(join(tmpdir(),'dsh-template-real-host-'));
+// Windows runners can expose TEMP as an 8.3 alias (RUNNER~1). pnpm records
+// absolute virtual-store paths and later compares against canonical cwd.
+// Canonicalize the isolated root before constructing any profile or store.
+const tempRoot=await realpath(tmpdir());
+const dir=await realpath(await mkdtemp(join(tempRoot,'dsh-template-real-host-')));
+console.log('Canonical compatibility test root: '+dir);
 const home=join(dir,'home'),profile='template-compat',profileDir=join(home,'profiles',profile),store=join(dir,'empty-store');
 const localNode=join(kit,'runtime','node');
 const env={...process.env,DSH_HOME:home,npm_config_offline:'true',npm_config_registry:'http://127.0.0.1:9/',npm_config_fetch_retries:'0',npm_config_audit:'false',npm_config_fund:'false',npm_config_store_dir:store,npm_config_cache:join(dir,'empty-cache'),COREPACK_ENABLE_NETWORK:'0',CI:'true'};
 if(process.platform==='win32'){
   const oldPath=Object.entries(process.env).find(([k])=>k.toLowerCase()==='path')?.[1]??'';
-  for(const key of Object.keys(env))if(key.toLowerCase()==='path')delete env[key];
+  for(const key of Object.keys(env))if(['path','temp','tmp','tmpdir'].includes(key.toLowerCase()))delete env[key];
   env.Path=oldPath+delimiter+localNode;
+  env.TEMP=tempRoot;env.TMP=tempRoot;env.TMPDIR=tempRoot;
 }else if(light){
   const python=process.env.TEST_PYTHON_PATH;
   assert(python?.startsWith('/'),'Expected explicit local Python path');

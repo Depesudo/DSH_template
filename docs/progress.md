@@ -1,5 +1,13 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.2 第一轮独立升级验证与 Windows 路径修复
+
+- [CI 48468551756](https://github.com/Depesudo/DSH_template/actions/runs/48468551756)（构建提交 7c65e6a1a2a83506cd7b7ffad6655ba66f4e5bc2）结束：9 项成功、3 项失败、最终门禁跳过。三种离线包构建、完整性、下载复验、Windows/Linux 公共安装脚本回归、两平台真实 OOXML 读回、Chromium 均通过；Linux Node 39/39、Python 11/11。
+- Linux rc.3、rc.5、alpha.3 的完整包与轻量包实际宿主独立升级 6/6 通过：合成旧 TGZ 和旧 store 删除后，仅使用当前发行包及其他插件自身仍可用的源，以新 store 安装当前版本，保留无关插件及 patch；未重新获取真实历史版本。实际工具/Skill/owner-only 管理验证亦通过。
+- Windows 三个真实宿主均已成功首次安装当前 TGZ；随后在升级 fixture 的第二个模拟插件 add 阶段出现 ERR_PNPM_UNEXPECTED_VIRTUAL_STORE。pnpm 记录的路径使用 TEMP 的 Windows 8.3 短别名 RUNNER~1，而实际 cwd 使用 runneradmin 长名。独立升级本体尚未执行，不能据此认定通过。
+- 修复：真实宿主测试统一使用 realpath 后的宿主、套件、临时目录、profile/store 路径，子进程 TEMP/TMP/TMPDIR 同步。原有首次安装、旧源删除、新 store、其他插件保留、全部实际宿主与兼容门禁不变。未删除任何失败测试，也未修改真实用户 profile。本次属测试环境路径规范化，需新 CI 验证。
+- 首轮三个产物均为未通过整体门禁的候选，不作为交付包。现场原生桌面安装和 Office/WPS 仍待验收。
+
 ## 2026-12-10 | alpha.15.2 独立安装和历史源失效兼容（候选）
 
 - 用户现场日志：pnpm 供应链检查已通过，随后 ENOENT 读取 /home/zs/下载/...alpha.14.../plugin.tgz，直接依赖位于 /home/zs/.dsh/profiles/web。指向旧安装源缺失，不是当前 TGZ 的有效性证据。仍需确认实际依赖配置/锁文件。
