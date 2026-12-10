@@ -34,7 +34,7 @@ ln -s "$work/legacy-storage" "$work/legacy-data/DSH-Template-Center"
 cp -a "$source" "$work/legacy-transfer"
 export EXPECTED_TGZ="$work/legacy-transfer/plugin.tgz"
 export MOCK_RECORD="$work/legacy-call"
-export MOCK_INSTALL_JS="$(realpath "$(dirname "$0")/mock-linux-installed.mjs")"
+export MOCK_INSTALL_JS="$(realpath "$(dirname "$0")/../ci/fixtures/mock-linux-installed.mjs")"
 cat > "$work/legacy-bin/dsh" <<'SH'
 #!/bin/sh
 set -eu

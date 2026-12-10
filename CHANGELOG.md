@@ -1,5 +1,8 @@
 # 变更记录
 
+## 0.1.0-alpha.15.4 — 2026-12-10（开发候选）
+修复 alpha.15.3 CI：Linux 模拟宿主安装辅助脚本移至 ci/fixtures，避免 node --test 将无参数的 CLI fixture 当成测试执行；要求明确测试 DSH_HOME、profile 和绝对 TGZ 路径。保留原有真实宿主、离线安装回归、兼容矩阵和交付门禁，不改用户安装入口。新 CI 与现场验收待完成。
+
 ## 0.1.0-alpha.15.3 — 2026-12-10（开发候选）
 Linux 统一 install-offline.sh 入口，选 profile、校验、Python 定位、旧安装源修复、宿主离线安装及安装后核验一体化；发现已安装但不在 PATH 的 launcher，用户选择实际宿主，支持显式绝对路径。无可调用兼容 CLI 安全停止。保留 --prepare 原生准备和旧参数；新增 web 中文旧源及无全局 CLI 的真实宿主回归。CI、现场待验证。
 

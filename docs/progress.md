@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.4 修复 CI fixture 误发现（候选）
+
+- [alpha.15.3 CI 48491051822](https://github.com/Depesudo/DSH_template/actions/runs/48491051822)：9 个作业，3 成功、3 失败、3 跳过，无产物。两平台真实 OOXML 与 Chromium 通过；三种离线包在 npm test 阶段均失败，原因是 test/mock-linux-installed.mjs 被 Node 默认自动发现并无参数执行，join 收到 undefined。Linux 39 通过/1 失败，Windows 38 通过/1 失败/1 跳过。
+- 将模拟安装 fixture 移至 ci/fixtures，更新两个 Linux shell 回归的引用。fixture 必须显式指定绝对 DSH_HOME、合法 profile、绝对 TGZ，禁止缺参时回退真实 HOME；保留现有安装、中文旧路径、无全局 CLI、取消不写入及真实三宿主回归，未修改生产安装逻辑或测试门禁。
+- 隔离本地 Node 22 验证自动测试发现、缺参拒绝、模拟首次安装及保留无关依赖的旧源替换通过；实际要求 Node >=24.9.0，全量构建及实际宿主检查由新 CI 验证。现场 launcher 尚未确认，未宣称 Linux 实机闭环。
+
 ## 2026-12-10 | alpha.15.3 Linux 单入口与无全局 DSH CLI 兼容（候选）
 
 - 用户提供现场日志：sh tools/repair-offline.sh --profile-dir .../web --host-version "$(dsh --version)" 返回 bash: dsh: 未找到命令，随后 Explicit profile and supported host version required。此前旧 file: 依赖确认未变，新的证据说明此次修复在版本参数获取阶段退出，未进行重绑定。尚未确认实际宿主的安装位置、产品与是否存在可调用 CLI；不得假定用户缺少整个宿主。

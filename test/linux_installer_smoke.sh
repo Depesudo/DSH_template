@@ -23,7 +23,7 @@ printf 'y\n' | env PATH="$work/bin" /bin/sh "$retained/tools/install-offline.sh"
 [ "$(cat "$root/templates/existing.txt")" = original ]
 # Verify the public host launcher and CLI installer use the private pnpm without
 # introducing a second Node into the host PATH. The real host is a separate gate.
-export MOCK_INSTALL_JS="$(realpath "$(dirname "$0")/mock-linux-installed.mjs")"
+export MOCK_INSTALL_JS="$(realpath "$(dirname "$0")/../ci/fixtures/mock-linux-installed.mjs")"
 export MOCK_INSTALL_NODE="$retained/runtime/node/node"
 cat > "$work/bin/dsh" <<'SH'
 #!/bin/sh

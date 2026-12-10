@@ -14,6 +14,8 @@ alpha.15.2：现场 ENOENT 指向已删除 alpha.14 TGZ。新增所有发行包�
 
 alpha.15.3：现场追加证据表明 dsh 不在 PATH，repair-offline 版本参数为空导致退出。按用户要求新增 Linux 单安装入口、候选 launcher 发现与选择、旧路径修复及安装后核验，保留旧命令，不联网补装；无兼容 CLI 时安全停止。真实现场宿主路径待确认，新 CI 待验证。
 
+alpha.15.4：alpha.15.3 CI 48491051822 三类套件均在 npm test 因 CLI mock fixture 被自动发现而失败，无产物；两平台 Office 和 Chromium 已通过。移出 fixture、限制测试专用配置路径、保留原有 shell/实际宿主门禁。新 CI 及现场仍待验收，P1/P2 暂缓。
+
 ## 已完成的开发
 
 | 模块 | 当前能力 |
