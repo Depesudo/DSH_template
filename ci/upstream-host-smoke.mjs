@@ -107,7 +107,9 @@ async function testMissingOldSource(){
       const nativeEnv={...offEnv,DSH_CLI_PATH:"",DSH_HOST_NODE:"",npm_config_store_dir:selectedStore};
       const pnpm=spawnSync("pnpm",["--version"],{env:nativeEnv,encoding:"utf8",timeout:10000});
       assert.equal(pnpm.status,0,pnpm.stderr);assert.equal(pnpm.stdout.trim(),"11.22.0");
-      const prepared=spawnSync("/bin/sh",[join(kit,"tools","install-offline.sh"),"--native",upgrade,process.env.TEST_PYTHON_PATH],{cwd:dir,env:nativeEnv,input:version+"\ny\n\n",encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
+      const nativeArgs=[join(kit,"tools","install-offline.sh"),"--native",upgrade];
+      if(process.env.TEST_NATIVE_AUTO_PYTHON!=="1")nativeArgs.push(process.env.TEST_PYTHON_PATH);
+      const prepared=spawnSync("/bin/sh",nativeArgs,{cwd:dir,env:nativeEnv,input:version+"\ny\n\n",encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
       assert.equal(prepared.status,0,(prepared.error?.message??"")+"\n"+prepared.stdout+"\n"+prepared.stderr);
       console.log(prepared.stdout);if(prepared.stderr)console.log(prepared.stderr);
       assert.match(prepared.stdout,/Native installation pending/);assert.doesNotMatch(prepared.stdout,/Installation verified:/);

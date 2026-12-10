@@ -20,6 +20,7 @@ try{
   const out=resolve(opt['--out']??join(root,'dist',`dsh-template-center-${pkg.version}-${process.platform}-${process.arch}-offline`));
   try{await lstat(out);throw Error('Output directory already exists; use a new one');}catch(e){if(e.code!=='ENOENT')throw e;}
   const full=Boolean(opt['--node-dir']);
+  console.log('Offline kit build target: '+process.platform+'/'+process.arch+' '+process.version+' '+(full?'self-contained':'preinstalled-preview'));
   if(process.platform==='win32'&&!full)throw Error('Windows default requires --node-dir and --python-dir; use tools/prepare-windows-runtime.ps1');
   const windows=process.platform==='win32',linux=process.platform==='linux';
   if(full&&(!(windows||linux)||process.arch!=='x64'||!opt['--python-dir']||!opt['--runtime-record']))throw Error('Full kit requires Windows or Linux x64, approved Node/Python directories and runtime provenance record');

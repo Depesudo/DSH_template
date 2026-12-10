@@ -5,7 +5,7 @@ import {resolve,join,dirname,basename,isAbsolute,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {homedir} from 'node:os';
 import {randomUUID} from 'node:crypto';
-import {verifyKit} from './verify-kit.mjs';
+import {verifyKit,assertKitPlatform} from './verify-kit.mjs';
 import {isSupportedHarness} from './compatibility.mjs';
 const NAME='dsh-template-center',root=fileURLToPath(new URL('../',import.meta.url));
 const missing=e=>['ENOENT','ENOTDIR'].includes(e?.code);
@@ -59,7 +59,8 @@ export async function repairProfileSource({kitDir=root,profileDir,hostVersion,ap
  if(!isAbsolute(profileDir)||basename(dirname(resolve(profileDir)))!=='profiles')throw Error('Select the actual absolute DSH profiles/<name> directory');
  const kit=await realpath(kitDir),{manifest:kitManifest}=await verifyKit(kit,{integrityOnly:true});
  const pkg=JSON.parse(await readFile(join(kit,'package.json'),'utf8'));
- if(kitManifest.platform!==process.platform||kitManifest.arch!==process.arch||pkg.name!==NAME||pkg.version!==kitManifest.version||pkg.engines?.dsh!==kitManifest.dsh)throw Error('Kit metadata, OS or architecture mismatch');
+ assertKitPlatform(kitManifest);
+ if(pkg.name!==NAME||pkg.version!==kitManifest.version||pkg.engines?.dsh!==kitManifest.dsh)throw Error('Kit metadata mismatch');
  const packagePath=join(kit,'plugin.tgz');
  let dir;
  try{dir=await realpath(profileDir);}catch(e){if(allowAbsent&&missing(e))return {status:'absent',action:'add',newPath:packagePath};throw e;}

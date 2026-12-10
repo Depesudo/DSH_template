@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.15.6）
+# 更新与全自包含离线部署（0.1.0-alpha.15.7）
 
 ## alpha.14 统一兼容矩阵（开发候选）
 
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch fix/alpha.15.6-linux-store-recovery https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.7-linux-arm64 https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -55,13 +55,13 @@ alpha.15 沿用批量登记和 schema 1；Linux 新增完整包，轻量包继�
 在同架构 Linux 联网构建机准备 Node 24.9.0、pnpm 11.28.5、Python 3.12（仅用于联网构建和测试）、curl、tar。目标机不需要这些开发依赖，DSH 宿主本体和操作系统依赖仍是前提。
 
 ~~~bash
-git clone --branch fix/alpha.15.6-linux-store-recovery https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.7-linux-arm64 https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 sh tools/prepare-linux-runtime.sh
 npm run offline:build -- --node-dir dist/linux-runtime/node-v24.9.0-linux-x64 --python-dir dist/linux-runtime/python-normalized --runtime-record dist/linux-runtime/runtime-provenance.json --out dist/offline-kit
 sh test/linux_installer_smoke.sh dist/offline-kit
-tar -czf dsh-template-center-0.1.0-alpha.15.6-linux-x64.tar.gz -C dist/offline-kit .
+tar -czf dsh-template-center-0.1.0-alpha.15.7-linux-x64.tar.gz -C dist/offline-kit .
 ~~~
 
 构建脚本固定官方 Node 24.9.0 与 Astral python-build-standalone 20251031 的 CPython 3.12.12 x86_64 glibc 资产，核对官方 Node SHA256 与固定 Python 资产 SHA256，保存来源。第三方 CPython 分发不是 python.org 官方 Linux 安装包，摘要检查不是签名验真；正式企业批准前需核查运行时许可、来源及漏洞。完整包的 Python 内置在 TGZ，Node/npm/pnpm 为工具私有运行时。GitHub Artifact 内含 tar.gz，解压时保留执行权限。不能将 Windows、Linux 或其他架构的 TGZ 混用。
@@ -92,3 +92,8 @@ Linux 完整包增加 runtime/bin/pnpm 独立可执行入口，仅将该 shim �
 ## alpha.15.6 pnpm store 场景区分
 
 原生升级优先沿用实际宿主原有 store 路径，不更改系统或全局 pnpm 配置。旧 TGZ 缺失不等于 store 位置发生变化。若宿主报 ERR_PNPM_UNEXPECTED_STORE，保留当前套件及备份，通过同一宿主支持的离线依赖重新安装/维护（没有相应原生入口时请管理员处理）后再核验；安装器不直接操作全局 store、删除 node_modules 或锁文件。CI 对 11.22.0 的三个发布宿主分别测试原 store 保留、同路径冷缓存、不同 store 路径（add 拒绝后真实宿主 offline install 再 add），不是承诺 GUI 自动迁移。其他插件仍需自身合法可用的离线来源。
+
+
+## Linux ARM64 轻量离线包（alpha.15.7）
+
+联网 ARM64 Linux 构建机（或原生 GitHub Actions ubuntu-24.04-arm runner），使用 Node >=24.9.0、pnpm 11.28.5 与 Python 3.10+。执行 `node -p "process.platform + '/' + process.arch"` 确认 linux/arm64，再使用 `npm run offline:build -- --python-path /usr/bin/python3 --out dist/offline-kit`，Python 路径需实际可用。清单记录实际构建架构，不能修改架构或用 x64 完整包替代。CI 分别发布 linux-x64-preinstalled-preview 与 linux-arm64-preinstalled-preview；ARM64 仅轻量包，不内置系统运行时。保留既有宿主与本地模板数据；首装仍可由宿主管理器直接安装同架构可信 TGZ，历史源失效使用同一 `sh tools/install-offline.sh --native web`（确认实际 profile、宿主版本、停止/备份/断外网）。ARM64 原生测试含现场 Node v26.8.2 安装器及三真实宿主 pnpm 11.22.0 专项；只有最终门禁成功才作为验收包。

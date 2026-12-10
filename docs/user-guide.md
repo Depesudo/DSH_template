@@ -18,7 +18,7 @@ CMD 启动器校验套件后使用进程级 PowerShell 执行策略，不修改�
 
 #### 已有运行环境：轻量包（推荐，保持原安装方式）
 
-下载轻量 ZIP，完整解压。正常安装和升级只运行一个入口：
+先运行 `node -p "process.platform + '/' + process.arch + ' ' + process.version"`。linux/x64 选择 Linux x64 轻量 ZIP，linux/arm64（通常 uname -m 为 aarch64）选择 Linux ARM64 轻量 ZIP。两种包均使用本机 Node >=24.9.0、Python >=3.10 和宿主已有包管理器。下载匹配架构的 ZIP，完整解压，不混用旧目录。首次安装可以继续通过原生插件页直接选择本地可信 TGZ。正常安装和升级只运行一个入口：
 
 ~~~bash
 sh tools/install-offline.sh
@@ -32,13 +32,13 @@ dsh 不在 PATH 时，安装器只读查找常见用户安装目录、官方安�
 
 #### 缺少运行时：可选完整包
 
-完整包适用 Linux x86_64 glibc（不承诺 musl/Alpine、ARM 或所有发行版）；宿主及模型独立准备，内置 Node/npm/pnpm/Python。
+完整包适用 Linux x86_64 glibc（不承诺 musl/Alpine、ARM 或所有发行版）；ARM64 设备已有运行时应选择 ARM64 轻量包；宿主及模型独立准备，内置 Node/npm/pnpm/Python。
 
 GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 Linux 执行权限。在新目录解压，不要用 ZIP 工具直接拆散运行时：
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15.6-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15.7-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~

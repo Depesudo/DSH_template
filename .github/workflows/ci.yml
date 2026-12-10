@@ -95,7 +95,7 @@ jobs:
           & cmd.exe /d /c 'call dist\downloaded-kit\tools\check-offline.cmd < nul'
           if ($LASTEXITCODE -ne 0) { throw 'Downloaded kit preflight failed' }
   linux-preinstalled-preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       artifact-id: ${{ steps.upload_linux.outputs.artifact-id }}
     steps:
@@ -106,6 +106,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Assert native Linux x64 builder
+        run: node -e "if(process.platform!=='linux'||process.arch!=='x64')throw Error('Expected native linux/x64'); console.log(process.platform+'/'+process.arch+' '+process.version)"
       - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
       - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
       - name: Validate shell entry points and host smoke syntax
@@ -128,7 +130,7 @@ jobs:
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-x64-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -172,6 +174,99 @@ jobs:
         run: |
           cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
           node dist/downloaded-kit/tools/verify-kit.mjs --python "$(python -c 'import sys; print(sys.executable)')"
+
+
+  linux-preinstalled-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    outputs:
+      artifact-id: ${{ steps.upload_linux.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.9.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Assert native Linux ARM64 builder
+        run: node -e "if(process.platform!=='linux'||process.arch!=='arm64')throw Error('Expected native linux/arm64'); console.log(process.platform+'/'+process.arch+' '+process.version)"
+      - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+      - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
+      - name: Validate shell entry points and host smoke syntax
+        run: |
+          for file in tools/*.sh test/*.sh; do sh -n "$file"; done
+          node --check ci/upstream-host-smoke.mjs
+          node --input-type=module -e "import {resolvePython} from './src/runtime.js'; const p=await resolvePython({pythonPath:''}); if(!p.ready||p.source!=='system')throw Error(JSON.stringify(p)); console.log(JSON.stringify(p));"
+      - name: Build preinstalled-runtime developer preview
+        run: |
+          python_path=$(python -c 'import sys; print(sys.executable)')
+          npm run offline:build -- --python-path "$python_path" --out dist/offline-kit
+          sh test/linux_preinstalled_smoke.sh dist/offline-kit "$python_path"
+      - name: Read package version for artifact naming
+        id: package_version
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Upload candidate with all approved hidden runtime files
+        id: upload_linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-arm64-preinstalled-preview-attempt-${{ github.run_attempt }}
+          path: dist/offline-kit/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Download exact uploaded artifact ID
+        id: download_linux
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Backoff after transient artifact download failure
+        if: steps.download_linux.outcome == 'failure'
+        shell: bash
+        run: |
+          sleep 10
+          rm -rf dist/downloaded-kit
+      - name: Retry download of same artifact ID
+        id: download_linux_retry
+        if: steps.download_linux.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Backoff before final artifact download attempt
+        if: steps.download_linux.outcome == 'failure' && steps.download_linux_retry.outcome == 'failure'
+        shell: bash
+        run: |
+          sleep 20
+          rm -rf dist/downloaded-kit
+      - name: Final download attempt (failure is fatal)
+        if: steps.download_linux.outcome == 'failure' && steps.download_linux_retry.outcome == 'failure'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-kit/
+      - name: Verify downloaded Linux candidate
+        run: |
+          cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
+          node dist/downloaded-kit/tools/verify-kit.mjs --python "$(python -c 'import sys; print(sys.executable)')"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.8.2'
+      - name: Field ARM64 Node 26.8.2 installer regression on exact downloaded kit
+        run: |
+          node -e "if(process.platform!=='linux'||process.arch!=='arm64'||process.version!=='v26.8.2')throw Error('Unexpected field Node runtime'); console.log(process.platform+'/'+process.arch+' '+process.version)"
+          node -e "const m=require('./dist/downloaded-kit/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='arm64'||m.kind!=='preinstalled-preview')throw Error('Unexpected ARM64 artifact metadata')"
+          sh dist/downloaded-kit/tools/check-offline.sh --python /usr/bin/python3
+          sh dist/downloaded-kit/tools/check-offline.sh
+          sh test/linux_preinstalled_smoke.sh dist/downloaded-kit /usr/bin/python3
 
 
   linux-self-contained:
@@ -299,6 +394,82 @@ jobs:
           export TEST_PYTHON_PATH="$(command -v python3)"
           node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native-migrate
 
+  upstream-harness-linux-arm64:
+    needs: [linux-preinstalled-preview, linux-preinstalled-arm64]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - harness: '0.2.2-rc.3'
+            node: '24.9.0'
+          - harness: '0.2.2-rc.5'
+            node: '24.9.0'
+          - harness: '0.2.3-alpha.3'
+            node: '24.22.3'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Require native ARM64 host test environment
+        run: node -e "if(process.platform!=='linux'||process.arch!=='arm64')throw Error('Expected actual linux/arm64'); console.log(process.platform+'/'+process.arch+' '+process.version)"
+      - name: Download exact x64 lightweight package for wrong-architecture rejection
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.linux-preinstalled-preview.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/wrong-arch
+      - name: Reject mismatched x64 kit before selecting or editing a profile
+        run: |
+          if sh dist/wrong-arch/tools/install-offline.sh --native web /usr/bin/python3 </dev/null > "$RUNNER_TEMP/wrong-arch.log" 2>&1; then echo 'Unexpected wrong architecture success'; exit 1; fi
+          cat "$RUNNER_TEMP/wrong-arch.log"
+          grep -F 'kit=linux/x64; runtime=linux/arm64' "$RUNNER_TEMP/wrong-arch.log"
+      - name: Prepare exact published upstream Harness on connected CI host
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/upstream-harness"
+          printf '{"name":"dsh-compat-host","version":"1.0.0","private":true}\n' > "$RUNNER_TEMP/upstream-harness/package.json"
+          npm install --prefix "$RUNNER_TEMP/upstream-harness" --engine-strict --no-audit --no-fund --save-exact "@deepseek-ai/dsh@$HARNESS_VERSION"
+      - name: Download lightweight Linux kit for original installation flow
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.linux-preinstalled-arm64.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/compat-light
+      - name: Prepare preinstalled pnpm on connected CI host
+        run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+      - name: Original lightweight installation command and real host regression
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          node -e "const m=require('./dist/compat-light/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='arm64'||m.kind!=='preinstalled-preview')throw Error('Expected ARM64 lightweight kit')"
+          sh dist/compat-light/tools/check-offline.sh --python "$TEST_PYTHON_PATH"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light
+      - name: Prepare field pnpm 11.22.0 on connected CI host
+        run: npm install -g pnpm@11.22.0 --ignore-scripts --no-audit --no-fund
+      - name: Native repair with field pnpm 11.22.0 and retained store
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          TEST_NATIVE_AUTO_PYTHON=1 node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native
+      - name: Native repair with missing cache at original store location
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native-cold
+      - name: Native repair with changed store location and real host maintenance
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native-migrate
+
   real-office-interoperability:
     strategy:
       fail-fast: false
@@ -383,7 +554,7 @@ jobs:
         run: node ci/client-ui-smoke.mjs "$RUNNER_TEMP/template-client-smoke"
 
   compatibility-gate:
-    needs: [windows-self-contained, linux-preinstalled-preview, linux-self-contained, upstream-harness, upstream-harness-linux, client-ui-smoke, real-office-interoperability]
+    needs: [windows-self-contained, linux-preinstalled-preview, linux-preinstalled-arm64, linux-self-contained, upstream-harness, upstream-harness-linux, upstream-harness-linux-arm64, client-ui-smoke, real-office-interoperability]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Windows and Linux runtime kits, exact Harness matrices, authenticated management, Chromium, real OOXML read-back and artifact checks passed. Desktop GUI and Office/WPS visual field acceptance remain separate."
+      - run: echo "Windows and Linux x64 runtime kits, native Linux x64/ARM64 lightweight kits, ARM64 field Node 26.8.2 installer regression, exact Harness matrices, authenticated management, Chromium, real OOXML read-back and artifact checks passed. Desktop GUI and Office/WPS visual field acceptance remain separate."

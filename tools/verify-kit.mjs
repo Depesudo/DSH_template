@@ -61,6 +61,15 @@ export function assertPublishableInventory(files){
       throw Error('Unapproved hidden distribution file: '+JSON.stringify(p));
   }
 }
+// Keep strict architecture matching for both kinds. Native ARM64 lightweight
+// builds record arm64; bundled x64 executables must never run on ARM64 by guess.
+export function assertKitPlatform(manifest){
+  if(manifest.platform!==process.platform||manifest.arch!==process.arch){
+    const target=process.platform+'/'+process.arch,kit=manifest.platform+'/'+manifest.arch;
+    const hint=process.platform==='linux'&&['x64','arm64'].includes(process.arch)?' Choose the linux-'+process.arch+'-preinstalled-preview kit when the host runtimes are already installed.':' Choose an offline kit built for the actual runtime.';
+    throw Error('Offline kit OS/architecture mismatch: kit='+kit+'; runtime='+target+'; Node '+process.version+'.'+hint);
+  }
+}
 export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   dir=await realpath(dir);
   const mpath=join(dir,manifestName);if(!(await lstat(mpath)).isFile())throw Error('Invalid manifest');
@@ -74,7 +83,7 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   const pkg=JSON.parse(await readFile(join(dir,'package.json'),'utf8'));
   if(pkg.name!==manifest.package||pkg.version!==manifest.version||pkg.engines?.dsh!==manifest.dsh)throw Error('Kit package metadata disagrees with compatibility manifest');
   if(pkg.files?.includes('skills')&&!Object.hasOwn(actual,'skills/enterprise-template/SKILL.md'))throw Error('Bundled enterprise skill is missing');
-  if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('Offline kit OS/architecture mismatch');
+  assertKitPlatform(manifest);
   if(!['self-contained','preinstalled-preview'].includes(manifest.kind)||!['bundled','preinstalled'].includes(manifest.python?.mode))throw Error('Invalid offline kit runtime kind');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
   if(manifest.kind==='self-contained'){

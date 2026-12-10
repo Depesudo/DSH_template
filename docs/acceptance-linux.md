@@ -1,6 +1,6 @@
-# Linux x86_64 实机验收清单（alpha.15）
+# Linux 实机验收清单（alpha.15）
 
-适用 x86_64 glibc，记录实际发行版、glibc、宿主版本及模型运行方式；兼容性仍限定 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。不执行企业真实敏感文件外传。
+完整包适用 x86_64 glibc；轻量包分别提供 x64/ARM64 目标架构版本，记录实际发行版、glibc、Node 架构与版本、宿主版本及模型运行方式；兼容性仍限定 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。不执行企业真实敏感文件外传。
 
 - [ ] 记录设备 OS、CPU、DSH 版本、安装包 SHA256、模式，备份原配置与模板库、输出。
 - [ ] 完整包：解开外层 ZIP 后用 tar 解开 .tar.gz，保留执行位；无需额外 Node/Python/pnpm。隔离外网后运行 check-offline.sh，确认成功。
@@ -39,3 +39,8 @@ CI 的组件、隔离 PATH、不可达 registry、OOXML 读回不等同以上现
 ### alpha.15.6 pnpm 11.22.0 store 专项
 - [ ] 旧 TGZ 缺失但 store 路径不变时，原生修复后由真实管理页完成升级；分别在原缓存存在、同路径缓存缺失的隔离备份环境验证。
 - [ ] 若 store 位置变更，记录 ERR_PNPM_UNEXPECTED_STORE 后由同一宿主支持的离线依赖维护恢复；不能用测试 fixture 的 CLI 路径等同现场无 CLI 的 GUI 能力。禁止在真实用户 profile 自动删除锁、node_modules、全局 store 或改变供应链策略。
+
+### alpha.15.7 ARM64 实机专项
+- [ ] 记录实际 linux/arm64 Node v26.8.2（或现场版本）、Python 及 pnpm，选择 linux-arm64-preinstalled-preview ZIP；检查清单与实际架构一致，不混用 x64 包。
+- [ ] 无 CLI 使用 `sh tools/install-offline.sh --native web`，亦验证显式 `/usr/bin/python3`；同一 profile、已确认宿主版本、停止/备份/断网。验证旧 TGZ 缺失重绑定、持久源、原生管理器安装、返回核验及 template_health。
+- [ ] 验证 ARM64 真实设备安装后模板管理、批量导入/替换和 Office 生成；不以 ARM64 后端/模拟 CLI 验收替代实际 GUI。

@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.7 ARM64 轻量离线包（候选）
+
+- [alpha.15.6 CI 48502327587](https://github.com/Depesudo/DSH_template/actions/runs/48502327587) 13/13 与最终门禁通过，pnpm 11.22.0 的三真实 Linux x64 宿主 × 原 store/同路径冷缓存/迁移恢复 9/9；三种包生成并下载复验。现场曾误在 alpha.15.4 目录执行 --native web，被当作 Python 路径。更正到 alpha.15.6 后报 Offline kit OS/architecture mismatch。用户实测 Node linux/arm64 v26.8.2，而当前清单 linux/x64 preinstalled-preview。alpha.14 已有同一架构检查，用户同机旧版可安装，先前实际原生直接 TGZ 或 shell 入口未完全确认，不能断言新版新增架构限制。
+- 新增 ubuntu-24.04-arm 原生轻量构建、原生 ARM64 三精确宿主矩阵、空 store/真实插件工具/模板管理验证、pnpm 11.22.0 的三种 store 专项；下载回验后用现场 Node v26.8.2 和 /usr/bin/python3 验证公共脚本（含自动 Python）；验证 x64 错包拒绝。现有 x64 轻量包文件名加 x64，ARM64 文件名加 arm64，完整包仍 x64。错误打印期望与实际运行时架构。无 CLI 旧源备份重绑定、持久保存、原生管理安装后核验、直接 TGZ 首次安装及模板功能不变。不将 x64 包伪装为 ARM64，不将轻量包描述为 ARM64 全自包含运行时。
+- P0 新门禁要求 ARM64 真实构建及宿主专项和原 x64/Windows/Office/Chromium 全部成功。Node v26.8.2 回归为 ARM64 安装器运行时验证，不代表用户实际宿主内部 Node 版本。真实宿主后端通过不等同用户 GUI 验收；ARM runner 可用性、上游包 ARM64 支持和新 CI 结果仍待验证。
+
 ## 2026-12-10 | alpha.15.6 Linux store 场景拆分与真实宿主恢复（候选）
 
 - [alpha.15.5 CI 48499238876](https://github.com/Depesudo/DSH_template/actions/runs/48499238876)：9 成功、3 失败、最终门禁跳过。三包生成并下载复验，原 pnpm 11.28.5 三 Linux 宿主、Windows 三宿主、OOXML、Chromium 和 shell 无 CLI 修复通过；新增 11.22.0 三宿主首次安装及 native 持久保存、旧 TGZ 缺失重绑定/备份均成功，实际 add 因人为删除旧 store 后指向另一新 store，而 node_modules 仍关联旧 store，报 ERR_PNPM_UNEXPECTED_STORE。并非已经证明现场同样发生 store 迁移；不能交付 alpha.15.5。
