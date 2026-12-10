@@ -1,5 +1,12 @@
 # 开发进度
 
+## 2026-12-10 | Linux 现场旧安装源引用已确认
+
+- 用户提供 web profile 的 grep 输出：package.json 的 dependencies.dsh-template-center 为 file: 指向已删除的 alpha.14 TGZ；pnpm-lock.yaml 中 importer specifier、相对 version、带原 sha512 摘要的 tarball resolution 与 snapshot 均仍引用相同旧源。该证据排除“仅 lockfile 残留”的初始假设；当前 manifest 本身尚未切换。尚不确定之前选择的安装入口或源修复未生效的具体原因。
+- 现有 alpha.15.2 repair-profile-source.mjs 支持此绝对 file: spec；先在已验证的当前轻量包中使用 repair-offline.sh 对明确 web profile 做只读检测，预期 rebind-needed / missing；确认 newPath 与 unrelated 后，停止对应宿主、备份配置/模板并断外网，使用显式 DSH_HOME 的 install-offline.sh web 命令完成重绑定及宿主离线协调，不恢复旧包、不手改锁文件。
+- 现场验收需确认新 manifest/lock 引用、node_modules 中实际版本和健康检查，并收集完整脚本输出（若仍失败，核对修复前后 manifest 与 lock）。仅记录现场证据，不改已交付包，不宣布实机修复完成。原生 GUI 直接 add 不调用安装前修复机制，仍需独立验收。
+
+
 ## 2026-12-10 | alpha.15.2 Linux 现场 ENOENT 复现，重新打开 P0 验收
 
 - 用户在 05:31 UTC 再次报告相同错误：供应链检查通过后 pnpm ENOENT 读取已删除的 alpha.14 TGZ，直接依赖 profile 为 /home/zs/.dsh/profiles/web。此前 CI 48470162133 的 9/9 真实宿主升级场景通过事实不变，但该现场问题未闭环，不能宣布独立升级实机验收成功。

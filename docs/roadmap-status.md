@@ -10,7 +10,7 @@ alpha.15.1：根据 Linux 用户实机安装失败反馈，恢复轻量包旧安
 
 alpha.15.2：现场 ENOENT 指向已删除 alpha.14 TGZ。新增所有发行包独立安装及升级要求；实现本插件直接本地引用重绑定、显式原生 profile 修复入口、备份与缺旧源跨版本回归。[首轮 CI 48468551756](https://github.com/Depesudo/DSH_template/actions/runs/48468551756) 三种包成功，Linux 完整/轻量包在三个实际宿主独立升级均通过；Windows 三宿主首次安装通过，但构造旧升级测试环境时 pnpm 因 8.3 短路径与完整路径不一致报 ERR_PNPM_UNEXPECTED_VIRTUAL_STORE。CI 测试路径规范化修复已在 [第二轮 CI 48470162133](https://github.com/Depesudo/DSH_template/actions/runs/48470162133) 通过，13/13 作业及最终门禁成功，三种包、三个真实宿主独立升级场景 9/9 成功（构建提交 34a316dd7f8f74ecab544d4da33c74cd06f43880，指定验收包见 progress.md）；不引入任何历史发行文件。P0 自动化门禁通过，原生 GUI/真实企业 profile 等现场验收仍待完成。
 
-现场更新：alpha.15.2 通过 CI 后，用户再次报告 web profile 仍读取缺失的 alpha.14 TGZ。P0 Linux 现场升级重新打开；核实安装入口、准确宿主/profile、manifest 与 lockfile 的实际引用，补充对应回归后才确认闭环。CI 通过不替代现场验证，P1/P2 暂缓。
+现场更新：alpha.15.2 通过 CI 后，用户再次报告 web profile 仍读取缺失的 alpha.14 TGZ。 用户随后提供 grep 证据，确认 package.json 直接 file: 依赖及 pnpm-lock.yaml importer、resolution、snapshot 同时引用旧源，非仅锁文件残留。现有修复入口适用于该声明形式，待执行并核验实际版本。P0 Linux 现场升级重新打开；核实安装入口、准确宿主/profile、manifest 与 lockfile 的实际引用，补充对应回归后才确认闭环。CI 通过不替代现场验证，P1/P2 暂缓。
 
 ## 已完成的开发
 
