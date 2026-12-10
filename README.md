@@ -59,6 +59,8 @@ Windows x64 完整包：解压，运行 tools/check-offline.cmd 和 tools/instal
 
 Linux（已有 DSH 和运行环境，推荐轻量包）：下载 ZIP 并解压，在原有 DSH 插件管理器中选择本地 plugin.tgz 直接安装，无需 --prepare、复制套件或改变宿主启动方式。原 CLI 用户可继续在解压目录运行 sh tools/install-offline.sh default "$(command -v python3)"（default 换成实际非 desktop profile）。轻量包使用已有 Node.js、Python 和宿主包管理器，Python 支持自动识别或手动配置。完整包仅为另一个可选方案，适合缺少运行时的 x86_64 glibc 设备；内层 tar.gz 须保留执行位，详细步骤见用户手册。
 
+首次安装和跨版本升级只需当前版本安装包，不需要下载历史版本。CLI 安装可检测并重新绑定本插件的旧本地 TGZ 引用；原生插件页遇到历史 TGZ 路径不存在时，停止对应宿主后使用套件内 repair-offline 工具，按用户手册完成宿主离线安装。不要删除整个 profile 或锁文件。
+
 兼容 DSH 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3；不要绕过宿主兼容检查。DataElement DSH Desktop 使用原生插件管理器。插件运行不要求外网，宿主与所选模型需独立准备。
 
 常见问题：Python 未就绪时核对路径、版本及执行权限；核心未就绪时检查模板目录与输出目录权限及是否重叠；完整性校验失败请重新下载并完整解压；生成失败请检查字段、模板版本及健康检查提示。

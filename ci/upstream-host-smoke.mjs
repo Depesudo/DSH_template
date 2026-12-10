@@ -16,6 +16,7 @@ const load=async name=>import(pathToFileURL(req.resolve(name)).href);
 const cli=join(host,'node_modules','@deepseek-ai','dsh','lib','bin.js');
 const hostPkg=JSON.parse(await readFile(join(host,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));
 assert.equal(hostPkg.version,version);
+const {repairProfileSource}=await import(pathToFileURL(join(kit,'tools','repair-profile-source.mjs')).href);
 const {getDshRuntimeVersion,evaluatePluginCompatibility}=await load('@deepseek-ai/dsh-app-boot');
 assert.equal(getDshRuntimeVersion(),version);
 const dir=await mkdtemp(join(tmpdir(),'dsh-template-real-host-'));
@@ -46,6 +47,55 @@ function cliRun(args){
   console.log(p.stdout.trim());if(p.stderr)console.log(p.stderr.trim());
   return p.stdout.trim();
 }
+// Real upgrade test deliberately creates a tiny synthetic previous release
+// (never downloads or ships historical plugin content). A second direct
+// bundle must survive unchanged. Remove the old source and use a new store.
+async function testMissingOldSource(){
+  const upgrade='template-upgrade',target=join(home,'profiles',upgrade),fixtureRoot=join(dir,'fixture packages');
+  await mkdir(target,{recursive:true});await mkdir(fixtureRoot);
+  await writeFile(join(target,'package.json'),JSON.stringify({name:'upgrade-fixture',version:'1.0.0',private:true}));
+  await writeFile(join(target,'cordis.patch.yml'),'[]\n');
+  async function packFixture(name){
+    const source=join(fixtureRoot,name),out=join(fixtureRoot,name+'-archive');
+    await mkdir(source);await mkdir(out);
+    await writeFile(join(source,'package.json'),JSON.stringify({name,version:'0.0.1',description:'Synthetic test only',engines:{dsh:harnessRange},dsh:{bundle:{patch:'./cordis.patch.yml'}}}));
+    await writeFile(join(source,'cordis.patch.yml'),'[]\n');
+    const npmArgs=['pack',source,'--json','--pack-destination',out,'--ignore-scripts','--offline'];
+    const proc=light?spawnSync('npm',npmArgs,{cwd:dir,env,encoding:'utf8',timeout:60000}):spawnSync(process.execPath,[join(kit,'runtime','node','node_modules','npm','bin','npm-cli.js'),...npmArgs],{cwd:dir,env,encoding:'utf8',timeout:60000});
+    assert.equal(proc.status,0,(proc.error?.message??'')+'\n'+proc.stdout+'\n'+proc.stderr);
+    return join(out,JSON.parse(proc.stdout)[0].filename);
+  }
+  const old=await packFixture('dsh-template-center'),other=await packFixture('dsh-template-test-other');
+  const oldStore=join(dir,'upgrade-old-store'),newStore=join(dir,'upgrade-empty-store');
+  cliRun(['plugin','--profile',upgrade,'add',old,'--offline','--ignore-scripts','--store-dir',oldStore]);
+  cliRun(['plugin','--profile',upgrade,'add',other,'--offline','--ignore-scripts','--store-dir',oldStore]);
+  const manifestFile=join(target,'package.json'),lockFile=join(target,'pnpm-lock.yaml'),patchFile=join(target,'cordis.patch.yml');
+  const original=await readFile(manifestFile,'utf8'),before=JSON.parse(original),lock=await readFile(lockFile,'utf8'),patch=await readFile(patchFile,'utf8');
+  assert.equal(JSON.parse(await readFile(join(target,'node_modules','dsh-template-center','package.json'),'utf8')).version,'0.0.1');
+  assert(before.dependencies?.['dsh-template-test-other']);
+  // Old tarball and its build directory and store are no longer available.
+  await rm(old);await rm(join(fixtureRoot,'dsh-template-center'),{recursive:true,force:true});await rm(oldStore,{recursive:true,force:true});
+  await assert.rejects(access(old),{code:'ENOENT'});
+  const preview=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version});
+  assert.equal(preview.oldState,'missing');assert.equal(preview.status,'rebind-needed');assert.equal(await readFile(manifestFile,'utf8'),original);
+  const rebound=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version,apply:true});
+  assert.equal(rebound.status,'rebound');assert.equal(rebound.action,'install');assert.equal(rebound.installed,false);
+  assert.equal(await readFile(join(rebound.backup,'package.json'),'utf8'),original);assert.equal(await readFile(join(rebound.backup,'pnpm-lock.yaml'),'utf8'),lock);
+  assert.equal(await readFile(lockFile,'utf8'),lock);assert.equal(await readFile(patchFile,'utf8'),patch);
+  const afterRebind=JSON.parse(await readFile(manifestFile,'utf8'));
+  assert.deepEqual(afterRebind,{...before,dependencies:{...before.dependencies,'dsh-template-center':rebound.newSpec}});
+  await mkdir(newStore);
+  cliRun(['plugin','--profile',upgrade,'install','--offline','--no-frozen-lockfile','--ignore-scripts','--store-dir',newStore]);
+  const upgraded=JSON.parse(await readFile(join(target,'node_modules','dsh-template-center','package.json'),'utf8'));
+  const expected=JSON.parse(await readFile(join(kit,'package.json'),'utf8'));
+  assert.equal(upgraded.version,expected.version);
+  assert.equal(JSON.parse(await readFile(join(target,'node_modules','dsh-template-test-other','package.json'),'utf8')).version,'0.0.1');
+  const final=JSON.parse(await readFile(manifestFile,'utf8'));
+  assert.equal(final.dependencies['dsh-template-test-other'],before.dependencies['dsh-template-test-other']);
+  assert.equal(await readFile(patchFile,'utf8'),patch);
+  await assert.rejects(access(old),{code:'ENOENT'});
+  console.log('REAL INDEPENDENT UPGRADE '+version+' '+mode+': previous TGZ absent, new store, current version installed, unrelated plugin and patch retained.');
+}
 let ctx;
 try{
   // Empty explicit profile avoids unrelated bundled/default profile deps.
@@ -59,6 +109,7 @@ try{
     console.log(p.stdout);if(p.stderr)console.log(p.stderr);
     console.log('REAL HOST: original lightweight CLI command, no forced persistent kit');
   }else cliRun(['plugin','--profile',profile,'add',join(kit,'plugin.tgz'),'--offline','--ignore-scripts','--store-dir',store]);
+  await testMissingOldSource();
   const installed=join(profileDir,'node_modules','dsh-template-center');
   const pkg=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
   assert.equal(pkg.engines.dsh,harnessRange);

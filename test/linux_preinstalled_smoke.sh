@@ -47,3 +47,40 @@ printf 'y\n' | env XDG_DATA_HOME="$work/legacy-data" PATH="$work/legacy-bin:$PAT
 [ "$(cat "$MOCK_RECORD")" = legacy-direct-tgz ]
 [ -d "$work/legacy-storage/templates" ] && [ -d "$work/legacy-storage/output" ] && [ ! -e "$work/legacy-storage/versions" ]
 echo 'LINUX LEGACY LIGHT KIT: original CLI command and direct TGZ path passed with linked data directory; no forced staging.'
+
+
+# The original command must switch to the host install/reconcile path when the
+# selected profile points to a missing older tarball. No old file is recreated.
+export DSH_HOME="$work/legacy-dsh"
+mkdir -p "$DSH_HOME/profiles/default"
+node --input-type=module - "$DSH_HOME/profiles/default" "$work" <<'JS'
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+const [profile,work]=process.argv.slice(2);
+await writeFile(join(profile,'package.json'),JSON.stringify({name:'fixture',dependencies:{'dsh-template-center':'file:'+join(work,'missing old','plugin.tgz')},custom:'keep'}));
+await writeFile(join(profile,'pnpm-lock.yaml'),'old lock\n');
+await writeFile(join(profile,'cordis.patch.yml'),'[]\n');
+JS
+cat > "$work/legacy-bin/dsh" <<'SH'
+#!/bin/sh
+set -eu
+if [ "${1:-}" = --version ]; then printf '0.2.2-rc.3\n'; exit 0; fi
+[ "$#" -eq 6 ] && [ "$1" = plugin ] && [ "$2" = --profile ] && [ "$3" = default ] && [ "$4" = install ] && [ "$5" = --offline ] && [ "$6" = --no-frozen-lockfile ] || exit 1
+[ "$npm_config_offline" = true ] || exit 1
+printf 'legacy-upgrade-reconcile\n' > "$MOCK_RECORD"
+SH
+chmod +x "$work/legacy-bin/dsh"
+printf 'y\n' | env XDG_DATA_HOME="$work/legacy-data" PATH="$work/legacy-bin:$PATH" sh "$work/legacy-transfer/tools/install-offline.sh" default "$python"
+[ "$(cat "$MOCK_RECORD")" = legacy-upgrade-reconcile ]
+node --input-type=module - "$DSH_HOME/profiles/default" "$EXPECTED_TGZ" <<'JS'
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import {join} from 'node:path';
+const [p,tgz]=process.argv.slice(2);
+const doc=JSON.parse(await readFile(join(p,'package.json'),'utf8'));
+assert.equal(doc.dependencies['dsh-template-center'],'file:'+tgz);assert.equal(doc.custom,'keep');
+assert.equal(await readFile(join(p,'pnpm-lock.yaml'),'utf8'),'old lock\n');
+assert((await readdir(p)).some(x=>x.startsWith('template-source-backup-')));
+JS
+[ ! -e "$work/missing old/plugin.tgz" ]
+echo 'LINUX PUBLIC LEGACY UPGRADE: missing old source, current TGZ rebind and host offline install passed.'

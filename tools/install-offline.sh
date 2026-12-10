@@ -21,7 +21,7 @@ if [ "$mode" != --prepare ]; then
   version=$("$launcher" --version)
   case "$version" in 0.2.2-rc.3|0.2.2-rc.5|0.2.3-alpha.3) ;; *) echo 'Unsupported DSH version; expected rc.3, rc.5 or alpha.3' >&2; exit 1;; esac
 fi
-printf 'Confirm trusted kit, intended host/profile, network disconnected and data backed up; continue? (y/N) '
+printf 'Confirm trusted kit, intended host/profile stopped, network disconnected and data backed up; continue? (y/N) '
 read -r yes; [ "$yes" = y ] || exit 1
 # The old lightweight CLI command installs directly from the extracted TGZ.
 # Persistent version preparation is optional, not a new prerequisite.
@@ -54,5 +54,13 @@ if [ -x "${package%/*}/runtime/bin/pnpm" ]; then
 fi
 # The lightweight host resolves its own package manager exactly as before.
 [ "$("$launcher" --version)" = "$version" ] || { echo 'Host version changed; stop.' >&2; exit 1; }
-"$launcher" plugin --profile "$mode" add "$package" --offline
+# Use only this version. If the selected profile already refers to a local
+# template-center tarball, rebind the single dependency before pnpm sees it.
+# The host reconciles the lockfile; the old tarball is never copied or read.
+action=$("$node" "${package%/*}/tools/repair-profile-source.mjs" --profile "$mode" --host-version "$version" --apply --action-only)
+case "$action" in
+  install) "$launcher" plugin --profile "$mode" install --offline --no-frozen-lockfile ;;
+  add) "$launcher" plugin --profile "$mode" add "$package" --offline ;;
+  *) echo 'Invalid source-repair result; stop.' >&2; exit 1 ;;
+esac
 echo 'Enable plugin; call template_health. Preinstalled kits use the approved installer Python path or detect trusted system Python; explicit plugin configuration takes precedence.'

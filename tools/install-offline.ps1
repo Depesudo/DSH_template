@@ -44,7 +44,7 @@ if ($Mode -eq 'HarnessCli') {
   Write-Host "Verified Harness version: $reported"
 }
 if (-not $ConfirmTrustAndBackup) {
-  $answer = Read-Host 'Confirm trusted kit, intended host, external network disconnected and profile/templates backed up. Continue? (y/N)'
+  $answer = Read-Host 'Confirm trusted kit, intended host stopped, external network disconnected and profile/templates backed up. Continue? (y/N)'
   if ($answer -ne 'y') { Write-Host 'Cancelled; no files changed.'; return }
 }
 if (-not $InstallRoot) { $InstallRoot = Join-Path $env:LOCALAPPDATA 'DSH-Template-Center\versions' }
@@ -98,7 +98,14 @@ if ($Mode -eq 'HarnessCli') {
     if ($Profile -eq 'desktop') { Assert-HarnessStopped -Launcher $launcher }
     $reportedAgain=(& $launcher --version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $reportedAgain -cne $reported) { throw 'Host version changed after selection; stop and retry.' }
-    & $launcher plugin --profile $Profile add $packagePath --offline
+    $repairJson=(& $privateNode (Join-Path $dest 'tools\repair-profile-source.mjs') --profile $Profile --host-version $reported --apply | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Profile source preflight failed; keep backup, do not modify unrelated dependencies.' }
+    $repair=$repairJson | ConvertFrom-Json
+    $action=$repair.action
+    if ($repair.status -eq 'rebound') { Write-Host ('Rebound template source; backup: '+$repair.backup) }
+    if ($action -eq 'install') { & $launcher plugin --profile $Profile install --offline --no-frozen-lockfile }
+    elseif ($action -eq 'add') { & $launcher plugin --profile $Profile add $packagePath --offline }
+    else { throw 'Invalid source repair result.' }
     if ($LASTEXITCODE -ne 0) { throw 'Host installation failed. Keep the backup and kit; inspect host logs. Do not enable external network or grant version exemptions.' }
   } finally {
     foreach ($key in $previous.Keys) { [Environment]::SetEnvironmentVariable($key,$previous[$key],'Process') }
@@ -111,6 +118,7 @@ if ($Mode -eq 'HarnessCli') {
   Write-Host 'The Plugins page, not the read-only Settings plugin list, is the standard Harness installation entry.'
   Write-Host 'Alternatively use plugin_manager install_bundle with the same absolute target in a standard Agent session if available.'
   Write-Host 'Keep external network disconnected; native host UI/manager may probe registry or require existing profile dependency caches.'
+  Write-Host 'If the profile still points to a deleted template-center TGZ, use tools/repair-offline.cmd with the exact profile directory and host version; see user guide. Native preparation never edits a profile.'
   Write-Host 'Do not approve unknown build scripts or grant version exemptions. Follow the native activation/restart result.'
 }
 Write-Host "Persistent kit: $dest"

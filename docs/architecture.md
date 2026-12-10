@@ -65,3 +65,6 @@ Python 定位顺序：内置标记（损坏拒绝）→ 显式插件配置（无
 
 ### alpha.15.1 Linux 轻量安装兼容
 原生管理器直接加载本地 TGZ，旧非 desktop CLI 命令回归为直接 add 原路径。轻量包仅显式 --prepare 才执行版本持久化；完整包仍按严格准备规则。可选安全 Python 偏好写入失败不阻断旧流程，保持显式配置及可信系统探测。不放宽实际宿主版本、完整性或 owner gate。
+
+### alpha.15.2 独立升级约束
+所有发行包不可引用历史发行 TGZ。宿主 profile 可能留存 pnpm 本地 tarball 依赖；目标宿主停止并备份后，只重绑定 dependencies.dsh-template-center 的 file tarball 规格为已校验当前包，使用 profile manifest lock、原文件备份及原子替换。不手改 pnpm-lock.yaml、patch 或 node_modules；官方宿主执行 install --offline --no-frozen-lockfile。其他失效本地依赖报告而不改，实际 GUI 仍需现场验收。CI 旧版本仅临时合成 fixture；不引入历史包。首次安装保持原 add，Native 模式保持无副作用准备。

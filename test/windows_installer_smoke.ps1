@@ -7,11 +7,13 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ('dsh-template-smoke-' + [guid]::Ne
 New-Item -ItemType Directory -Path $root | Out-Null
 $originalPath = $env:Path
 $originalLocalAppData = $env:LOCALAPPDATA
+$originalDshHome = $env:DSH_HOME
 $policyBefore = (Get-ExecutionPolicy -List | ConvertTo-Json -Compress)
 try {
   $transferred = Join-Path $root 'transfer kit'
   Copy-Item -LiteralPath $Kit -Destination $transferred -Recurse
   $env:LOCALAPPDATA = Join-Path $root 'local app data'
+  $env:DSH_HOME = Join-Path $root 'isolated dsh home'
   $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
   if (Get-Command dsh,node,python,pnpm,npm -ErrorAction SilentlyContinue) { throw 'Smoke PATH unexpectedly contains system DSH/development tools.' }
   Push-Location $transferred
@@ -79,6 +81,36 @@ exit /b 0
     if (-not (Test-Path -LiteralPath $env:DSH_COMPAT_TEST_LOG) -or (Get-Content -Raw -LiteralPath $env:DSH_COMPAT_TEST_LOG).Trim() -ne $packagePath) { throw "CLI mock did not receive persistent package on $v" }
     Remove-Item -LiteralPath $env:DSH_COMPAT_TEST_LOG
   }
+  # Existing profile references a deleted old TGZ; public CLI must reconcile
+  # the same profile, not recreate or copy an old version.
+  $profileDir=Join-Path $env:DSH_HOME 'profiles\desktop'
+  New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
+  $old=Join-Path $root 'missing old\plugin.tgz'
+  $profileManifest=@{name='fixture';dependencies=@{'dsh-template-center'=('file:'+($old.Replace('\','/')))};custom='keep'}
+  Set-Content -LiteralPath (Join-Path $profileDir 'package.json') -Value ($profileManifest | ConvertTo-Json -Depth 8) -Encoding UTF8
+  Set-Content -LiteralPath (Join-Path $profileDir 'pnpm-lock.yaml') -Value 'old lock' -Encoding Ascii
+  $beforeLock=(Get-FileHash -LiteralPath (Join-Path $profileDir 'pnpm-lock.yaml')).Hash
+  $upgradeMock=@'
+@echo off
+if "%~1"=="--version" (echo 0.2.2-rc.5& exit /b 0)
+if not "%~1"=="plugin" exit /b 31
+if not "%~2"=="--profile" exit /b 32
+if not "%~3"=="desktop" exit /b 33
+if not "%~4"=="install" exit /b 34
+if not "%~5"=="--offline" exit /b 35
+if not "%~6"=="--no-frozen-lockfile" exit /b 36
+if not "%npm_config_offline%"=="true" exit /b 37
+>"%DSH_COMPAT_TEST_LOG%" echo upgraded
+exit /b 0
+'@
+  Set-Content -LiteralPath $launcher -Value $upgradeMock -Encoding Ascii
+  & (Join-Path $versionDir 'tools\install-offline.ps1') -Mode HarnessCli -Profile desktop -DshCliPath $launcher -ConfirmTrustAndBackup
+  $newManifest=Get-Content -Raw -LiteralPath (Join-Path $profileDir 'package.json') | ConvertFrom-Json
+  if ($newManifest.dependencies.'dsh-template-center' -ne ('file:'+($packagePath.Replace('\','/'))) -or $newManifest.custom -ne 'keep') { throw 'Target dependency rebind failed' }
+  if ((Get-FileHash -LiteralPath (Join-Path $profileDir 'pnpm-lock.yaml')).Hash -ne $beforeLock -or (Test-Path -LiteralPath $old) -or (Get-Content -Raw -LiteralPath $env:DSH_COMPAT_TEST_LOG).Trim() -ne 'upgraded') { throw 'Independent upgrade verification failed' }
+  if (-not (Get-ChildItem -LiteralPath $profileDir -Directory -Filter 'template-source-backup-*')) { throw 'Upgrade backup absent' }
+  Remove-Item -LiteralPath $env:DSH_COMPAT_TEST_LOG
+  Write-Host 'WINDOWS PUBLIC CLI UPGRADE: missing old source, current TGZ rebind and host offline install passed.'
   foreach ($v in @('0.2.2-rc.4','0.2.2-rc.50','0.2.3-alpha.3','0.3.0')) {
     Set-Content -LiteralPath $launcher -Value ($mock.Replace('__VERSION__',$v)) -Encoding Ascii
     $rejected=$false
@@ -95,5 +127,6 @@ exit /b 0
   Remove-Item Env:\DSH_COMPAT_TEST_LOG -ErrorAction SilentlyContinue
   $env:Path = $originalPath
   $env:LOCALAPPDATA = $originalLocalAppData
+  $env:DSH_HOME = $originalDshHome
   Remove-Item -LiteralPath $root -Recurse -Force
 }

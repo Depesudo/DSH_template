@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.15.1）
+# 更新与全自包含离线部署（0.1.0-alpha.15.2）
 
 ## alpha.14 统一兼容矩阵（开发候选）
 
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch fix/alpha.15.1-linux-legacy-install https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.2-independent-upgrade https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -55,13 +55,13 @@ alpha.15 沿用批量登记和 schema 1；Linux 新增完整包，轻量包继�
 在同架构 Linux 联网构建机准备 Node 24.9.0、pnpm 11.28.5、Python 3.12（仅用于联网构建和测试）、curl、tar。目标机不需要这些开发依赖，DSH 宿主本体和操作系统依赖仍是前提。
 
 ~~~bash
-git clone --branch fix/alpha.15.1-linux-legacy-install https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.2-independent-upgrade https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 sh tools/prepare-linux-runtime.sh
 npm run offline:build -- --node-dir dist/linux-runtime/node-v24.9.0-linux-x64 --python-dir dist/linux-runtime/python-normalized --runtime-record dist/linux-runtime/runtime-provenance.json --out dist/offline-kit
 sh test/linux_installer_smoke.sh dist/offline-kit
-tar -czf dsh-template-center-0.1.0-alpha.15.1-linux-x64.tar.gz -C dist/offline-kit .
+tar -czf dsh-template-center-0.1.0-alpha.15.2-linux-x64.tar.gz -C dist/offline-kit .
 ~~~
 
 构建脚本固定官方 Node 24.9.0 与 Astral python-build-standalone 20251031 的 CPython 3.12.12 x86_64 glibc 资产，核对官方 Node SHA256 与固定 Python 资产 SHA256，保存来源。第三方 CPython 分发不是 python.org 官方 Linux 安装包，摘要检查不是签名验真；正式企业批准前需核查运行时许可、来源及漏洞。完整包的 Python 内置在 TGZ，Node/npm/pnpm 为工具私有运行时。GitHub Artifact 内含 tar.gz，解压时保留执行权限。不能将 Windows、Linux 或其他架构的 TGZ 混用。
@@ -75,3 +75,6 @@ Linux 完整包增加 runtime/bin/pnpm 独立可执行入口，仅将该 shim �
 ## Linux 轻量包旧安装兼容（alpha.15.1）
 
 已有环境直接使用轻量 ZIP 内 plugin.tgz（原有宿主插件页或原命令 sh tools/install-offline.sh default "$(command -v python3)"）。不强制持久化准备或新增目录约束；--prepare 仍可选。显式 Python 偏好保存失败不阻断旧安装，运行配置仍可手动设置。原有完整性/宿主版本检查和离线环境变量保留。三个 Linux 实际宿主矩阵同时验证完整包及轻量包旧命令，CI 无法替代用户真实桌面。
+
+## 各版本独立安装及升级（alpha.15.2）
+任何交付包必须包含当前版本自身的代码、Skill、依赖与该包声明的运行环境，不得下载、复制或依赖旧版 TGZ，不得将新版伪装到旧版路径。CLI 安装在用户确认停止宿主及备份后识别目标 profile 中本插件的旧本地 tarball 依赖，仅重绑定该项；备份 manifest/lock，保持原 lock 内容交给宿主重新解析。Native 模式仍只准备，不猜测 profile；repair-offline 脚本支持明确路径和 dry-run/--apply。CI 增加真实宿主跨版本安装场景：合成旧版本及无关本地 bundle，删除旧源及旧 store，以当前包和新 store 重新安装，确认新版本、无关 bundle 与 patch 保留。无需将真实历史发行包引入构建或分发。

@@ -36,7 +36,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15.1-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15.2-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/check-offline.sh
 sh tools/install-offline.sh --prepare
@@ -53,7 +53,27 @@ sh tools/install-offline.sh --prepare /opt/approved/python3
 
 请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；轻量包直接安装，完整包走持久准备。完整包原生桌面使用 --prepare；轻量包原生桌面直接选择 TGZ。完整包 CLI 安装会为该次宿主进程临时加入私有 pnpm 入口，不覆盖宿主 Node；轻量包沿用宿主已配置的包管理器；若宿主确实要求外部 pnpm，应由管理员预先准备。若已安装的 Linux 桌面宿主提示 pnpm not found，请先完全退出宿主并从持久完整包目录执行 sh tools/run-dsh-offline.sh /absolute/path/to/your/dsh-launcher（换成实际已确认兼容的宿主启动器绝对路径），再通过插件页安装本地 TGZ。该辅助入口校验套件并仅设置子进程 PATH 和离线包管理器环境，不修改系统全局配置，不替代宿主版本检查。
 
-回退：轻量包直接使用备份的旧 plugin.tgz 在原 DSH 管理器中恢复。已持久准备的完整包可运行 sh tools/rollback-offline.sh 0.1.0-alpha.15.1 self-contained（已持久准备的轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径选择历史包。保留旧版本与模板库备份。
+回退：轻量包直接使用备份的旧 plugin.tgz 在原 DSH 管理器中恢复。已持久准备的完整包可运行 sh tools/rollback-offline.sh 0.1.0-alpha.15.2 self-contained（已持久准备的轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径选择历史包。保留旧版本与模板库备份。
+
+### 独立安装与旧本地路径失效修复（Windows / Linux）
+
+每个版本包含自己的插件代码、通用 Skill 和已捆绑依赖。完整包自带插件运行时；Linux 轻量包使用已有运行环境。安装新版不需要下载旧版或把新版伪装成旧版 TGZ。历史包仅为可选回退材料。
+
+如果 DSH 的 pnpm 输出 ENOENT 且指向旧版 dsh-template-center/plugin.tgz，说明选定 profile 的本地依赖引用可能仍指向已删除文件。先完全停止实际 DSH 宿主和该 profile 的其他写入进程，备份配置和模板库，按企业规则断外网，并确认当前宿主版本受支持。
+
+已有 CLI 用户仍使用 sh tools/install-offline.sh web（web 换成真实 profile；可选 Python 绝对路径）。脚本通过当前可信套件验证后，只针对 dependencies 中 dsh-template-center 的本地 tarball 引用执行检测与必要的重绑定，保留原 package.json 和 pnpm-lock.yaml 的备份，然后由相同宿主执行 offline install，更新其锁文件。首次安装仍走 add。Windows 明确选择 Harness CLI 模式时同样处理；Native 准备模式不擅自选择或编辑 profile。
+
+原生管理器用户若遇到旧引用失效，可用本次套件的修复工具先只读检查（路径和宿主版本必须为实际值）：
+
+~~~bash
+sh tools/repair-offline.sh --profile-dir /home/user/.dsh/profiles/web --host-version 0.2.2-rc.5
+~~~
+
+检查 newPath、oldPath、oldState 和 unrelated。确认宿主已停止、配置已备份、目标 profile 正确后，以相同命令加 --apply 才会修改。Windows 完整包入口为 tools/repair-offline.cmd，参数相同，路径必须为当前实际 profile 的绝对路径，例如 "C:/Users/user/.dsh/profiles/desktop"。
+
+工具只更新自身的直接本地 tarball 依赖，保留其他依赖、配置和 patch，不编辑或删除 pnpm-lock.yaml、node_modules 和模板文件。备份目录在对应 profile 下，输出 backup 位置。它不等于安装完成。对已确认的独立 CLI profile，使用原宿主执行 dsh plugin --profile web install --offline --no-frozen-lockfile（保持网络隔离，并使用原来可信的包管理器）。完整包 CLI 优先通过安装脚本执行，自动使用私有包管理器入口。原生桌面无匹配 CLI 时由该产品自己的插件管理器/维护入口完成依赖协调；不借用另一产品的 CLI。实际桌面行为需要现场验证。
+
+如果 unrelated 报告其他插件的本地文件缺失，停止处理并由其管理员修复；本插件不修改其他插件。遇到 profile 锁、权限异常或并发修改时停止，不能删除锁、不能删除全部 lockfile。宿主安装失败时保留备份及本次 TGZ、核对日志，不能声称安装或回退已完成。建议将当前 TGZ 放在稳定路径以减少将来其他宿主操作遇到失效引用；后续升级不要求以前的 TGZ 存在。
 
 ## 2. 运行配置和健康检查
 

@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.2 独立安装和历史源失效兼容（候选）
+
+- 用户现场日志：pnpm 供应链检查已通过，随后 ENOENT 读取 /home/zs/下载/...alpha.14.../plugin.tgz，直接依赖位于 /home/zs/.dsh/profiles/web。指向旧安装源缺失，不是当前 TGZ 的有效性证据。仍需确认实际依赖配置/锁文件。
+- 用户新增强制交付要求：所有包独立安装、跨版本升级不依赖旧包。Windows/Linux CLI 增加当前包校验后的自身本地引用重绑定、只读检查、原 manifest/lock 备份和原宿主 offline install；正常首次安装仍 add，Linux 保留原命令。Native 模式不猜测 profile，提供跨平台 repair-offline 工具。拒绝修改其他插件、删除锁文件或恢复旧路径，不绕过兼容策略。
+- 增加单测和实际三版本宿主的缺失旧 TGZ、新 store、保留无关 bundle 及 patch 的升级测试；旧版为 CI 临时合成，不引用历史发行文件。本次代码待新 CI 及真实设备复验，不声称所有原生 GUI 已通过。P0 继续，P1/P2 暂缓。
+
 ## 2026-12-10 | alpha.15.1 门禁通过，现场本地路径识别待定位
 
 - [CI 48461096744](https://github.com/Depesudo/DSH_template/actions/runs/48461096744)（构建提交 0ed412c4f58a3759e6f8bbf58e97a524e8a9f4a9）：13/13 作业与最终门禁通过，Linux Node 35/35、Python 11/11。三个真实 Linux Harness 均通过完整包和轻量包原 CLI 命令安装、工具/Skill 及管理路由；链接数据目录场景的旧命令回归通过。未验证实际桌面原生 GUI。
