@@ -96,6 +96,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Downloaded kit preflight failed' }
   linux-preinstalled-preview:
     runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.upload_linux.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -222,7 +224,7 @@ jobs:
           sh test/linux_installer_smoke.sh dist/downloaded-kit
 
   upstream-harness-linux:
-    needs: linux-self-contained
+    needs: [linux-self-contained, linux-preinstalled-preview]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -261,6 +263,21 @@ jobs:
         env:
           HARNESS_VERSION: ${{ matrix.harness }}
         run: node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-kit "$HARNESS_VERSION"
+      - name: Download lightweight Linux kit for original installation flow
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.linux-preinstalled-preview.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/compat-light
+      - name: Prepare preinstalled pnpm on connected CI host
+        run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+      - name: Original lightweight installation command and real host regression
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          sh dist/compat-light/tools/check-offline.sh --python "$TEST_PYTHON_PATH"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light
 
   real-office-interoperability:
     strategy:

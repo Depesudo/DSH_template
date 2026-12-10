@@ -16,13 +16,27 @@ CMD 启动器校验套件后使用进程级 PowerShell 执行策略，不修改�
 
 ### Linux
 
-适用 Linux x86_64 glibc（不承诺 musl/Alpine、ARM 或所有发行版）；宿主及模型独立准备。完整包内置 Node/npm/pnpm/Python，轻量包需预装 Node.js 和 Python。
+#### 已有运行环境：轻量包（推荐，保持原安装方式）
+
+下载轻量 ZIP，完整解压。在原有 DSH 插件管理器中选择本地 plugin.tgz 安装，沿用原来的宿主、profile 和模板目录。无需准备持久套件、无需修改宿主启动器。可先用 sh tools/check-offline.sh --integrity-only 核对整个解压套件；Python 未就绪时可在安装后的运行配置中修复。
+
+原有非 desktop CLI 用户继续使用原命令：
+
+~~~bash
+sh tools/install-offline.sh default "$(command -v python3)"
+~~~
+
+default 换成实际 profile，第二参数是本机 Python 3.10+ 绝对路径，也可留空自动检测。脚本验证、确认备份及断外网后直接将解压目录的 plugin.tgz 交给原 DSH，沿用原宿主包管理器，不强制复制套件或要求旧模板目录满足新的私有版本目录限制。安装时显式指定 Python 会尝试保存安全的用户级版本偏好；无法保存只提示，仍按旧流程安装，可手动填写 pythonPath。保留之前成功的 TGZ 供回退。旧的 --prepare 持久准备仍可选，不是轻量包安装前提。
+
+#### 缺少运行时：可选完整包
+
+完整包适用 Linux x86_64 glibc（不承诺 musl/Alpine、ARM 或所有发行版）；宿主及模型独立准备，内置 Node/npm/pnpm/Python。
 
 GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 Linux 执行权限。在新目录解压，不要用 ZIP 工具直接拆散运行时：
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15.1-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/check-offline.sh
 sh tools/install-offline.sh --prepare
@@ -30,16 +44,16 @@ sh tools/install-offline.sh --prepare
 
 确认可信来源、备份及断外网后，脚本保存套件到用户数据目录下 versions/<version>/<kind>，打印本地 plugin.tgz 路径。原生桌面插件页从该路径安装启用。完整包不需要填写 pythonPath，安装后的 TGZ 内置解释器，不依赖原传输目录。
 
-轻量包如已有受信任的系统 Python 3.10+，直接使用相同的 check/prepare 命令。自定义环境可显式指定：
+如需可选的轻量包持久准备（不适用于只想沿用旧安装方式的用户），自定义环境可显式指定：
 
 ~~~bash
 sh tools/check-offline.sh --python /opt/approved/python3
 sh tools/install-offline.sh --prepare /opt/approved/python3
 ~~~
 
-请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；可选第二参数为自定义解释器绝对路径。原生桌面使用 --prepare。完整包 CLI 安装会为该次宿主进程临时加入私有 pnpm 入口，不覆盖宿主 Node；轻量包 CLI 需自行准备 pnpm。若已安装的 Linux 桌面宿主提示 pnpm not found，请先完全退出宿主并从持久完整包目录执行 sh tools/run-dsh-offline.sh /absolute/path/to/your/dsh-launcher（换成实际已确认兼容的宿主启动器绝对路径），再通过插件页安装本地 TGZ。该辅助入口校验套件并仅设置子进程 PATH 和离线包管理器环境，不修改系统全局配置，不替代宿主版本检查。
+请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；轻量包直接安装，完整包走持久准备。完整包原生桌面使用 --prepare；轻量包原生桌面直接选择 TGZ。完整包 CLI 安装会为该次宿主进程临时加入私有 pnpm 入口，不覆盖宿主 Node；轻量包沿用宿主已配置的包管理器；若宿主确实要求外部 pnpm，应由管理员预先准备。若已安装的 Linux 桌面宿主提示 pnpm not found，请先完全退出宿主并从持久完整包目录执行 sh tools/run-dsh-offline.sh /absolute/path/to/your/dsh-launcher（换成实际已确认兼容的宿主启动器绝对路径），再通过插件页安装本地 TGZ。该辅助入口校验套件并仅设置子进程 PATH 和离线包管理器环境，不修改系统全局配置，不替代宿主版本检查。
 
-回退：sh tools/rollback-offline.sh 0.1.0-alpha.15 self-contained（轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径在 DSH 中选择历史包。旧版本与模板库需保留备份。
+回退：轻量包直接使用备份的旧 plugin.tgz 在原 DSH 管理器中恢复。已持久准备的完整包可运行 sh tools/rollback-offline.sh 0.1.0-alpha.15.1 self-contained（已持久准备的轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径选择历史包。保留旧版本与模板库备份。
 
 ## 2. 运行配置和健康检查
 

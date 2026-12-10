@@ -1,13 +1,14 @@
 // Real published Harness components, isolated profile, no model, no mock tool registry.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,rm,access} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,delimiter} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {harnessRange,harnessVersions} from '../tools/compatibility.mjs';
-const [hostArg,kitArg,version]=process.argv.slice(2);
+const [hostArg,kitArg,version,mode='full']=process.argv.slice(2);
+const light=mode==='light';assert(['full','light'].includes(mode));assert(!light||process.platform==='linux');
 assert(harnessVersions.includes(version),'Unexpected matrix version');
 const host=resolve(hostArg),kit=resolve(kitArg);
 const req=createRequire(join(host,'package.json'));
@@ -25,6 +26,12 @@ if(process.platform==='win32'){
   const oldPath=Object.entries(process.env).find(([k])=>k.toLowerCase()==='path')?.[1]??'';
   for(const key of Object.keys(env))if(key.toLowerCase()==='path')delete env[key];
   env.Path=oldPath+delimiter+localNode;
+}else if(light){
+  const python=process.env.TEST_PYTHON_PATH;
+  assert(python?.startsWith('/'),'Expected explicit local Python path');
+  env.XDG_DATA_HOME=join(dir,'data');
+  process.env.XDG_DATA_HOME=env.XDG_DATA_HOME;
+  env.PATH=join(host,'node_modules','.bin')+delimiter+(process.env.PATH??'');
 }else if(process.platform==='linux'){
   const privateBin=join(kit,'runtime','bin');
   env.PATH=privateBin+delimiter+(process.env.PATH??'');
@@ -46,10 +53,16 @@ try{
   await writeFile(join(profileDir,'package.json'),JSON.stringify({name:'template-compat-fixture',version:'1.0.0',private:true}));
   await writeFile(join(profileDir,'cordis.patch.yml'),'[]\n');
   assert.equal(cliRun(['--version']),version);
-  cliRun(['plugin','--profile',profile,'add',join(kit,'plugin.tgz'),'--offline','--ignore-scripts','--store-dir',store]);
+  if(light){
+    const p=spawnSync('/bin/sh',[join(kit,'tools','install-offline.sh'),profile,process.env.TEST_PYTHON_PATH],{cwd:dir,env,input:'y\n',encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
+    assert.equal(p.status,0,(p.error?.message??'')+'\n'+p.stdout+'\n'+p.stderr);
+    console.log(p.stdout);if(p.stderr)console.log(p.stderr);
+    console.log('REAL HOST: original lightweight CLI command, no forced persistent kit');
+  }else cliRun(['plugin','--profile',profile,'add',join(kit,'plugin.tgz'),'--offline','--ignore-scripts','--store-dir',store]);
   const installed=join(profileDir,'node_modules','dsh-template-center');
   const pkg=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
   assert.equal(pkg.engines.dsh,harnessRange);
+  if(light)await assert.rejects(access(join(env.XDG_DATA_HOME,'DSH-Template-Center','versions',pkg.version,'preinstalled-preview')),{code:'ENOENT'});
   assert.equal(evaluatePluginCompatibility(pkg,{},version),undefined,'Actual host compatibility check denied the plugin');
   const denied=evaluatePluginCompatibility({...pkg,engines:{...pkg.engines,dsh:'0.0.0'}},{},version);
   assert(denied&&!denied.exempted,'Actual host must reject an incompatible manifest');
@@ -85,7 +98,7 @@ try{
   const skills=await ctx.skills.list();assert(skills.some(s=>s.name==='enterprise-template'),'Bundled Skill not registered in real host');
   const skill=await ctx.skills.get('enterprise-template');assert.match(skill.content,/template_generate/);
   const health=await call('template_health');
-  assert.equal(health.core_ready,true);assert.equal(health.office_ready,true);assert.equal(health.python.source,'bundled');
+  assert.equal(health.core_ready,true);assert.equal(health.office_ready,true);assert.equal(health.python.source,light?'installer':'bundled');
   const {templates}=await call('template_search',{query:'hello'});assert.equal(templates.length,1);
   const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
   const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);

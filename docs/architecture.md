@@ -62,3 +62,6 @@ Provider 接口计划为 list/get/version；正式资源清单记录 ID、版本
 ### alpha.15 P0 跨平台运行时与真实文件回归
 
 Python 定位顺序：内置标记（损坏拒绝）→ 显式插件配置（无效拒绝）→ Linux 版本级已确认安装选择 → root 所有且不可组/其他用户写入的固定系统路径，不搜索任意 PATH；实际解释器版本与标准库探测共用。完整 Linux 包在 TGZ 内嵌 Python，工具使用私有 Node/npm/pnpm，外层 ZIP 内含保持权限的 tar.gz。持久路径版本和包类型隔离；不修改宿主 profile、全局 PATH 或已有模板。新门禁覆盖 Linux 三宿主、限制 PATH 安装与回退、跨平台真实 OOXML 文件。实际现场验收仍未完成。详细见 ADR-0009 及 roadmap-status.md。
+
+### alpha.15.1 Linux 轻量安装兼容
+原生管理器直接加载本地 TGZ，旧非 desktop CLI 命令回归为直接 add 原路径。轻量包仅显式 --prepare 才执行版本持久化；完整包仍按严格准备规则。可选安全 Python 偏好写入失败不阻断旧流程，保持显式配置及可信系统探测。不放宽实际宿主版本、完整性或 owner gate。

@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.1 Linux 原安装方式兼容修复（候选）
+
+- 用户反馈 alpha.15 Linux 安装失败、要求保留之前安装方式；未收到具体设备报错，尚不能确认现场根因。对比 alpha.14：新版轻量 CLI 强制准备版本目录、严格目录权限检查及外部 pnpm 探测，可能与现有环境冲突。
+- 恢复轻量包直接 TGZ 与原 CLI 命令；旧命令直接安装解压路径，保留完整性/宿主精确版本/离线确认，不强制复制。显式 Python 选择仅安全可行时保存，失败提示不阻断安装；自动识别及显式配置保留。完整包和 --prepare 可选，Windows 安装逻辑不变。
+- 增加旧命令、已有链接数据目录及实际三 Linux 宿主轻量包回归；保留全套原门禁。待新 CI，不能以 alpha.15 旧结果替代。现场安装失败日志待用户确认。P1/P2 不扩展。
+
 ## 2026-12-10 | alpha.15 最终发布门禁通过，指定实机验收包
 
 - [CI 48451608407](https://github.com/Depesudo/DSH_template/actions/runs/48451608407)（构建提交 05802bcc2d0f92443e06049f91d4d9aabeae5926）于 UTC 01:55:22 完成，13/13 作业成功，包括三种离线包、两平台真实 OOXML 读回、Chromium、Windows/Linux 各三个实际发布 Harness 及 compatibility-gate。Linux Node 35/35、Python 11/11；空 pnpm store、不可达 registry 的离线安装及工具调用通过。

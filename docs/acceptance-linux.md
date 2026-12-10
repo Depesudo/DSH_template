@@ -15,3 +15,8 @@
 CI 的组件、隔离 PATH、不可达 registry、OOXML 读回不等同以上现场验收。实际 ARM/musl 不支持本完整包；请单独开发适配。
 
 - [ ] 若实际 Linux 桌面宿主需要外部 pnpm，完全退出后从持久套件用 run-dsh-offline.sh 选择已确认兼容的实际启动器，验证本地包安装；确认宿主 Node 未被覆盖，系统 PATH 未变化。
+
+### alpha.15.1 轻量包旧安装流程
+- [ ] 既有 DSH/模板目录不变，直接从解压目录选择 plugin.tgz；不执行 --prepare，不更换宿主启动器。
+- [ ] 非 desktop CLI 执行旧命令 sh tools/install-offline.sh default "$(command -v python3)"，确认实际 TGZ 路径为解压路径；已有数据目录不强制复制或迁移。手动配置 Python 或自动识别，健康检查就绪。
+- [ ] 升级失败时保留错误原文、实际宿主版本、profile、包类型及安装方式；不要跳过兼容检查。
