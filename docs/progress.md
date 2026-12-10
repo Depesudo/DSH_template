@@ -1,5 +1,12 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.3 Linux 单入口与无全局 DSH CLI 兼容（候选）
+
+- 用户提供现场日志：sh tools/repair-offline.sh --profile-dir .../web --host-version "$(dsh --version)" 返回 bash: dsh: 未找到命令，随后 Explicit profile and supported host version required。此前旧 file: 依赖确认未变，新的证据说明此次修复在版本参数获取阶段退出，未进行重绑定。尚未确认实际宿主的安装位置、产品与是否存在可调用 CLI；不得假定用户缺少整个宿主。
+- 用户要求只执行一个安装脚本。Linux 统一 install-offline.sh 入口，默认选择现有非 desktop profile，原 CLI 参数兼容，校验、Python 自动定位、准确 profile/宿主路径、版本、旧来源修复、离线安装和安装后实际版本/来源核验由内部完成。dsh 不在 PATH 时，受限只读发现已安装候选，用户确认路径；支持明确 DSH_CLI_PATH。没有可调用兼容 CLI 时停止，不自动联网装宿主、不改 profile、不假报成功。--prepare 仅为显式原生准备，独立工具保留高级诊断用途。
+- 新增模拟中文旧下载目录、web profile、无全局 dsh 的单入口回归及取消不改配置；实际三 Linux 宿主轻量包测试改走公共安装入口并明确选用真实 off-PATH CLI、新 store，验证已装版本和旧锁引用。完整包/Windows 原门禁保留。未取得现场 launcher，不能认定原生 GUI-only 无 CLI 情况已解决；本轮待 CI/实机。
+
+
 ## 2026-12-10 | Linux 现场旧安装源引用已确认
 
 - 用户提供 web profile 的 grep 输出：package.json 的 dependencies.dsh-template-center 为 file: 指向已删除的 alpha.14 TGZ；pnpm-lock.yaml 中 importer specifier、相对 version、带原 sha512 摘要的 tarball resolution 与 snapshot 均仍引用相同旧源。该证据排除“仅 lockfile 残留”的初始假设；当前 manifest 本身尚未切换。尚不确定之前选择的安装入口或源修复未生效的具体原因。

@@ -57,7 +57,7 @@ function cliRun(args){
 // (never downloads or ships historical plugin content). A second direct
 // bundle must survive unchanged. Remove the old source and use a new store.
 async function testMissingOldSource(){
-  const upgrade='template-upgrade',target=join(home,'profiles',upgrade),fixtureRoot=join(dir,'fixture packages');
+  const upgrade=light?'web':'template-upgrade',target=join(home,'profiles',upgrade),fixtureRoot=join(dir,light?'下载':'fixture packages');
   await mkdir(target,{recursive:true});await mkdir(fixtureRoot);
   await writeFile(join(target,'package.json'),JSON.stringify({name:'upgrade-fixture',version:'1.0.0',private:true}));
   await writeFile(join(target,'cordis.patch.yml'),'[]\n');
@@ -84,20 +84,43 @@ async function testMissingOldSource(){
   await assert.rejects(access(old),{code:'ENOENT'});
   const preview=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version});
   assert.equal(preview.oldState,'missing');assert.equal(preview.status,'rebind-needed');assert.equal(await readFile(manifestFile,'utf8'),original);
-  const rebound=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version,apply:true});
-  assert.equal(rebound.status,'rebound');assert.equal(rebound.action,'install');assert.equal(rebound.installed,false);
-  assert.equal(await readFile(join(rebound.backup,'package.json'),'utf8'),original);assert.equal(await readFile(join(rebound.backup,'pnpm-lock.yaml'),'utf8'),lock);
-  assert.equal(await readFile(lockFile,'utf8'),lock);assert.equal(await readFile(patchFile,'utf8'),patch);
-  const afterRebind=JSON.parse(await readFile(manifestFile,'utf8'));
-  assert.deepEqual(afterRebind,{...before,dependencies:{...before.dependencies,'dsh-template-center':rebound.newSpec}});
   await mkdir(newStore);
-  cliRun(['plugin','--profile',upgrade,'install','--offline','--no-frozen-lockfile','--ignore-scripts','--store-dir',newStore]);
+  if(light){
+    // The user-facing one-command path, with the real published host's
+    // installed launcher deliberately omitted from PATH. Never use a mock.
+    const launcher=join(host,'node_modules','.bin','dsh');
+    const offPath=(env.PATH??'').split(delimiter).filter(p=>p!==join(host,'node_modules','.bin')).join(delimiter);
+    const offEnv={...env,PATH:offPath,DSH_CLI_PATH:launcher,npm_config_store_dir:newStore};
+    const notOnPath=spawnSync('/bin/sh',['-c','! command -v dsh >/dev/null'],{env:offEnv,encoding:'utf8'});
+    assert.equal(notOnPath.status,0,'Expected no global dsh');
+    const installed=spawnSync('/bin/sh',[join(kit,'tools','install-offline.sh'),upgrade,process.env.TEST_PYTHON_PATH],{cwd:dir,env:offEnv,input:'y\n',encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
+    assert.equal(installed.status,0,(installed.error?.message??'')+'\n'+installed.stdout+'\n'+installed.stderr);
+    console.log(installed.stdout);if(installed.stderr)console.log(installed.stderr);
+    assert.match(installed.stdout,/Installation verified:/);
+    const {readdir}=await import('node:fs/promises');
+    const backups=(await readdir(target)).filter(x=>x.startsWith('template-source-backup-'));
+    assert.equal(backups.length,1);
+    assert.equal(await readFile(join(target,backups[0],'package.json'),'utf8'),original);
+    assert.equal(await readFile(join(target,backups[0],'pnpm-lock.yaml'),'utf8'),lock);
+    assert.equal(await readFile(patchFile,'utf8'),patch);
+    console.log('REAL UNIFIED LINUX '+version+': public installer without global dsh, Chinese old TGZ path, web profile and postcheck passed.');
+  }else{
+    const rebound=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version,apply:true});
+    assert.equal(rebound.status,'rebound');assert.equal(rebound.action,'install');assert.equal(rebound.installed,false);
+    assert.equal(await readFile(join(rebound.backup,'package.json'),'utf8'),original);assert.equal(await readFile(join(rebound.backup,'pnpm-lock.yaml'),'utf8'),lock);
+    assert.equal(await readFile(lockFile,'utf8'),lock);assert.equal(await readFile(patchFile,'utf8'),patch);
+    const afterRebind=JSON.parse(await readFile(manifestFile,'utf8'));
+    assert.deepEqual(afterRebind,{...before,dependencies:{...before.dependencies,'dsh-template-center':rebound.newSpec}});
+    cliRun(['plugin','--profile',upgrade,'install','--offline','--no-frozen-lockfile','--ignore-scripts','--store-dir',newStore]);
+  }
   const upgraded=JSON.parse(await readFile(join(target,'node_modules','dsh-template-center','package.json'),'utf8'));
   const expected=JSON.parse(await readFile(join(kit,'package.json'),'utf8'));
   assert.equal(upgraded.version,expected.version);
   assert.equal(JSON.parse(await readFile(join(target,'node_modules','dsh-template-test-other','package.json'),'utf8')).version,'0.0.1');
   const final=JSON.parse(await readFile(manifestFile,'utf8'));
   assert.equal(final.dependencies['dsh-template-test-other'],before.dependencies['dsh-template-test-other']);
+  assert.equal(final.dsh?.profile?.bundles?.includes('dsh-template-center'),before.dsh?.profile?.bundles?.includes('dsh-template-center'));
+  assert(!(await readFile(lockFile,'utf8')).includes('dsh-template-center-0.0.1.tgz'),'Old fixture TGZ still in lockfile');
   assert.equal(await readFile(patchFile,'utf8'),patch);
   await assert.rejects(access(old),{code:'ENOENT'});
   console.log('REAL INDEPENDENT UPGRADE '+version+' '+mode+': previous TGZ absent, new store, current version installed, unrelated plugin and patch retained.');

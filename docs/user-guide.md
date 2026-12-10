@@ -18,15 +18,17 @@ CMD 启动器校验套件后使用进程级 PowerShell 执行策略，不修改�
 
 #### 已有运行环境：轻量包（推荐，保持原安装方式）
 
-下载轻量 ZIP，完整解压。在原有 DSH 插件管理器中选择本地 plugin.tgz 安装，沿用原来的宿主、profile 和模板目录。无需准备持久套件、无需修改宿主启动器。可先用 sh tools/check-offline.sh --integrity-only 核对整个解压套件；Python 未就绪时可在安装后的运行配置中修复。
-
-原有非 desktop CLI 用户继续使用原命令：
+下载轻量 ZIP，完整解压。正常安装和升级只运行一个入口：
 
 ~~~bash
-sh tools/install-offline.sh default "$(command -v python3)"
+sh tools/install-offline.sh
 ~~~
 
-default 换成实际 profile，第二参数是本机 Python 3.10+ 绝对路径，也可留空自动检测。脚本验证、确认备份及断外网后直接将解压目录的 plugin.tgz 交给原 DSH，沿用原宿主包管理器，不强制复制套件或要求旧模板目录满足新的私有版本目录限制。安装时显式指定 Python 会尝试保存安全的用户级版本偏好；无法保存只提示，仍按旧流程安装，可手动填写 pythonPath。保留之前成功的 TGZ 供回退。旧的 --prepare 持久准备仍可选，不是轻量包安装前提。
+按提示选择实际非 desktop profile；已明确目标可直接执行 sh tools/install-offline.sh web。第二个参数仍可提供 Python 3.10+ 的绝对路径，留空自动识别，无须执行独立校验或修复脚本。安装器打印目标 profile、实际 DSH launcher 及核验版本，要求确认可信来源、已停止同一宿主、备份配置/模板、断外网，然后自动修复自身的历史来源、调用原宿主离线安装并核对实际安装版本及依赖路径。
+
+dsh 不在 PATH 时，安装器只读查找常见用户安装目录、官方安装目录、同用户进程显式 CLI 路径，列出候选；由用户选择实际宿主的绝对路径，不自动运行未经选择的候选，不借用另一个产品的 CLI。如果真实 CLI 不在候选中，可输入其绝对路径；高级用户也可设置 DSH_CLI_PATH（若仅有可验证的 @deepseek-ai/dsh/lib/bin.js，需使用兼容的实际宿主 Node，可设置 DSH_HOST_NODE）。无可调用 CLI 时停止，不改变 profile，不安装另一个 DSH。原生宿主独立维护入口仍需按实际产品确认。
+
+轻量 CLI 不强制复制套件，沿用原模板目录及包管理器。显式 Python 偏好尽力安全保存，失败只提示。首次安装可直接从原生界面选 TGZ；已有历史源缺失时优先使用统一安装器，不直接重复 add。--prepare 为高级原生准备选项，不是正常安装升级前提。
 
 #### 缺少运行时：可选完整包
 
@@ -36,13 +38,12 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15.2-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15.3-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
-sh tools/check-offline.sh
-sh tools/install-offline.sh --prepare
+sh tools/install-offline.sh
 ~~~
 
-确认可信来源、备份及断外网后，脚本保存套件到用户数据目录下 versions/<version>/<kind>，打印本地 plugin.tgz 路径。原生桌面插件页从该路径安装启用。完整包不需要填写 pythonPath，安装后的 TGZ 内置解释器，不依赖原传输目录。
+选择实际 CLI profile，确认可信来源、停止宿主、备份及断外网后，脚本保存套件到用户数据目录下 versions/<version>/<kind>，调用原宿主离线安装并核验。显式选择 --prepare 时仅打印本地 plugin.tgz 路径，供原生桌面插件页安装启用。完整包不需要填写 pythonPath，安装后的 TGZ 内置解释器，不依赖原传输目录。
 
 如需可选的轻量包持久准备（不适用于只想沿用旧安装方式的用户），自定义环境可显式指定：
 
@@ -53,7 +54,7 @@ sh tools/install-offline.sh --prepare /opt/approved/python3
 
 请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；轻量包直接安装，完整包走持久准备。完整包原生桌面使用 --prepare；轻量包原生桌面直接选择 TGZ。完整包 CLI 安装会为该次宿主进程临时加入私有 pnpm 入口，不覆盖宿主 Node；轻量包沿用宿主已配置的包管理器；若宿主确实要求外部 pnpm，应由管理员预先准备。若已安装的 Linux 桌面宿主提示 pnpm not found，请先完全退出宿主并从持久完整包目录执行 sh tools/run-dsh-offline.sh /absolute/path/to/your/dsh-launcher（换成实际已确认兼容的宿主启动器绝对路径），再通过插件页安装本地 TGZ。该辅助入口校验套件并仅设置子进程 PATH 和离线包管理器环境，不修改系统全局配置，不替代宿主版本检查。
 
-回退：轻量包直接使用备份的旧 plugin.tgz 在原 DSH 管理器中恢复。已持久准备的完整包可运行 sh tools/rollback-offline.sh 0.1.0-alpha.15.2 self-contained（已持久准备的轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径选择历史包。保留旧版本与模板库备份。
+回退：轻量包直接使用备份的旧 plugin.tgz 在原 DSH 管理器中恢复。已持久准备的完整包可运行 sh tools/rollback-offline.sh 0.1.0-alpha.15.3 self-contained（已持久准备的轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径选择历史包。保留旧版本与模板库备份。
 
 ### 独立安装与旧本地路径失效修复（Windows / Linux）
 
@@ -61,9 +62,9 @@ sh tools/install-offline.sh --prepare /opt/approved/python3
 
 如果 DSH 的 pnpm 输出 ENOENT 且指向旧版 dsh-template-center/plugin.tgz，说明选定 profile 的本地依赖引用可能仍指向已删除文件。先完全停止实际 DSH 宿主和该 profile 的其他写入进程，备份配置和模板库，按企业规则断外网，并确认当前宿主版本受支持。
 
-已有 CLI 用户仍使用 sh tools/install-offline.sh web（web 换成真实 profile；可选 Python 绝对路径）。脚本通过当前可信套件验证后，只针对 dependencies 中 dsh-template-center 的本地 tarball 引用执行检测与必要的重绑定，保留原 package.json 和 pnpm-lock.yaml 的备份，然后由相同宿主执行 offline install，更新其锁文件。首次安装仍走 add。Windows 明确选择 Harness CLI 模式时同样处理；Native 准备模式不擅自选择或编辑 profile。
+正常 Linux 用户只执行 sh tools/install-offline.sh（选择真实 profile），或 sh tools/install-offline.sh web（web 换成真实 profile；可选 Python 绝对路径）。没有全局 dsh 时在同一入口选择实际已安装 launcher。脚本通过当前可信套件验证后，只针对 dependencies 中 dsh-template-center 的本地 tarball 引用执行检测与必要的重绑定，保留原 package.json 和 pnpm-lock.yaml 的备份，然后由相同宿主执行 offline install，更新其锁文件。首次安装仍走 add。Windows 明确选择 Harness CLI 模式时同样处理；Native 准备模式不擅自选择或编辑 profile。
 
-原生管理器用户若遇到旧引用失效，可用本次套件的修复工具先只读检查（路径和宿主版本必须为实际值）：
+以下仅为高级管理员的独立诊断入口，不是常规安装步骤。原生管理器用户若遇到旧引用失效且没有可调用的实际 CLI，应先与管理员核对宿主维护入口；只读检查可使用本次套件的修复工具（路径和宿主版本必须为实际值，dsh 不在 PATH 时不能使用命令替换获取版本）：
 
 ~~~bash
 sh tools/repair-offline.sh --profile-dir /home/user/.dsh/profiles/web --host-version 0.2.2-rc.5

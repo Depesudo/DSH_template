@@ -1,6 +1,6 @@
 {
   "name": "dsh-template-center",
-  "version": "0.1.0-alpha.15.2",
+  "version": "0.1.0-alpha.15.3",
   "description": "企业模板中心：在 DSH 中统一管理、批量导入、解析和更新本地模板，并通过通用 Skill 生成标准文档。",
   "type": "module",
   "main": "./index.js",

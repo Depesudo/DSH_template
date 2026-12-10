@@ -12,6 +12,8 @@ alpha.15.2：现场 ENOENT 指向已删除 alpha.14 TGZ。新增所有发行包�
 
 现场更新：alpha.15.2 通过 CI 后，用户再次报告 web profile 仍读取缺失的 alpha.14 TGZ。 用户随后提供 grep 证据，确认 package.json 直接 file: 依赖及 pnpm-lock.yaml importer、resolution、snapshot 同时引用旧源，非仅锁文件残留。现有修复入口适用于该声明形式，待执行并核验实际版本。P0 Linux 现场升级重新打开；核实安装入口、准确宿主/profile、manifest 与 lockfile 的实际引用，补充对应回归后才确认闭环。CI 通过不替代现场验证，P1/P2 暂缓。
 
+alpha.15.3：现场追加证据表明 dsh 不在 PATH，repair-offline 版本参数为空导致退出。按用户要求新增 Linux 单安装入口、候选 launcher 发现与选择、旧路径修复及安装后核验，保留旧命令，不联网补装；无兼容 CLI 时安全停止。真实现场宿主路径待确认，新 CI 待验证。
+
 ## 已完成的开发
 
 | 模块 | 当前能力 |
@@ -54,5 +56,6 @@ P0：alpha.15 已通过全部 CI，当前进入实机验收；尚需完成真实
 | Windows/Linux 三版本宿主 | Windows 3/3、Linux 3/3 全部通过 | 六个真实发布宿主组件作业 |
 | Linux 旧安装流程兼容 | alpha.15.1 CI 通过，原生 GUI 待复验 | 直接 TGZ、旧 CLI、链接目录及三宿主测试 |
 | 独立安装 / 缺旧 TGZ 升级 | CI 9/9 通过；Linux 现场 ENOENT 再现，未闭环 | Windows、Linux 三种包，合成旧源删除及新 store 实际宿主验证 |
+| Linux 单入口 / 无全局 CLI | alpha.15.3 候选待 CI | web、中文旧源、真实 off-PATH CLI、安装后核验 |
 | 企业现场验收 | 待实机 | 两平台验收清单；用户安装失败原因待日志 |
 | P1/P2 | 未启动 | 保持原计划不变 |

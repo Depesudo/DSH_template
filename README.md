@@ -57,7 +57,7 @@
 
 Windows x64 完整包：解压，运行 tools/check-offline.cmd 和 tools/install-offline.cmd，推荐选择模式 1，再在目标 DSH 插件页从脚本输出的本地 plugin.tgz 路径安装。升级前备份模板库和配置，保留旧持久版本目录；不要直接覆盖旧套件。
 
-Linux（已有 DSH 和运行环境，推荐轻量包）：下载 ZIP 并解压，在原有 DSH 插件管理器中选择本地 plugin.tgz 直接安装，无需 --prepare、复制套件或改变宿主启动方式。原 CLI 用户可继续在解压目录运行 sh tools/install-offline.sh default "$(command -v python3)"（default 换成实际非 desktop profile）。轻量包使用已有 Node.js、Python 和宿主包管理器，Python 支持自动识别或手动配置。完整包仅为另一个可选方案，适合缺少运行时的 x86_64 glibc 设备；内层 tar.gz 须保留执行位，详细步骤见用户手册。
+Linux（已有 DSH 和运行环境，推荐轻量包）：解压后只运行 sh tools/install-offline.sh，选择实际 profile；也可直接运行 sh tools/install-offline.sh web（web 换成实际非 desktop profile）。同一入口自动核验套件、Python、宿主版本、检查并修复本插件旧来源、由宿主离线安装及核验已安装版本。dsh 不在 PATH 时列出已安装启动器供选择，也可显式设置 DSH_CLI_PATH 为真实绝对路径。没有可调用兼容 CLI 时停止，不联网补装宿主、不假报成功。原生界面首次安装可直接选 TGZ，--prepare 仅用于原生准备。轻量包使用已有运行环境；完整包为缺少插件运行时的 x86_64 glibc 设备可选方案，内层 tar.gz 须保留执行位。
 
 首次安装和跨版本升级只需当前版本安装包，不需要下载历史版本。CLI 安装可检测并重新绑定本插件的旧本地 TGZ 引用；原生插件页遇到历史 TGZ 路径不存在时，停止对应宿主后使用套件内 repair-offline 工具，按用户手册完成宿主离线安装。不要删除整个 profile 或锁文件。
 

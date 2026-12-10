@@ -5,7 +5,7 @@ python=$2
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 mkdir "$work/home" "$work/data"
-export XDG_DATA_HOME="$work/data" HOME="$work/home"
+export XDG_DATA_HOME="$work/data" HOME="$work/home" DSH_HOME="$work/fresh-dsh"
 cp -a "$source" "$work/transfer"
 version=$(node -p "require('$work/transfer/package.json').version")
 printf 'y\n' | sh "$work/transfer/tools/install-offline.sh" --prepare "$python"
@@ -34,12 +34,14 @@ ln -s "$work/legacy-storage" "$work/legacy-data/DSH-Template-Center"
 cp -a "$source" "$work/legacy-transfer"
 export EXPECTED_TGZ="$work/legacy-transfer/plugin.tgz"
 export MOCK_RECORD="$work/legacy-call"
+export MOCK_INSTALL_JS="$(realpath "$(dirname "$0")/mock-linux-installed.mjs")"
 cat > "$work/legacy-bin/dsh" <<'SH'
 #!/bin/sh
 set -eu
 if [ "${1:-}" = --version ]; then printf '0.2.2-rc.3\n'; exit 0; fi
 [ "$#" -eq 6 ] && [ "$1" = plugin ] && [ "$2" = --profile ] && [ "$3" = default ] && [ "$4" = add ] && [ "$5" = "$EXPECTED_TGZ" ] && [ "$6" = --offline ] || exit 1
 [ "$npm_config_offline" = true ] && [ "$npm_config_registry" = http://127.0.0.1:9/ ] || exit 1
+node "$MOCK_INSTALL_JS" "$3" "$5"
 printf 'legacy-direct-tgz\n' > "$MOCK_RECORD"
 SH
 chmod +x "$work/legacy-bin/dsh"
@@ -67,6 +69,7 @@ set -eu
 if [ "${1:-}" = --version ]; then printf '0.2.2-rc.3\n'; exit 0; fi
 [ "$#" -eq 6 ] && [ "$1" = plugin ] && [ "$2" = --profile ] && [ "$3" = default ] && [ "$4" = install ] && [ "$5" = --offline ] && [ "$6" = --no-frozen-lockfile ] || exit 1
 [ "$npm_config_offline" = true ] || exit 1
+node "$MOCK_INSTALL_JS" "$3" "$EXPECTED_TGZ"
 printf 'legacy-upgrade-reconcile\n' > "$MOCK_RECORD"
 SH
 chmod +x "$work/legacy-bin/dsh"
@@ -79,8 +82,44 @@ import {join} from 'node:path';
 const [p,tgz]=process.argv.slice(2);
 const doc=JSON.parse(await readFile(join(p,'package.json'),'utf8'));
 assert.equal(doc.dependencies['dsh-template-center'],'file:'+tgz);assert.equal(doc.custom,'keep');
-assert.equal(await readFile(join(p,'pnpm-lock.yaml'),'utf8'),'old lock\n');
+assert.match(await readFile(join(p,'pnpm-lock.yaml'),'utf8'),/mock reconciled dsh-template-center/);
 assert((await readdir(p)).some(x=>x.startsWith('template-source-backup-')));
 JS
 [ ! -e "$work/missing old/plugin.tgz" ]
 echo 'LINUX PUBLIC LEGACY UPGRADE: missing old source, current TGZ rebind and host offline install passed.'
+
+
+# User field regression: Chinese download path and web profile with no
+# global dsh on PATH. The same public entrypoint discovers and selects an
+# existing off-PATH launcher and performs the repair, install, postcheck.
+export DSH_HOME="$work/field-dsh"
+mkdir -p "$DSH_HOME/profiles/web" "$HOME/.local/bin"
+mkdir -p "$work/field-path"
+for cmd in node dirname mkdir; do ln -s "$(command -v "$cmd")" "$work/field-path/$cmd"; done
+node --input-type=module - "$DSH_HOME/profiles/web" "$work" <<'JS'
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+const [p,w]=process.argv.slice(2),old=join(w,'下载','dsh-template-center-0.1.0-alpha.14-linux-preinstalled-preview-attempt-1','plugin.tgz');
+await writeFile(join(p,'package.json'),JSON.stringify({name:'field',dsh:{profile:{bundles:['dsh-template-center']}},dependencies:{'dsh-template-center':'file:'+old}}));
+await writeFile(join(p,'pnpm-lock.yaml'),'dsh-template-center: file:'+old+'\n');
+JS
+cat > "$HOME/.local/bin/dsh" <<'SH'
+#!/bin/sh
+set -eu
+if [ "$1" = --version ]; then printf '0.2.2-rc.3\n'; exit 0; fi
+[ "$#" -eq 6 ] && [ "$1" = plugin ] && [ "$2" = --profile ] && [ "$3" = web ] && [ "$4" = install ] && [ "$5" = --offline ] && [ "$6" = --no-frozen-lockfile ] || exit 1
+node "$MOCK_INSTALL_JS" "$3" "$EXPECTED_TGZ"
+printf 'field-reconciled\n' > "$MOCK_RECORD"
+SH
+chmod +x "$HOME/.local/bin/dsh"
+env PATH="$work/field-path" /bin/sh -c '! command -v dsh >/dev/null'
+printf '%s\ny\n' "$HOME/.local/bin/dsh" | env PATH="$work/field-path" XDG_DATA_HOME="$work/legacy-data" /bin/sh "$work/legacy-transfer/tools/install-offline.sh" web "$python" > "$work/field-output"
+grep -F "$HOME/.local/bin/dsh" "$work/field-output"
+grep -F 'Installation verified:' "$work/field-output"
+[ "$(cat "$MOCK_RECORD")" = field-reconciled ]
+[ ! -e "$work/下载" ]
+# Explicit absence/cancel must not edit the profile.
+before=$(cat "$DSH_HOME/profiles/web/package.json")
+if printf '\n' | env PATH="$work/field-path" /bin/sh "$work/legacy-transfer/tools/install-offline.sh" web "$python"; then echo 'Unselected launcher unexpectedly succeeded' >&2; exit 1; fi
+[ "$(cat "$DSH_HOME/profiles/web/package.json")" = "$before" ]
+echo 'LINUX NO GLOBAL DSH: one entrypoint, discovered off-PATH launcher, Chinese stale path, verified current installed version and safe cancellation passed.'
