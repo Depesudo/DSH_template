@@ -35,3 +35,7 @@ CI 的组件、隔离 PATH、不可达 registry、OOXML 读回不等同以上现
 - [ ] 实际 launcher 检测为空时通过同一安装脚本选择 native，确认实际 Harness 版本、准确 web profile、停止宿主及备份；不支持版本或取消不改变 profile。
 - [ ] 持久保留当前套件、仅重绑定本插件依赖并备份旧 manifest/lock；原生宿主完成锁协调后同一脚本核验实际版本及来源。安装未完成不得显示成功。
 - [ ] 使用现场 pnpm 11.22.0 和实际原生管理页复现安装、重启、健康检查；检查旧 TGZ 不再引用，其他插件与模板数据保留。CI 真实 host add 后端不等同 GUI 验收。
+
+### alpha.15.6 pnpm 11.22.0 store 专项
+- [ ] 旧 TGZ 缺失但 store 路径不变时，原生修复后由真实管理页完成升级；分别在原缓存存在、同路径缓存缺失的隔离备份环境验证。
+- [ ] 若 store 位置变更，记录 ERR_PNPM_UNEXPECTED_STORE 后由同一宿主支持的离线依赖维护恢复；不能用测试 fixture 的 CLI 路径等同现场无 CLI 的 GUI 能力。禁止在真实用户 profile 自动删除锁、node_modules、全局 store 或改变供应链策略。

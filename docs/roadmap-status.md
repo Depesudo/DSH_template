@@ -18,6 +18,8 @@ alpha.15.4：alpha.15.3 CI 48491051822 三类套件均在 npm test 因 CLI mock 
 
 alpha.15.5：alpha.15.4 CI 48493926283 13/13 通过后，实机旧 TGZ ENOENT 再现；当前包版本确认正确，web manifest/lock 未重绑定，备份及 launcher 检测为空，pnpm 11.22.0。新增无 CLI 的原生修复选项、持久源、明确版本确认与安装后核验；原真实 CLI 门禁之外增加现场 pnpm 版本的三个宿主 add 后端测试。实际产品和 GUI 待验收，不能仅据 CI 宣称 P0 闭环。
 
+alpha.15.6：alpha.15.5 CI 48499238876 三包构建及下载复验通过，新增 pnpm 11.22.0 原生修复已重绑定但 host add 在测试强制迁移 store 后失败（ERR_PNPM_UNEXPECTED_STORE）；9/13 成功，3 失败，门禁跳过。保留该负向回归并独立验证原 store 正常、同路径冷缓存、跨 store 的真实宿主维护恢复；native 安装器不自动迁移或删除数据。新 CI 未完成，实机 P0 未闭环。
+
 ## 已完成的开发
 
 | 模块 | 当前能力 |

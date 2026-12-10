@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.6 Linux store 场景拆分与真实宿主恢复（候选）
+
+- [alpha.15.5 CI 48499238876](https://github.com/Depesudo/DSH_template/actions/runs/48499238876)：9 成功、3 失败、最终门禁跳过。三包生成并下载复验，原 pnpm 11.28.5 三 Linux 宿主、Windows 三宿主、OOXML、Chromium 和 shell 无 CLI 修复通过；新增 11.22.0 三宿主首次安装及 native 持久保存、旧 TGZ 缺失重绑定/备份均成功，实际 add 因人为删除旧 store 后指向另一新 store，而 node_modules 仍关联旧 store，报 ERR_PNPM_UNEXPECTED_STORE。并非已经证明现场同样发生 store 迁移；不能交付 alpha.15.5。
+- 将新增真实宿主专项拆为原 store 保留、原 store 路径缓存清空、不同 store 路径三种独立 fixture（每种均删除旧 TGZ、保留其他可用本地 TGZ；原测试的跨 store 失败保留为负向回归，并验证同一宿主的 offline install/no-frozen-lockfile 重新协调及 add）。三版本均执行全部专项，继续要求锁文件、实际版本、其他插件和 patch 核验。原 11.28.5 和 Windows 门禁不变。
+- 生产 native 模式增加明确的 store 安全提示及失败后保留当前套件/备份的指引；不自动修改全局 pnpm 配置、删除锁或 node_modules、不直接运行 pnpm 绕过宿主策略。无 CLI 且 store 位置变更时需真实宿主支持的原生维护能力或管理员协助，后端测试不等同 GUI 迁移能力。现场 store 是否异常尚未知，新 CI 及实机验收待完成。
+
 ## 2026-12-10 | alpha.15.5 Linux 无可发现 CLI 的原生修复（候选）
 
 - [alpha.15.4 CI 48493926283](https://github.com/Depesudo/DSH_template/actions/runs/48493926283) 13/13 通过，但现场再次出现同一 ENOENT。用户只读证据：套件版本 0.1.0-alpha.15.4；/home/zs/.dsh/profiles/web/package.json 和 pnpm-lock.yaml 均引用缺失 alpha.14 中文下载路径，修复备份目录与 launcher 检测均无输出；现场 pnpm 11.22.0。未观察到重绑定成功，不能认定宿主恢复或锁协调失败；实际产品、宿主版本及本次安装入口仍未确认。CI 旧测试有可调用的 off-PATH CLI，不能覆盖无候选原生场景。

@@ -280,12 +280,24 @@ jobs:
           node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light
       - name: Prepare field pnpm 11.22.0 on connected CI host
         run: npm install -g pnpm@11.22.0 --ignore-scripts --no-audit --no-fund
-      - name: Real native repair backend regression with field pnpm 11.22.0
+      - name: Native repair with field pnpm 11.22.0 and retained store
         env:
           HARNESS_VERSION: ${{ matrix.harness }}
         run: |
           export TEST_PYTHON_PATH="$(command -v python3)"
           node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native
+      - name: Native repair with missing cache at original store location
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native-cold
+      - name: Native repair with changed store location and real host maintenance
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native-migrate
 
   real-office-interoperability:
     strategy:

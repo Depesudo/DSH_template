@@ -110,10 +110,14 @@ if [ "$native" = yes ]; then
   # never recreate the missing historical TGZ problem. The host owns its lock.
   "$node" "${package%/*}/tools/repair-profile-source.mjs" --profile-dir "$profile_dir" --host-version "$version" --apply
   echo "Native installation pending: manifest repair/preparation is complete; the plugin has not yet been verified as installed."
+  echo "Keep the selected host's existing pnpm store location. Do not change global pnpm configuration or delete node_modules/lockfiles. If the host reports ERR_PNPM_UNEXPECTED_STORE, stop and use that same host's supported offline dependency reinstallation/maintenance path (administrator if no such UI). This script does not migrate stores or bypass host policies."
   printf "Reopen the same DSH host/profile, keep external networking disconnected, and select this local package in its native plugin manager:\n%s\n" "$package"
   printf "After the host finishes installing, enter y to verify; Enter leaves installation pending: "
   if IFS= read -r complete && [ "$complete" = y ]; then
-    "$node" "$target" verify-installed "$mode" "${package%/*}"
+    if ! "$node" "$target" verify-installed "$mode" "${package%/*}"; then
+      echo "Native installation not verified; retain the current package and profile backup. Check the host installation log, including any store-location error, before retrying." >&2
+      exit 1
+    fi
     echo "Installation verified. Enable the plugin if needed and call template_health."
   else
     printf "Native installation pending. To check later, run: sh \"%s/tools/install-offline.sh\" --verify-native %s\n" "${package%/*}" "$mode"

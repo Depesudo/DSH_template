@@ -145,6 +145,7 @@ if printf "0.2.2-rc.3\nn\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh 
 [ "$(cat "$DSH_HOME/profiles/web/pnpm-lock.yaml")" = "$lock_before" ]
 printf "native\n0.2.2-rc.3\ny\n\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh "$source/tools/install-offline.sh" web "$python" > "$work/native-output"
 grep -F "Native installation pending" "$work/native-output"
+grep -F "ERR_PNPM_UNEXPECTED_STORE" "$work/native-output"
 if grep -F "Installation verified:" "$work/native-output"; then echo "Premature native installation success" >&2; exit 1; fi
 native_retained="$XDG_DATA_HOME/DSH-Template-Center/versions/$version/preinstalled-preview"
 [ -f "$native_retained/plugin.tgz" ]

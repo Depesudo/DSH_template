@@ -8,7 +8,10 @@ import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {harnessRange,harnessVersions} from '../tools/compatibility.mjs';
 const [hostArg,kitArg,version,mode='full',upgradeMode='cli']=process.argv.slice(2);
-const light=mode==='light',nativeUpgrade=upgradeMode==='native';assert(['full','light'].includes(mode));assert(!light||process.platform==='linux');assert(['cli','native'].includes(upgradeMode)&&(!nativeUpgrade||light));
+const light=mode==='light',nativeUpgrade=upgradeMode!=='cli';
+const coldStore=upgradeMode==='native-cold',migrateStore=upgradeMode==='native-migrate';
+assert(['full','light'].includes(mode));assert(!light||process.platform==='linux');
+assert(['cli','native','native-cold','native-migrate'].includes(upgradeMode)&&(!nativeUpgrade||light));
 assert(harnessVersions.includes(version),'Unexpected matrix version');
 const host=await realpath(resolve(hostArg)),kit=await realpath(resolve(kitArg));
 const req=createRequire(join(host,'package.json'));
@@ -55,7 +58,8 @@ function cliRun(args){
 }
 // Real upgrade test deliberately creates a tiny synthetic previous release
 // (never downloads or ships historical plugin content). A second direct
-// bundle must survive unchanged. Remove the old source and use a new store.
+// bundle must survive unchanged. Always remove the old source. Native tests
+// distinguish retained store, missing cache at the same location, and migration.
 async function testMissingOldSource(){
   const upgrade=light?'web':'template-upgrade',target=join(home,'profiles',upgrade),fixtureRoot=join(dir,light?'下载':'fixture packages');
   await mkdir(target,{recursive:true});await mkdir(fixtureRoot);
@@ -79,8 +83,13 @@ async function testMissingOldSource(){
   const original=await readFile(manifestFile,'utf8'),before=JSON.parse(original),lock=await readFile(lockFile,'utf8'),patch=await readFile(patchFile,'utf8');
   assert.equal(JSON.parse(await readFile(join(target,'node_modules','dsh-template-center','package.json'),'utf8')).version,'0.0.1');
   assert(before.dependencies?.['dsh-template-test-other']);
-  // Old tarball and its build directory and store are no longer available.
-  await rm(old);await rm(join(fixtureRoot,'dsh-template-center'),{recursive:true,force:true});await rm(oldStore,{recursive:true,force:true});
+  // Remove the previous TGZ in every scenario. Do not conflate the ordinary
+  // native add with changing the pnpm store path linked by node_modules.
+  await rm(old);await rm(join(fixtureRoot,'dsh-template-center'),{recursive:true,force:true});
+  if(!nativeUpgrade||coldStore||migrateStore){
+    await rm(oldStore,{recursive:true,force:true});
+    await assert.rejects(access(oldStore),{code:'ENOENT'});
+  }else await access(oldStore);
   await assert.rejects(access(old),{code:'ENOENT'});
   const preview=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version});
   assert.equal(preview.oldState,'missing');assert.equal(preview.status,'rebind-needed');assert.equal(await readFile(manifestFile,'utf8'),original);
@@ -94,7 +103,8 @@ async function testMissingOldSource(){
     const notOnPath=spawnSync('/bin/sh',['-c','! command -v dsh >/dev/null'],{env:offEnv,encoding:'utf8'});
     assert.equal(notOnPath.status,0,'Expected no global dsh');
     if(nativeUpgrade){
-      const nativeEnv={...offEnv,DSH_CLI_PATH:"",DSH_HOST_NODE:""};
+      const selectedStore=migrateStore?newStore:oldStore;
+      const nativeEnv={...offEnv,DSH_CLI_PATH:"",DSH_HOST_NODE:"",npm_config_store_dir:selectedStore};
       const pnpm=spawnSync("pnpm",["--version"],{env:nativeEnv,encoding:"utf8",timeout:10000});
       assert.equal(pnpm.status,0,pnpm.stderr);assert.equal(pnpm.stdout.trim(),"11.22.0");
       const prepared=spawnSync("/bin/sh",[join(kit,"tools","install-offline.sh"),"--native",upgrade,process.env.TEST_PYTHON_PATH],{cwd:dir,env:nativeEnv,input:version+"\ny\n\n",encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
@@ -112,12 +122,34 @@ async function testMissingOldSource(){
       assert.equal(await readFile(join(target,backups[0],"pnpm-lock.yaml"),"utf8"),lock);
       await access(current);
       // Actual published host add operation as a backend proxy for native UI.
-      // Not an Electron/browser GUI acceptance test.
-      cliRun(["plugin","--profile",upgrade,"add",current,"--offline","--ignore-scripts","--store-dir",newStore]);
+      // Not an Electron/browser GUI acceptance test. Never switch stores as
+      // part of normal native add; keep the original recorded store path.
+      const addArgs=["plugin","--profile",upgrade,"add",current,"--offline","--ignore-scripts","--store-dir",selectedStore];
+      if(migrateStore){
+        // Preserve the original alpha.15.5 failure as a negative regression.
+        // pnpm 11.22.0 rejects add across store locations until the host
+        // reinstalls. Use the real host maintenance path, not a global config
+        // change, lock deletion, or manual node_modules modification.
+        assert.throws(()=>cliRun(addArgs),err=>{
+          assert.match(err.message,/ERR_PNPM_UNEXPECTED_STORE/);
+          console.log("EXPECTED STORE MIGRATION GUARD: "+err.message);
+          return true;
+        });
+        const afterDenied=JSON.parse(await readFile(manifestFile,"utf8"));
+        assert.equal(afterDenied.dependencies["dsh-template-center"],"file:"+current);
+        assert.equal(afterDenied.dependencies["dsh-template-test-other"],before.dependencies["dsh-template-test-other"]);
+        cliRun(["plugin","--profile",upgrade,"install","--offline","--no-frozen-lockfile","--ignore-scripts","--store-dir",selectedStore]);
+      }
+      // Ordinary add or add after an explicitly reconciled store migration.
+      // In native-cold, the original store directory is absent, so add must
+      // reconstruct the current plugin from its retained TGZ without old cache.
+      if(coldStore)await assert.rejects(access(oldStore),{code:"ENOENT"});
+      cliRun(addArgs);
+      await access(selectedStore);
       const verified=spawnSync("/bin/sh",[join(retained,"tools","install-offline.sh"),"--verify-native",upgrade],{cwd:dir,env:nativeEnv,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
       assert.equal(verified.status,0,(verified.error?.message??"")+"\n"+verified.stdout+"\n"+verified.stderr);
       assert.match(verified.stdout,/Installation verified:/);console.log(verified.stdout);
-      console.log("REAL NATIVE REPAIR BACKEND "+version+": pnpm 11.22.0, no CLI required for preparation, persistent source, actual host add and postcheck passed.");
+      console.log("REAL NATIVE REPAIR BACKEND "+version+" "+upgradeMode+": pnpm 11.22.0, no CLI required for preparation, persistent source, actual host "+(migrateStore?"maintenance install then add":"add")+" and postcheck passed.");
     }else{
     const installed=spawnSync('/bin/sh',[join(kit,'tools','install-offline.sh'),upgrade,process.env.TEST_PYTHON_PATH],{cwd:dir,env:offEnv,input:'y\n',encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
     assert.equal(installed.status,0,(installed.error?.message??'')+'\n'+installed.stdout+'\n'+installed.stderr);
@@ -150,7 +182,7 @@ async function testMissingOldSource(){
   assert(!(await readFile(lockFile,'utf8')).includes('dsh-template-center-0.0.1.tgz'),'Old fixture TGZ still in lockfile');
   assert.equal(await readFile(patchFile,'utf8'),patch);
   await assert.rejects(access(old),{code:'ENOENT'});
-  console.log('REAL INDEPENDENT UPGRADE '+version+' '+mode+': previous TGZ absent, new store, current version installed, unrelated plugin and patch retained.');
+  console.log('REAL INDEPENDENT UPGRADE '+version+' '+mode+' '+upgradeMode+': previous TGZ absent, '+(!nativeUpgrade||migrateStore?'new store':coldStore?'cold cache at original store path':'original store retained')+', current version installed, unrelated plugin and patch retained.');
 }
 let ctx;
 try{

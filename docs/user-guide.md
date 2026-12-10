@@ -26,7 +26,7 @@ sh tools/install-offline.sh
 
 按提示选择实际非 desktop profile；已明确目标可直接执行 sh tools/install-offline.sh web。第二个参数仍可提供 Python 3.10+ 的绝对路径，留空自动识别，无须执行独立校验或修复脚本。安装器打印目标 profile、实际 DSH launcher 及核验版本，要求确认可信来源、已停止同一宿主、备份配置/模板、断外网，然后自动修复自身的历史来源、调用原宿主离线安装并核对实际安装版本及依赖路径。
 
-dsh 不在 PATH 时，安装器只读查找常见用户安装目录、官方安装目录、同用户进程显式 CLI 路径，列出候选；由用户选择实际宿主的绝对路径，不自动运行未经选择的候选，不借用另一个产品的 CLI。如果真实 CLI 不在候选中，可输入其绝对路径；高级用户也可设置 DSH_CLI_PATH（若仅有可验证的 @deepseek-ai/dsh/lib/bin.js，需使用兼容的实际宿主 Node，可设置 DSH_HOST_NODE）。无可调用 CLI 时可输入 native 或直接使用 sh tools/install-offline.sh --native web（web 换成实际 profile）。必须从实际宿主确认精确 Harness 版本，停止该宿主、备份及断外网后确认。脚本持久准备本版套件、备份并重绑定本插件的旧源；重新打开同一宿主，在原生管理器选择打印的本地 TGZ，返回终端输入 y 核验。如果退出或未安装完成，只报告 pending；使用打印的同一脚本 --verify-native 命令核验。无兼容版本或取消时不改变 profile，不安装另一个 DSH。原生管理器是否能成功协调锁文件需现场验证。
+dsh 不在 PATH 时，安装器只读查找常见用户安装目录、官方安装目录、同用户进程显式 CLI 路径，列出候选；由用户选择实际宿主的绝对路径，不自动运行未经选择的候选，不借用另一个产品的 CLI。如果真实 CLI 不在候选中，可输入其绝对路径；高级用户也可设置 DSH_CLI_PATH（若仅有可验证的 @deepseek-ai/dsh/lib/bin.js，需使用兼容的实际宿主 Node，可设置 DSH_HOST_NODE）。无可调用 CLI 时可输入 native 或直接使用 sh tools/install-offline.sh --native web（web 换成实际 profile）。必须从实际宿主确认精确 Harness 版本，停止该宿主、备份及断外网后确认。脚本持久准备本版套件、备份并重绑定本插件的旧源；重新打开同一宿主，在原生管理器选择打印的本地 TGZ，返回终端输入 y 核验。如果退出或未安装完成，只报告 pending；使用打印的同一脚本 --verify-native 命令核验。无兼容版本或取消时不改变 profile，不安装另一个 DSH。原生管理器是否能成功协调锁文件需现场验证。保持宿主原有 pnpm store 路径；若报 ERR_PNPM_UNEXPECTED_STORE，不更改全局 store、不删除 node_modules 或锁文件，保留当前包和备份，通过同一宿主支持的离线依赖重新安装/维护入口处理；若没有相应原生入口，请管理员协助。安装器不自动迁移整个宿主的依赖存储。
 
 轻量 CLI 不强制复制套件，沿用原模板目录及包管理器。显式 Python 偏好尽力安全保存，失败只提示。首次安装可直接从原生界面选 TGZ；已有历史源缺失时优先使用统一安装器的 CLI 或 native 修复分支，不直接重复 add。--prepare 为高级原生准备选项，不是正常安装升级前提。
 
@@ -38,7 +38,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15.5-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15.6-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
