@@ -44,10 +44,10 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
   if ext=='xlsx': z.writestr('xl/workbook.xml','<workbook/>')
   if ext=='pptx': z.writestr('ppt/presentation.xml','<presentation/>')
 `;
-    run(pythonPath,['-I','-c',make,templateDir]);
+    run(pythonPath,['-I','-B','-c',make,templateDir]);
     for(const format of ['docx','xlsx','pptx']){
       const {templates}=await call('template_search',{query:'offline',format});assert.equal(templates.length,1);const d=await call('template_detail',{id:templates[0].id});assert.deepEqual(d.fields,['topic'],d.warning);const out=await call('template_generate',{id:d.id,sha256:d.sha256,values:{topic:'OFFLINE_OK'}});
-      run(pythonPath,['-I','-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert any(b"OFFLINE_OK" in z.read(n) for n in z.namelist() if n.endswith(".xml"))',out.path]);
+      run(pythonPath,['-I','-B','-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert any(b"OFFLINE_OK" in z.read(n) for n in z.namelist() if n.endswith(".xml"))',out.path]);
     }
     console.log('Offline pnpm install (empty store, unreachable registry), package import and tool smoke passed');
   }finally{await rm(dir,{recursive:true,force:true});}

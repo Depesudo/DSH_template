@@ -2,7 +2,7 @@
 import {mkdtemp,mkdir,cp,readFile,writeFile,rename,rm,lstat,realpath} from 'node:fs/promises';
 import {resolve,dirname,join,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {inventory,verifyKit,assertPublishableInventory} from './verify-kit.mjs';
+import {inventory,verifyKit,assertPublishableInventory,compareInventory,describeInventoryDiff} from './verify-kit.mjs';
 import {verifyPackage,run} from './verify-package.mjs';
 import {probePython} from '../src/health.js';
 import {relocateKit} from './relocate-kit.mjs';
@@ -50,6 +50,7 @@ try{
     await cp(join(kit,'runtime','python'),join(runtime,'python'),{recursive:true,force:false,errorOnExist:true});
     const marker=JSON.stringify({platform:process.platform,arch:'x64',python:python.version})+'\n';await writeFile(join(runtime,'bundled.json'),marker);await writeFile(join(kit,'runtime','bundled.json'),marker);
   }
+  const originalRuntime=full?await inventory(join(kit,'runtime','python')):null;
   const report=JSON.parse(npm(['pack','--json','--pack-destination',packed]));
   const p=report[0];if(!p?.filename||!p.files)throw Error('Missing npm pack report');
   const paths=new Set(p.files.map(f=>f.path));if(!paths.has('skills/enterprise-template/SKILL.md'))throw Error('Bundled enterprise skill omitted by npm pack');for(const name of ['@deepseek-ai/schemastery','@deepseek-ai/cosmokit','@standard-schema/spec'])if(!paths.has('node_modules/'+name+'/package.json'))throw Error('Bundled dependency missing: '+name);
@@ -80,7 +81,7 @@ try{
   await cp(tgz,join(kit,'plugin.tgz'));
   run('tar',['-xzf',tgz,'-C',extract]);
   const packageDir=join(extract,'package');
-  if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));if(JSON.stringify(Object.entries(packedRuntime).sort())!==JSON.stringify(Object.entries(expected).sort()))throw Error('Embedded Python content differs from verified runtime');}
+  if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));const check=(before,after,where)=>{const diff=compareInventory(before,after);if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(where+'\n'+describeInventoryDiff(diff));};check(originalRuntime,expected,'Runtime changed during verification');check(originalRuntime,packedRuntime,'Embedded Python content differs from verified runtime');}
   for(const name of ['admin.js','admin','src','skills','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
   const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,harnessVersions,desktopTargets,node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};

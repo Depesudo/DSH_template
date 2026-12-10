@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15 第二轮 CI 与 Linux 完整包修复
+
+- [CI 48448685420](https://github.com/Depesudo/DSH_template/actions/runs/48448685420)（9adb18832390845cd1b8aa34790abbe2654b91ac）结束：Windows 完整包、Linux 轻量包（含自动检测/安装路径联动）、Chromium、Windows/Linux 真实 OOXML 互操作、Windows 三实际宿主全部通过。Linux 完整包 Node 35/35、Python 11/11、空 store 不可达 registry 安装及已安装渲染 smoke 通过，但随后 Python 运行时文件清单不一致，导致完整包未发布；Linux 三宿主与最终门禁跳过。该轮 Windows/Linux 轻量产物仅为未整体通过的候选，不交付。
+- 修复：两个 Python 运行时验证调用补齐 -B 防止生成字节码缓存；在 pack 前记录基准清单，并逐路径对比构建运行时、验证后的运行时及 TGZ 内容，失败时列出缺失、额外、变更文件。推测原差异来自验证写入 __pycache__，原日志未列出文件，须新 CI 确认；不放宽清单门禁。
+- 首轮旧测试假定未配置即无 Python，已改为显式无效路径保持原拒绝填充测试。当前仍需完整 Linux 包、Linux 三宿主、最终门禁和现场验收。
+
 ## 2026-12-10 | alpha.15 P0 开发候选
 
 - alpha.14.1 纯说明版 CI 48446628550 已成功，原 alpha.14 业务功能不变。
