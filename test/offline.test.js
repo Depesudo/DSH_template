@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm,realpath,readFile,lstat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {inventory,verifyKit,compareInventory,describeInventoryDiff,assertPublishableInventory} from '../tools/verify-kit.mjs';
+import {inventory,verifyKit,compareInventory,describeInventoryDiff,assertPublishableInventory,assertKitPlatform} from '../tools/verify-kit.mjs';
+import {auditPortableTree,assertPortableManifest,portablePolicy} from '../tools/portable-linux.mjs';
 import {health,probePython} from '../src/health.js';
 import {resolvePython,selectSystemPython,trustedSystemPython} from '../src/runtime.js';
 import {harnessVersions,harnessRange,desktopTargets,isSupportedHarness} from '../tools/compatibility.mjs';
@@ -102,4 +103,23 @@ test('Linux installer Python preference is version scoped and rejects unsafe fil
  await assert.rejects(recordLinuxPythonSelection(version,'python3',dir),/Invalid/);
  const {chmod}=await import('node:fs/promises');await chmod(join(target,'python-selection.json'),0o666);
  await assert.rejects(readLinuxPythonSelection(version,dir),/Unsafe/);
+});
+
+test('portable Linux metadata only admits audited runtime-free Linux lightweight kit',()=>{
+ const digest='a'.repeat(64),m={platform:'linux',arch:'any',kind:'preinstalled-preview',python:{mode:'preinstalled'},files:{'plugin.tgz':digest,'tools/install-offline.sh':digest},portablePayload:{policy:portablePolicy,archiveSha256:digest}};
+ assert.doesNotThrow(()=>assertPortableManifest(m));
+ if(process.platform==='linux')assert.doesNotThrow(()=>assertKitPlatform(m));else assert.throws(()=>assertKitPlatform(m),/OS\/architecture mismatch/);
+ for(const invalid of [{...m,kind:'self-contained'},{...m,platform:'win32'},{...m,arch:'x64'},{...m,python:{mode:'bundled'}},{...m,nodeRuntime:{mode:'bundled'}},{...m,files:{...m.files,'runtime/node/node':digest}},{...m,files:{...m.files,'native.node':digest}},{...m,portablePayload:{policy:portablePolicy,archiveSha256:'b'.repeat(64)}},{...m,portablePayload:undefined}])assert.throws(()=>assertPortableManifest(invalid),/portable|Architecture-specific/i);
+ const wrong=process.arch==='x64'?'arm64':'x64';
+ assert.throws(()=>assertKitPlatform({platform:process.platform,arch:wrong,kind:'self-contained'}),/OS\/architecture mismatch/);
+ assert.throws(()=>assertKitPlatform({platform:process.platform,arch:wrong,kind:'preinstalled-preview'}),/OS\/architecture mismatch/);
+});
+test('portable payload audits bundled dependency files and rejects native artifacts and install hooks',async t=>{
+ const dir=await fixture(t),dep=join(dir,'node_modules','example');await mkdir(dep,{recursive:true});
+ const pkg=join(dep,'package.json');await writeFile(pkg,JSON.stringify({name:'example',version:'1.0.0'}));await writeFile(join(dep,'index.js'),'export default 1;');
+ assert.equal((await auditPortableTree(dir)).files,2);
+ await writeFile(join(dep,'native.node'),'not even binary');await assert.rejects(auditPortableTree(dir),/Architecture-specific/);await rm(join(dep,'native.node'));
+ await writeFile(join(dep,'hidden-payload'),Buffer.from([0x7f,0x45,0x4c,0x46,0,0xff]));await assert.rejects(auditPortableTree(dir),/binary/i);await rm(join(dep,'hidden-payload'));
+ for(const bad of [{cpu:['x64']},{libc:['glibc']},{scripts:{install:'node install.js'}},{optionalDependencies:{'native-addon':'1.0.0'}}]){await writeFile(pkg,JSON.stringify({name:'example',...bad}));await assert.rejects(auditPortableTree(dir),/Platform-specific/);}
+ await writeFile(pkg,JSON.stringify({name:'example'}));await mkdir(join(dir,'runtime'));await assert.rejects(auditPortableTree(dir),/Bundled runtime/);
 });

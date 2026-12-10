@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.8 单一 Linux 通用轻量包（候选）
+
+- [alpha.15.7 CI 48506555526](https://github.com/Depesudo/DSH_template/actions/runs/48506555526)：17/17 及最终门禁通过，x64、ARM64 轻量及两 x64 完整包构建通过；用户明确不想按 CPU 架构选包，希望恢复 alpha.14 安装便利性。
+- 取消分别构建/上传两种轻量包：x64 runner 仅构建一次 Linux 通用轻量 ZIP，ARM64 原生 runner 下载同一 artifact ID，执行安装脚本、Node 26.8.2、三个实际宿主及 pnpm 11.22.0 九项回归；x64 宿主使用同一产物。只允许受审计的无内置运行时 Linux 轻量包 arch=any，其他包严格匹配；审计展开 TGZ 文件、捆绑依赖、元数据及安装钩子，绑定 TGZ SHA256；安装校验文件哈希、外层源码/数据及实际运行环境。不代表安全签名或所有 CPU 的现场兼容承诺。
+- 首次安装仍可直接使用可信 TGZ；已有失效源使用统一脚本 native web 或 CLI 自动重绑定；保留完整包、管理 UI、Skill、独立升级、数据保护和宿主精确版本要求。原门禁保留，新增便携元数据/二进制/架构限定/安装钩子拒绝测试。新 CI 和实际 GUI 验收待完成。
+
 ## 2026-12-10 | alpha.15.7 ARM64 轻量离线包（候选）
 
 - [alpha.15.6 CI 48502327587](https://github.com/Depesudo/DSH_template/actions/runs/48502327587) 13/13 与最终门禁通过，pnpm 11.22.0 的三真实 Linux x64 宿主 × 原 store/同路径冷缓存/迁移恢复 9/9；三种包生成并下载复验。现场曾误在 alpha.15.4 目录执行 --native web，被当作 Python 路径。更正到 alpha.15.6 后报 Offline kit OS/architecture mismatch。用户实测 Node linux/arm64 v26.8.2，而当前清单 linux/x64 preinstalled-preview。alpha.14 已有同一架构检查，用户同机旧版可安装，先前实际原生直接 TGZ 或 shell 入口未完全确认，不能断言新版新增架构限制。

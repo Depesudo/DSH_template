@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {probePython,selectSystemPython} from '../src/runtime.js';
 import {readLinuxPythonSelection} from '../src/linux-python-selection.js';
 import {assertCompatibility} from './compatibility.mjs';
+import {assertPortableManifest,auditPortableTree} from './portable-linux.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const manifestName='offline-manifest.json';
 export async function inventory(dir){
@@ -61,14 +62,14 @@ export function assertPublishableInventory(files){
       throw Error('Unapproved hidden distribution file: '+JSON.stringify(p));
   }
 }
-// Keep strict architecture matching for both kinds. Native ARM64 lightweight
-// builds record arm64; bundled x64 executables must never run on ARM64 by guess.
+// Only audited runtime-free Linux lightweight releases are portable.
+// Complete runtime kits and older architecture-specific kits remain strict.
 export function assertKitPlatform(manifest){
-  if(manifest.platform!==process.platform||manifest.arch!==process.arch){
-    const target=process.platform+'/'+process.arch,kit=manifest.platform+'/'+manifest.arch;
-    const hint=process.platform==='linux'&&['x64','arm64'].includes(process.arch)?' Choose the linux-'+process.arch+'-preinstalled-preview kit when the host runtimes are already installed.':' Choose an offline kit built for the actual runtime.';
-    throw Error('Offline kit OS/architecture mismatch: kit='+kit+'; runtime='+target+'; Node '+process.version+'.'+hint);
-  }
+  if(manifest.arch==='any'||manifest.portablePayload!==undefined){
+    assertPortableManifest(manifest);
+    if(process.platform==='linux')return;
+  }else if(manifest.platform===process.platform&&manifest.arch===process.arch)return;
+  throw Error('Offline kit OS/architecture mismatch: kit='+manifest.platform+'/'+manifest.arch+'; runtime='+process.platform+'/'+process.arch+'; Node '+process.version+'. For Linux with existing runtimes use the universal Linux lightweight kit.');
 }
 export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   dir=await realpath(dir);
@@ -79,12 +80,17 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   if(!/^0\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(manifest.version))throw Error('Invalid kit version');
   const actual=await inventory(dir);const diff=compareInventory(manifest.files,actual);
   if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(describeInventoryDiff(diff));
+  if(manifest.arch==='any'||manifest.portablePayload!==undefined){
+    assertPortableManifest(manifest);
+    await auditPortableTree(dir,{looseKit:true});
+  }
   if(integrityOnly)return {manifest};
   const pkg=JSON.parse(await readFile(join(dir,'package.json'),'utf8'));
   if(pkg.name!==manifest.package||pkg.version!==manifest.version||pkg.engines?.dsh!==manifest.dsh)throw Error('Kit package metadata disagrees with compatibility manifest');
   if(pkg.files?.includes('skills')&&!Object.hasOwn(actual,'skills/enterprise-template/SKILL.md'))throw Error('Bundled enterprise skill is missing');
   assertKitPlatform(manifest);
   if(!['self-contained','preinstalled-preview'].includes(manifest.kind)||!['bundled','preinstalled'].includes(manifest.python?.mode))throw Error('Invalid offline kit runtime kind');
+  if(manifest.kind==='preinstalled-preview'&&manifest.python.mode!=='preinstalled')throw Error('Lightweight kit must use preinstalled Python');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
   if(manifest.kind==='self-contained'){
     const windows=manifest.platform==='win32',linux=manifest.platform==='linux';

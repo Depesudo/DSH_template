@@ -6,6 +6,7 @@ import {inventory,verifyKit,assertPublishableInventory,compareInventory,describe
 import {verifyPackage,run} from './verify-package.mjs';
 import {probePython} from '../src/health.js';
 import {relocateKit} from './relocate-kit.mjs';
+import {auditPortableTree,portablePolicy} from './portable-linux.mjs';
 import {harnessVersions,harnessRange,desktopTargets} from './compatibility.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 let stage,stagedRuntime;
@@ -17,13 +18,15 @@ try{
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Use Node.js >=24.9.0 on the matching build OS/architecture');
   if(!process.env.npm_execpath)throw Error('Run via npm run offline:build');
   const npm=(a,options={})=>run(process.execPath,[process.env.npm_execpath,...a],{cwd:root,...options});
-  const out=resolve(opt['--out']??join(root,'dist',`dsh-template-center-${pkg.version}-${process.platform}-${process.arch}-offline`));
+  const portable=process.platform==='linux'&&!opt['--node-dir'];
+  const out=resolve(opt['--out']??join(root,'dist',`dsh-template-center-${pkg.version}-${process.platform}-${portable?'portable':process.arch}-offline`));
   try{await lstat(out);throw Error('Output directory already exists; use a new one');}catch(e){if(e.code!=='ENOENT')throw e;}
   const full=Boolean(opt['--node-dir']);
   console.log('Offline kit build target: '+process.platform+'/'+process.arch+' '+process.version+' '+(full?'self-contained':'preinstalled-preview'));
   if(process.platform==='win32'&&!full)throw Error('Windows default requires --node-dir and --python-dir; use tools/prepare-windows-runtime.ps1');
   const windows=process.platform==='win32',linux=process.platform==='linux';
   if(full&&(!(windows||linux)||process.arch!=='x64'||!opt['--python-dir']||!opt['--runtime-record']))throw Error('Full kit requires Windows or Linux x64, approved Node/Python directories and runtime provenance record');
+  if(portable&&opt['--python-dir'])throw Error('Linux portable lightweight build requires preinstalled Python, not a bundled runtime');
   if(opt['--python-dir']&&opt['--python-path'])throw Error('Choose exactly one Python input');
   if(opt['--python-exe']&&!opt['--python-dir'])throw Error('--python-exe requires --python-dir');
   await mkdir(dirname(out),{recursive:true});stage=await mkdtemp(join(dirname(out),'.offline-stage-'));
@@ -87,10 +90,15 @@ try{
   await cp(tgz,join(kit,'plugin.tgz'));
   run('tar',['-xzf',tgz,'-C',extract]);
   const packageDir=join(extract,'package');
+  if(portable){const audit=await auditPortableTree(packageDir);console.log('PORTABLE LINUX PAYLOAD AUDIT: '+JSON.stringify(audit)+'; entire TGZ including bundled dependencies is UTF-8 source/data, no native runtime or install hooks.');}
   if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));const check=(before,after,where)=>{const diff=compareInventory(before,after);if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(where+'\n'+describeInventoryDiff(diff));};check(originalRuntime,expected,'Runtime changed during verification');check(originalRuntime,packedRuntime,'Embedded Python content differs from verified runtime');}
   for(const name of ['admin.js','admin','src','skills','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
-  const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,harnessVersions,desktopTargets,node:pkg.engines.node,platform:process.platform,arch:process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
+  const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,harnessVersions,desktopTargets,node:pkg.engines.node,platform:process.platform,arch:portable?'any':process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};
+  if(portable){
+    await auditPortableTree(kit,{looseKit:true});
+    manifest.portablePayload={policy:portablePolicy,archiveSha256:manifest.files['plugin.tgz']};
+  }
   assertPublishableInventory(manifest.files);
   await writeFile(join(kit,'offline-manifest.json'),JSON.stringify(manifest,null,2)+'\n');
   await verifyKit(kit,{pythonPath});

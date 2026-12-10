@@ -115,7 +115,7 @@ jobs:
           for file in tools/*.sh test/*.sh; do sh -n "$file"; done
           node --check ci/upstream-host-smoke.mjs
           node --input-type=module -e "import {resolvePython} from './src/runtime.js'; const p=await resolvePython({pythonPath:''}); if(!p.ready||p.source!=='system')throw Error(JSON.stringify(p)); console.log(JSON.stringify(p));"
-      - name: Build preinstalled-runtime developer preview
+      - name: Build one universal Linux lightweight artifact
         run: |
           python_path=$(python -c 'import sys; print(sys.executable)')
           npm run offline:build -- --python-path "$python_path" --out dist/offline-kit
@@ -130,7 +130,7 @@ jobs:
         id: upload_linux
         uses: actions/upload-artifact@v4
         with:
-          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-x64-preinstalled-preview-attempt-${{ github.run_attempt }}
+          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-preinstalled-preview-attempt-${{ github.run_attempt }}
           path: dist/offline-kit/
           include-hidden-files: true
           if-no-files-found: error
@@ -174,96 +174,41 @@ jobs:
         run: |
           cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
           node dist/downloaded-kit/tools/verify-kit.mjs --python "$(python -c 'import sys; print(sys.executable)')"
+          node -e "const m=require('./dist/downloaded-kit/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='any'||m.portablePayload?.policy!=='linux-utf8-source-v1')throw Error('Expected universal Linux artifact'); console.log('UNIVERSAL TGZ SHA256 '+m.portablePayload.archiveSha256)"
 
 
   linux-preinstalled-arm64:
+    needs: [linux-preinstalled-preview]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
-    outputs:
-      artifact-id: ${{ steps.upload_linux.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24.9.0'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v4
         with:
           python-version: '3.12'
-      - name: Assert native Linux ARM64 builder
-        run: node -e "if(process.platform!=='linux'||process.arch!=='arm64')throw Error('Expected native linux/arm64'); console.log(process.platform+'/'+process.arch+' '+process.version)"
-      - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
-      - run: node --check index.js && node --check client.js && node --check admin.js && node --check admin/app.js
-      - name: Validate shell entry points and host smoke syntax
-        run: |
-          for file in tools/*.sh test/*.sh; do sh -n "$file"; done
-          node --check ci/upstream-host-smoke.mjs
-          node --input-type=module -e "import {resolvePython} from './src/runtime.js'; const p=await resolvePython({pythonPath:''}); if(!p.ready||p.source!=='system')throw Error(JSON.stringify(p)); console.log(JSON.stringify(p));"
-      - name: Build preinstalled-runtime developer preview
-        run: |
-          python_path=$(python -c 'import sys; print(sys.executable)')
-          npm run offline:build -- --python-path "$python_path" --out dist/offline-kit
-          sh test/linux_preinstalled_smoke.sh dist/offline-kit "$python_path"
-      - name: Read package version for artifact naming
-        id: package_version
-        shell: bash
-        run: |
-          version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Upload candidate with all approved hidden runtime files
-        id: upload_linux
-        uses: actions/upload-artifact@v4
-        with:
-          name: dsh-template-center-${{ steps.package_version.outputs.version }}-linux-arm64-preinstalled-preview-attempt-${{ github.run_attempt }}
-          path: dist/offline-kit/
-          include-hidden-files: true
-          if-no-files-found: error
-      - name: Download exact uploaded artifact ID
-        id: download_linux
-        continue-on-error: true
+      - name: Download the SAME universal lightweight artifact built on x64
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
+          artifact-ids: ${{ needs.linux-preinstalled-preview.outputs.artifact-id }}
           merge-multiple: true
-          path: dist/downloaded-kit/
-      - name: Backoff after transient artifact download failure
-        if: steps.download_linux.outcome == 'failure'
-        shell: bash
+          path: dist/downloaded-kit
+      - name: Native ARM64 verification and installer tests on identical artifact
         run: |
-          sleep 10
-          rm -rf dist/downloaded-kit
-      - name: Retry download of same artifact ID
-        id: download_linux_retry
-        if: steps.download_linux.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
-          merge-multiple: true
-          path: dist/downloaded-kit/
-      - name: Backoff before final artifact download attempt
-        if: steps.download_linux.outcome == 'failure' && steps.download_linux_retry.outcome == 'failure'
-        shell: bash
-        run: |
-          sleep 20
-          rm -rf dist/downloaded-kit
-      - name: Final download attempt (failure is fatal)
-        if: steps.download_linux.outcome == 'failure' && steps.download_linux_retry.outcome == 'failure'
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ steps.upload_linux.outputs.artifact-id }}
-          merge-multiple: true
-          path: dist/downloaded-kit/
-      - name: Verify downloaded Linux candidate
-        run: |
-          cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
-          node dist/downloaded-kit/tools/verify-kit.mjs --python "$(python -c 'import sys; print(sys.executable)')"
+          node -e "if(process.platform!=='linux'||process.arch!=='arm64')throw Error('Expected native linux/arm64'); console.log(process.platform+'/'+process.arch+' '+process.version)"
+          node -e "const m=require('./dist/downloaded-kit/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='any'||m.portablePayload?.policy!=='linux-utf8-source-v1')throw Error('Expected universal Linux artifact'); console.log('UNIVERSAL TGZ SHA256 '+m.portablePayload.archiveSha256)"
+          sh dist/downloaded-kit/tools/check-offline.sh --python /usr/bin/python3
+          sh dist/downloaded-kit/tools/check-offline.sh
+          sh test/linux_preinstalled_smoke.sh dist/downloaded-kit /usr/bin/python3
+          node --test test/offline.test.js
       - uses: actions/setup-node@v4
         with:
           node-version: '26.8.2'
-      - name: Field ARM64 Node 26.8.2 installer regression on exact downloaded kit
+      - name: Field ARM64 Node 26.8.2 installer regression on SAME artifact
         run: |
           node -e "if(process.platform!=='linux'||process.arch!=='arm64'||process.version!=='v26.8.2')throw Error('Unexpected field Node runtime'); console.log(process.platform+'/'+process.arch+' '+process.version)"
-          node -e "const m=require('./dist/downloaded-kit/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='arm64'||m.kind!=='preinstalled-preview')throw Error('Unexpected ARM64 artifact metadata')"
           sh dist/downloaded-kit/tools/check-offline.sh --python /usr/bin/python3
           sh dist/downloaded-kit/tools/check-offline.sh
           sh test/linux_preinstalled_smoke.sh dist/downloaded-kit /usr/bin/python3
@@ -415,17 +360,9 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Require native ARM64 host test environment
         run: node -e "if(process.platform!=='linux'||process.arch!=='arm64')throw Error('Expected actual linux/arm64'); console.log(process.platform+'/'+process.arch+' '+process.version)"
-      - name: Download exact x64 lightweight package for wrong-architecture rejection
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.linux-preinstalled-preview.outputs.artifact-id }}
-          merge-multiple: true
-          path: dist/wrong-arch
-      - name: Reject mismatched x64 kit before selecting or editing a profile
+      - name: Confirm full runtime architecture remains strict
         run: |
-          if sh dist/wrong-arch/tools/install-offline.sh --native web /usr/bin/python3 </dev/null > "$RUNNER_TEMP/wrong-arch.log" 2>&1; then echo 'Unexpected wrong architecture success'; exit 1; fi
-          cat "$RUNNER_TEMP/wrong-arch.log"
-          grep -F 'kit=linux/x64; runtime=linux/arm64' "$RUNNER_TEMP/wrong-arch.log"
+          node --input-type=module -e "import assert from 'node:assert/strict'; import {assertKitPlatform} from './tools/verify-kit.mjs'; assert.throws(()=>assertKitPlatform({platform:'linux',arch:'x64',kind:'self-contained'}),/OS\\/architecture mismatch/);"
       - name: Prepare exact published upstream Harness on connected CI host
         env:
           HARNESS_VERSION: ${{ matrix.harness }}
@@ -436,7 +373,7 @@ jobs:
       - name: Download lightweight Linux kit for original installation flow
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: ${{ needs.linux-preinstalled-arm64.outputs.artifact-id }}
+          artifact-ids: ${{ needs.linux-preinstalled-preview.outputs.artifact-id }}
           merge-multiple: true
           path: dist/compat-light
       - name: Prepare preinstalled pnpm on connected CI host
@@ -446,7 +383,7 @@ jobs:
           HARNESS_VERSION: ${{ matrix.harness }}
         run: |
           export TEST_PYTHON_PATH="$(command -v python3)"
-          node -e "const m=require('./dist/compat-light/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='arm64'||m.kind!=='preinstalled-preview')throw Error('Expected ARM64 lightweight kit')"
+          node -e "const m=require('./dist/compat-light/offline-manifest.json'); if(m.platform!=='linux'||m.arch!=='any'||m.portablePayload?.policy!=='linux-utf8-source-v1')throw Error('Expected universal Linux artifact'); console.log('UNIVERSAL TGZ SHA256 '+m.portablePayload.archiveSha256)"
           sh dist/compat-light/tools/check-offline.sh --python "$TEST_PYTHON_PATH"
           node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light
       - name: Prepare field pnpm 11.22.0 on connected CI host
@@ -557,4 +494,4 @@ jobs:
     needs: [windows-self-contained, linux-preinstalled-preview, linux-preinstalled-arm64, linux-self-contained, upstream-harness, upstream-harness-linux, upstream-harness-linux-arm64, client-ui-smoke, real-office-interoperability]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Windows and Linux x64 runtime kits, native Linux x64/ARM64 lightweight kits, ARM64 field Node 26.8.2 installer regression, exact Harness matrices, authenticated management, Chromium, real OOXML read-back and artifact checks passed. Desktop GUI and Office/WPS visual field acceptance remain separate."
+      - run: echo "Windows and Linux x64 runtime kits, one universal Linux lightweight artifact verified on native x64 and ARM64, ARM64 field Node 26.8.2 installer regression, exact Harness matrices, authenticated management, Chromium, real OOXML read-back and artifact checks passed. Desktop GUI and Office/WPS visual field acceptance remain separate."
