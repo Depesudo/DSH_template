@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdtemp,mkdir,writeFile,readFile,rm,access,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve,delimiter} from 'node:path';
+import {join,resolve,delimiter,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {harnessRange,harnessVersions} from '../tools/compatibility.mjs';
-const [hostArg,kitArg,version,mode='full']=process.argv.slice(2);
-const light=mode==='light';assert(['full','light'].includes(mode));assert(!light||process.platform==='linux');
+const [hostArg,kitArg,version,mode='full',upgradeMode='cli']=process.argv.slice(2);
+const light=mode==='light',nativeUpgrade=upgradeMode==='native';assert(['full','light'].includes(mode));assert(!light||process.platform==='linux');assert(['cli','native'].includes(upgradeMode)&&(!nativeUpgrade||light));
 assert(harnessVersions.includes(version),'Unexpected matrix version');
 const host=await realpath(resolve(hostArg)),kit=await realpath(resolve(kitArg));
 const req=createRequire(join(host,'package.json'));
@@ -93,6 +93,32 @@ async function testMissingOldSource(){
     const offEnv={...env,PATH:offPath,DSH_CLI_PATH:launcher,npm_config_store_dir:newStore};
     const notOnPath=spawnSync('/bin/sh',['-c','! command -v dsh >/dev/null'],{env:offEnv,encoding:'utf8'});
     assert.equal(notOnPath.status,0,'Expected no global dsh');
+    if(nativeUpgrade){
+      const nativeEnv={...offEnv,DSH_CLI_PATH:"",DSH_HOST_NODE:""};
+      const pnpm=spawnSync("pnpm",["--version"],{env:nativeEnv,encoding:"utf8",timeout:10000});
+      assert.equal(pnpm.status,0,pnpm.stderr);assert.equal(pnpm.stdout.trim(),"11.22.0");
+      const prepared=spawnSync("/bin/sh",[join(kit,"tools","install-offline.sh"),"--native",upgrade,process.env.TEST_PYTHON_PATH],{cwd:dir,env:nativeEnv,input:version+"\ny\n\n",encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
+      assert.equal(prepared.status,0,(prepared.error?.message??"")+"\n"+prepared.stdout+"\n"+prepared.stderr);
+      console.log(prepared.stdout);if(prepared.stderr)console.log(prepared.stderr);
+      assert.match(prepared.stdout,/Native installation pending/);assert.doesNotMatch(prepared.stdout,/Installation verified:/);
+      const rebound=JSON.parse(await readFile(manifestFile,"utf8"));
+      const current=rebound.dependencies["dsh-template-center"].slice(5),retained=dirname(current);
+      assert.equal(current,join(env.XDG_DATA_HOME,"DSH-Template-Center","versions",JSON.parse(await readFile(join(kit,"package.json"),"utf8")).version,"preinstalled-preview","plugin.tgz"));
+      assert.deepEqual(rebound,{...before,dependencies:{...before.dependencies,"dsh-template-center":"file:"+current}});
+      assert.equal(await readFile(lockFile,"utf8"),lock);assert.equal(await readFile(patchFile,"utf8"),patch);
+      const {readdir}=await import("node:fs/promises");
+      const backups=(await readdir(target)).filter(x=>x.startsWith("template-source-backup-"));assert.equal(backups.length,1);
+      assert.equal(await readFile(join(target,backups[0],"package.json"),"utf8"),original);
+      assert.equal(await readFile(join(target,backups[0],"pnpm-lock.yaml"),"utf8"),lock);
+      await access(current);
+      // Actual published host add operation as a backend proxy for native UI.
+      // Not an Electron/browser GUI acceptance test.
+      cliRun(["plugin","--profile",upgrade,"add",current,"--offline","--ignore-scripts","--store-dir",newStore]);
+      const verified=spawnSync("/bin/sh",[join(retained,"tools","install-offline.sh"),"--verify-native",upgrade],{cwd:dir,env:nativeEnv,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
+      assert.equal(verified.status,0,(verified.error?.message??"")+"\n"+verified.stdout+"\n"+verified.stderr);
+      assert.match(verified.stdout,/Installation verified:/);console.log(verified.stdout);
+      console.log("REAL NATIVE REPAIR BACKEND "+version+": pnpm 11.22.0, no CLI required for preparation, persistent source, actual host add and postcheck passed.");
+    }else{
     const installed=spawnSync('/bin/sh',[join(kit,'tools','install-offline.sh'),upgrade,process.env.TEST_PYTHON_PATH],{cwd:dir,env:offEnv,input:'y\n',encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
     assert.equal(installed.status,0,(installed.error?.message??'')+'\n'+installed.stdout+'\n'+installed.stderr);
     console.log(installed.stdout);if(installed.stderr)console.log(installed.stderr);
@@ -104,6 +130,7 @@ async function testMissingOldSource(){
     assert.equal(await readFile(join(target,backups[0],'pnpm-lock.yaml'),'utf8'),lock);
     assert.equal(await readFile(patchFile,'utf8'),patch);
     console.log('REAL UNIFIED LINUX '+version+': public installer without global dsh, Chinese old TGZ path, web profile and postcheck passed.');
+    }
   }else{
     const rebound=await repairProfileSource({kitDir:kit,profileDir:target,hostVersion:version,apply:true});
     assert.equal(rebound.status,'rebound');assert.equal(rebound.action,'install');assert.equal(rebound.installed,false);
@@ -142,7 +169,7 @@ try{
   const installed=join(profileDir,'node_modules','dsh-template-center');
   const pkg=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
   assert.equal(pkg.engines.dsh,harnessRange);
-  if(light)await assert.rejects(access(join(env.XDG_DATA_HOME,'DSH-Template-Center','versions',pkg.version,'preinstalled-preview')),{code:'ENOENT'});
+  if(light&&!nativeUpgrade)await assert.rejects(access(join(env.XDG_DATA_HOME,'DSH-Template-Center','versions',pkg.version,'preinstalled-preview')),{code:'ENOENT'});
   assert.equal(evaluatePluginCompatibility(pkg,{},version),undefined,'Actual host compatibility check denied the plugin');
   const denied=evaluatePluginCompatibility({...pkg,engines:{...pkg.engines,dsh:'0.0.0'}},{},version);
   assert(denied&&!denied.exempted,'Actual host must reject an incompatible manifest');

@@ -123,3 +123,36 @@ before=$(cat "$DSH_HOME/profiles/web/package.json")
 if printf '\n' | env PATH="$work/field-path" /bin/sh "$work/legacy-transfer/tools/install-offline.sh" web "$python"; then echo 'Unselected launcher unexpectedly succeeded' >&2; exit 1; fi
 [ "$(cat "$DSH_HOME/profiles/web/package.json")" = "$before" ]
 echo 'LINUX NO GLOBAL DSH: one entrypoint, discovered off-PATH launcher, Chinese stale path, verified current installed version and safe cancellation passed.'
+
+# Field regression: GUI-only host; explicitly choose native when no CLI is
+# usable. Repair and verify remain in the same public script.
+export DSH_HOME="$work/native-dsh" HOME="$work/native-home" XDG_DATA_HOME="$work/native-data"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$DSH_HOME/profiles/web"
+node --input-type=module - "$DSH_HOME/profiles/web" "$work" <<'JS'
+import {writeFile} from "node:fs/promises";
+import {join} from "node:path";
+const [p,w]=process.argv.slice(2),old=join(w,"下载","dsh-template-center-0.1.0-alpha.14-linux-preinstalled-preview-attempt-1","plugin.tgz");
+await writeFile(join(p,"package.json"),JSON.stringify({name:"native-field",dependencies:{"dsh-template-center":"file:"+old},custom:"keep"}));
+await writeFile(join(p,"pnpm-lock.yaml"),"dsh-template-center: file:"+old+"\n");
+await writeFile(join(p,"cordis.patch.yml"),"[]\n");
+JS
+before=$(cat "$DSH_HOME/profiles/web/package.json")
+lock_before=$(cat "$DSH_HOME/profiles/web/pnpm-lock.yaml")
+if printf "unsupported\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh "$source/tools/install-offline.sh" --native web "$python"; then echo "Unsupported native version unexpectedly succeeded" >&2; exit 1; fi
+[ "$(cat "$DSH_HOME/profiles/web/package.json")" = "$before" ]
+if printf "0.2.2-rc.3\nn\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh "$source/tools/install-offline.sh" --native web "$python"; then echo "Cancelled native repair unexpectedly succeeded" >&2; exit 1; fi
+[ "$(cat "$DSH_HOME/profiles/web/package.json")" = "$before" ]
+[ "$(cat "$DSH_HOME/profiles/web/pnpm-lock.yaml")" = "$lock_before" ]
+printf "native\n0.2.2-rc.3\ny\n\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh "$source/tools/install-offline.sh" web "$python" > "$work/native-output"
+grep -F "Native installation pending" "$work/native-output"
+if grep -F "Installation verified:" "$work/native-output"; then echo "Premature native installation success" >&2; exit 1; fi
+native_retained="$XDG_DATA_HOME/DSH-Template-Center/versions/$version/preinstalled-preview"
+[ -f "$native_retained/plugin.tgz" ]
+grep -F "$native_retained/plugin.tgz" "$DSH_HOME/profiles/web/package.json"
+[ "$(cat "$DSH_HOME/profiles/web/pnpm-lock.yaml")" = "$lock_before" ]
+[ "$(cat "$DSH_HOME/profiles/web/cordis.patch.yml")" = "[]" ]
+if env PATH="$work/field-path" /bin/sh "$native_retained/tools/install-offline.sh" --verify-native web; then echo "Native postcheck succeeded before host installed" >&2; exit 1; fi
+node "$MOCK_INSTALL_JS" web "$native_retained/plugin.tgz"
+env PATH="$work/field-path" /bin/sh "$native_retained/tools/install-offline.sh" --verify-native web
+[ ! -e "$work/下载" ]
+echo "LINUX NATIVE REPAIR: unsupported version and cancellation safe; retained source, manifest-only repair, host completion and postcheck passed."

@@ -16,6 +16,8 @@ alpha.15.3：现场追加证据表明 dsh 不在 PATH，repair-offline 版本参
 
 alpha.15.4：alpha.15.3 CI 48491051822 三类套件均在 npm test 因 CLI mock fixture 被自动发现而失败，无产物；两平台 Office 和 Chromium 已通过。移出 fixture、限制测试专用配置路径、保留原有 shell/实际宿主门禁。新 CI 及现场仍待验收，P1/P2 暂缓。
 
+alpha.15.5：alpha.15.4 CI 48493926283 13/13 通过后，实机旧 TGZ ENOENT 再现；当前包版本确认正确，web manifest/lock 未重绑定，备份及 launcher 检测为空，pnpm 11.22.0。新增无 CLI 的原生修复选项、持久源、明确版本确认与安装后核验；原真实 CLI 门禁之外增加现场 pnpm 版本的三个宿主 add 后端测试。实际产品和 GUI 待验收，不能仅据 CI 宣称 P0 闭环。
+
 ## 已完成的开发
 
 | 模块 | 当前能力 |

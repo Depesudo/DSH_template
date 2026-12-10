@@ -278,6 +278,14 @@ jobs:
           export TEST_PYTHON_PATH="$(command -v python3)"
           sh dist/compat-light/tools/check-offline.sh --python "$TEST_PYTHON_PATH"
           node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light
+      - name: Prepare field pnpm 11.22.0 on connected CI host
+        run: npm install -g pnpm@11.22.0 --ignore-scripts --no-audit --no-fund
+      - name: Real native repair backend regression with field pnpm 11.22.0
+        env:
+          HARNESS_VERSION: ${{ matrix.harness }}
+        run: |
+          export TEST_PYTHON_PATH="$(command -v python3)"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/compat-light "$HARNESS_VERSION" light native
 
   real-office-interoperability:
     strategy:

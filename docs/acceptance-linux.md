@@ -30,3 +30,8 @@ CI 的组件、隔离 PATH、不可达 registry、OOXML 读回不等同以上现
 - [ ] 无需分别执行 check/repair，执行 sh tools/install-offline.sh，选择实际 web profile；自动校验、修复及离线安装。
 - [ ] dsh 不在 PATH 时，仅选择属于实际宿主的已安装 launcher；实际兼容版本核验通过。无可用 CLI 时明确停止、不改 profile、不自动下载其他宿主。
 - [ ] 旧中文目录 TGZ 已删；安装后当前依赖来源、锁文件、已装版本正确，其他插件及模板数据保留。原生 GUI-only 环境另验实际产品维护入口。
+
+### alpha.15.5 无可发现 CLI 的原生修复
+- [ ] 实际 launcher 检测为空时通过同一安装脚本选择 native，确认实际 Harness 版本、准确 web profile、停止宿主及备份；不支持版本或取消不改变 profile。
+- [ ] 持久保留当前套件、仅重绑定本插件依赖并备份旧 manifest/lock；原生宿主完成锁协调后同一脚本核验实际版本及来源。安装未完成不得显示成功。
+- [ ] 使用现场 pnpm 11.22.0 和实际原生管理页复现安装、重启、健康检查；检查旧 TGZ 不再引用，其他插件与模板数据保留。CI 真实 host add 后端不等同 GUI 验收。

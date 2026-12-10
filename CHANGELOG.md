@@ -1,5 +1,8 @@
 # 变更记录
 
+## 0.1.0-alpha.15.5 — 2026-12-10（开发候选）
+Linux 实机复现旧 alpha.14 TGZ 缺失，manifest/lock 未改变、无修复备份且 launcher 检测为空。统一安装器新增 native 选项：明确实际 profile 和用户确认的精确宿主版本，停止宿主并备份、持久准备可信当前包、重绑定单一依赖，由原生管理器完成安装并核验；不猜测版本、不假报安装成功、不手改锁文件、不联网补装 CLI。新增无 CLI shell 回归及 pnpm 11.22.0 的三个真实宿主 add 后端回归；保留原 CLI/Windows 门禁。CI 和实际 GUI 待验证。
+
 ## 0.1.0-alpha.15.4 — 2026-12-10（开发候选）
 修复 alpha.15.3 CI：Linux 模拟宿主安装辅助脚本移至 ci/fixtures，避免 node --test 将无参数的 CLI fixture 当成测试执行；要求明确测试 DSH_HOME、profile 和绝对 TGZ 路径。保留原有真实宿主、离线安装回归、兼容矩阵和交付门禁，不改用户安装入口。新 CI 与现场验收待完成。
 

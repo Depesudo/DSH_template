@@ -1,5 +1,11 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.5 Linux 无可发现 CLI 的原生修复（候选）
+
+- [alpha.15.4 CI 48493926283](https://github.com/Depesudo/DSH_template/actions/runs/48493926283) 13/13 通过，但现场再次出现同一 ENOENT。用户只读证据：套件版本 0.1.0-alpha.15.4；/home/zs/.dsh/profiles/web/package.json 和 pnpm-lock.yaml 均引用缺失 alpha.14 中文下载路径，修复备份目录与 launcher 检测均无输出；现场 pnpm 11.22.0。未观察到重绑定成功，不能认定宿主恢复或锁协调失败；实际产品、宿主版本及本次安装入口仍未确认。CI 旧测试有可调用的 off-PATH CLI，不能覆盖无候选原生场景。
+- 新增统一 install-offline.sh 的 native 选择及显式 --native web；用户从实际宿主确认精确兼容版本并停止宿主，校验并持久保留本版套件后只重绑定指定 profile 的本插件依赖（原 manifest/lock 备份）；由原生宿主协调锁文件和安装；交互核验或同一脚本 --verify-native，未完成时明确 pending。无版本/取消不改 profile。保留旧 CLI、--prepare 和 Windows 流程，不引入历史 TGZ、不手工修改锁文件或绕过供应链策略。
+- 新增无 CLI、缺参/不兼容版本、取消、实际版本核验前后、中文旧路径的 shell 回归；在原 pnpm 11.28.5 实际宿主矩阵之外增加 11.22.0 的三个真实宿主 add 后端回归。后端回归不是原生 GUI 验收。新 CI 未完成、实机仍待验证，P1/P2 暂停。
+
 ## 2026-12-10 | alpha.15.4 修复 CI fixture 误发现（候选）
 
 - [alpha.15.3 CI 48491051822](https://github.com/Depesudo/DSH_template/actions/runs/48491051822)：9 个作业，3 成功、3 失败、3 跳过，无产物。两平台真实 OOXML 与 Chromium 通过；三种离线包在 npm test 阶段均失败，原因是 test/mock-linux-installed.mjs 被 Node 默认自动发现并无参数执行，join 收到 undefined。Linux 39 通过/1 失败，Windows 38 通过/1 失败/1 跳过。

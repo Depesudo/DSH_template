@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.15.4）
+# 更新与全自包含离线部署（0.1.0-alpha.15.5）
 
 ## alpha.14 统一兼容矩阵（开发候选）
 
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch fix/alpha.15.4-ci-fixture https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.5-linux-native-repair https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -55,13 +55,13 @@ alpha.15 沿用批量登记和 schema 1；Linux 新增完整包，轻量包继�
 在同架构 Linux 联网构建机准备 Node 24.9.0、pnpm 11.28.5、Python 3.12（仅用于联网构建和测试）、curl、tar。目标机不需要这些开发依赖，DSH 宿主本体和操作系统依赖仍是前提。
 
 ~~~bash
-git clone --branch fix/alpha.15.4-ci-fixture https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.5-linux-native-repair https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 sh tools/prepare-linux-runtime.sh
 npm run offline:build -- --node-dir dist/linux-runtime/node-v24.9.0-linux-x64 --python-dir dist/linux-runtime/python-normalized --runtime-record dist/linux-runtime/runtime-provenance.json --out dist/offline-kit
 sh test/linux_installer_smoke.sh dist/offline-kit
-tar -czf dsh-template-center-0.1.0-alpha.15.4-linux-x64.tar.gz -C dist/offline-kit .
+tar -czf dsh-template-center-0.1.0-alpha.15.5-linux-x64.tar.gz -C dist/offline-kit .
 ~~~
 
 构建脚本固定官方 Node 24.9.0 与 Astral python-build-standalone 20251031 的 CPython 3.12.12 x86_64 glibc 资产，核对官方 Node SHA256 与固定 Python 资产 SHA256，保存来源。第三方 CPython 分发不是 python.org 官方 Linux 安装包，摘要检查不是签名验真；正式企业批准前需核查运行时许可、来源及漏洞。完整包的 Python 内置在 TGZ，Node/npm/pnpm 为工具私有运行时。GitHub Artifact 内含 tar.gz，解压时保留执行权限。不能将 Windows、Linux 或其他架构的 TGZ 混用。
@@ -82,3 +82,8 @@ Linux 完整包增加 runtime/bin/pnpm 独立可执行入口，仅将该 shim �
 ## alpha.15.3 Linux 单入口（alpha.15.4 沿用）
 
 正常用户只执行 sh tools/install-offline.sh，选择 profile；旧 sh tools/install-offline.sh web [Python] 兼容。没有全局 dsh 时只读发现现有 launcher、由用户选择，支持 DSH_CLI_PATH 绝对路径，不联网补装或借用其他产品。自动完成校验、重绑定、宿主离线安装和安装后版本/来源检查。无可调用兼容 CLI 时停止，不修改 profile。--prepare 仍为显式仅准备模式；独立 repair/check 为内部或高级诊断接口，不是正常安装步骤。CI 补充实际 web profile、中文旧下载路径及无全局 dsh 的真实宿主单入口升级测试。
+
+
+## alpha.15.5 无可发现 CLI 的原生修复
+
+当统一安装器没有找到实际宿主 launcher 时，可输入 native（或显式 sh tools/install-offline.sh --native web）。从实际宿主界面确认精确 Harness 版本，不猜测；完全停止同一宿主、备份配置和模板、断外网后确认。安装器校验并持久保留当前套件，重绑定选定 profile 的本插件旧 TGZ，保留原 manifest/lock 备份，不手工改 lock。重新打开同一宿主，通过原生管理器安装打印的新绝对路径。返回终端输入 y 核验；若尚未完成，脚本只报告 pending，后续使用其打印的同一脚本 --verify-native 命令复查。真实原生管理器及现场网络行为仍需实际验收。轻量 CLI 原直接安装流程、--prepare 原生仅准备、Windows 不变。

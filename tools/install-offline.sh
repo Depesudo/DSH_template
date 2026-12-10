@@ -2,6 +2,12 @@
 set -eu
 base=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 kit=$(CDPATH= cd -- "$base/.." && pwd)
+native=no
+verify_native=no
+case "${1:-}" in
+  --native) native=yes; shift ;;
+  --verify-native) verify_native=yes; shift ;;
+esac
 mode=${1:-}
 python=${2:-}
 # Native preparation works with no DSH on PATH. Never replace a host launcher.
@@ -17,45 +23,66 @@ if [ -z "$mode" ]; then
   IFS= read -r mode || exit 1
 fi
 case "$mode" in --prepare) ;; ''|*[!a-zA-Z0-9_-]*|desktop|node_modules) echo 'Usage: sh tools/install-offline.sh [--prepare | NON_DESKTOP_PROFILE] [ABSOLUTE_PYTHON_PATH]' >&2; exit 1;; esac
+if [ "$native" = yes ] || [ "$verify_native" = yes ]; then
+  [ "$mode" != --prepare ] || { echo "Select an actual non-desktop profile for native repair or verification." >&2; exit 1; }
+fi
+if [ "$verify_native" = yes ]; then
+  "$node" "$base/verify-kit.mjs" --integrity-only
+  "$node" "$target" verify-installed "$mode" "$kit"
+  exit 0
+fi
 if [ -n "$python" ]; then "$node" "$base/verify-kit.mjs" --python "$python"; else "$node" "$base/verify-kit.mjs"; fi
 if [ "$mode" != --prepare ]; then
   profile_dir=$("$node" "$target" profile-path "$mode")
   printf 'Target DSH profile: %s\n' "$profile_dir"
-  launcher=${DSH_CLI_PATH:-}
-  if [ -z "$launcher" ]; then launcher=$(command -v dsh || :); fi
-  if [ -z "$launcher" ]; then
-    echo 'dsh is not on PATH. Looking for already installed launchers (read-only):'
-    "$node" "$target" launchers
-    printf 'Enter the absolute path of the launcher belonging to this host/profile (empty to stop): '
-    IFS= read -r launcher || exit 1
+  if [ "$native" = no ]; then
+    launcher=${DSH_CLI_PATH:-}
+    if [ -z "$launcher" ]; then launcher=$(command -v dsh || :); fi
     if [ -z "$launcher" ]; then
-      echo 'No compatible CLI selected. No profile files changed. Use the actual host launcher or its own native maintenance entry; do not install another DSH.' >&2
-      exit 1
+      echo "dsh is not on PATH. Looking for already installed launchers (read-only):"
+      "$node" "$target" launchers
+      printf "Enter the actual absolute launcher path, or native for existing GUI-only host (empty to stop): "
+      IFS= read -r launcher || exit 1
+      if [ -z "$launcher" ]; then
+        echo "No installation mode selected. No profile files changed." >&2; exit 1
+      fi
+      if [ "$launcher" = native ]; then native=yes; fi
     fi
   fi
-  case "$launcher" in /*) ;; *) echo 'DSH launcher must be an absolute path' >&2; exit 1;; esac
-  printf 'Selected DSH launcher: %s\n' "$launcher"
-  host_node=''
-  if [ ! -x "$launcher" ] || [ -n "${DSH_HOST_NODE:-}" ]; then
-    "$node" "$target" js "$launcher" || exit 1
-    host_node=${DSH_HOST_NODE:-}
-    if [ -z "$host_node" ]; then host_node=$(command -v node || :); fi
-    case "$host_node" in /*) ;; *) echo 'Set DSH_HOST_NODE to the actual host Node executable' >&2; exit 1;; esac
-    [ -x "$host_node" ] || { echo 'Selected host Node is not executable' >&2; exit 1; }
+  if [ "$native" = yes ]; then
+    [ -f "$profile_dir/package.json" ] || { echo "Native repair requires the actual existing profile; use --prepare for a fresh native installation." >&2; exit 1; }
+    echo "Native repair: no CLI will be called. Use the same installed DSH host to finish installation."
+    printf "Enter the actual Harness version shown by that host (empty to stop): "
+    IFS= read -r version || exit 1
+  else
+    case "$launcher" in /*) ;; *) echo 'DSH launcher must be an absolute path' >&2; exit 1;; esac
+    printf 'Selected DSH launcher: %s\n' "$launcher"
+    host_node=''
+    if [ ! -x "$launcher" ] || [ -n "${DSH_HOST_NODE:-}" ]; then
+      "$node" "$target" js "$launcher" || exit 1
+      host_node=${DSH_HOST_NODE:-}
+      if [ -z "$host_node" ]; then host_node=$(command -v node || :); fi
+      case "$host_node" in /*) ;; *) echo 'Set DSH_HOST_NODE to the actual host Node executable' >&2; exit 1;; esac
+      [ -x "$host_node" ] || { echo 'Selected host Node is not executable' >&2; exit 1; }
+    fi
+    # Use a selected launcher's adjacent runtime for this process only.
+    # The private pnpm shim is added later; no system PATH mutation.
+    PATH="$(dirname "$launcher"):$PATH"; export PATH
+    run_dsh() { if [ -n "$host_node" ]; then "$host_node" "$launcher" "$@"; else "$launcher" "$@"; fi; }
+    version=$(run_dsh --version)
   fi
-  # Use a selected launcher's adjacent runtime for this process only.
-  # The private pnpm shim is added later; no system PATH mutation.
-  PATH="$(dirname "$launcher"):$PATH"; export PATH
-  run_dsh() { if [ -n "$host_node" ]; then "$host_node" "$launcher" "$@"; else "$launcher" "$@"; fi; }
-  version=$(run_dsh --version)
-  case "$version" in 0.2.2-rc.3|0.2.2-rc.5|0.2.3-alpha.3) ;; *) echo 'Unsupported DSH version; expected rc.3, rc.5 or alpha.3' >&2; exit 1;; esac
-  printf 'Verified Harness version: %s\n' "$version"
+  case "$version" in 0.2.2-rc.3|0.2.2-rc.5|0.2.3-alpha.3) ;; *) echo "Unsupported or unconfirmed Harness version; stop without editing the profile." >&2; exit 1;; esac
+  if [ "$native" = yes ]; then
+    printf "User-confirmed Harness version (not CLI-verified): %s\n" "$version"
+  else
+    printf "Verified Harness version: %s\n" "$version"
+  fi
 fi
 printf 'Confirm trusted kit, intended host/profile stopped, network disconnected and data backed up; continue? (y/N) '
 read -r yes; [ "$yes" = y ] || exit 1
 # The old lightweight CLI command installs directly from the extracted TGZ.
 # Persistent version preparation is optional, not a new prerequisite.
-if [ "$full" = no ] && [ "$mode" != --prepare ]; then
+if [ "$full" = no ] && [ "$mode" != --prepare ] && [ "$native" = no ]; then
   data_root=${XDG_DATA_HOME:-$HOME/.local/share}/DSH-Template-Center
   mkdir -p "$data_root/templates" "$data_root/output"
   printf 'Template directory: %s\nOutput directory: %s\n' "$data_root/templates" "$data_root/output"
@@ -75,6 +102,21 @@ if [ "$mode" = --prepare ]; then
   echo 'Open the intended DSH plugin manager and install the local package above. Enable plugin and run template_health.'
   if [ -x "${package%/*}/runtime/bin/pnpm" ]; then
     printf 'If the host needs an external pnpm, fully quit it and use: sh "%s/tools/run-dsh-offline.sh" /absolute/path/to/your/dsh-launcher\n' "${package%/*}"
+  fi
+  exit 0
+fi
+if [ "$native" = yes ]; then
+  # Persist this exact kit before rebinding: deleting the transfer folder must
+  # never recreate the missing historical TGZ problem. The host owns its lock.
+  "$node" "${package%/*}/tools/repair-profile-source.mjs" --profile-dir "$profile_dir" --host-version "$version" --apply
+  echo "Native installation pending: manifest repair/preparation is complete; the plugin has not yet been verified as installed."
+  printf "Reopen the same DSH host/profile, keep external networking disconnected, and select this local package in its native plugin manager:\n%s\n" "$package"
+  printf "After the host finishes installing, enter y to verify; Enter leaves installation pending: "
+  if IFS= read -r complete && [ "$complete" = y ]; then
+    "$node" "$target" verify-installed "$mode" "${package%/*}"
+    echo "Installation verified. Enable the plugin if needed and call template_health."
+  else
+    printf "Native installation pending. To check later, run: sh \"%s/tools/install-offline.sh\" --verify-native %s\n" "${package%/*}" "$mode"
   fi
   exit 0
 fi
