@@ -1,5 +1,12 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.1 门禁通过，现场本地路径识别待定位
+
+- [CI 48461096744](https://github.com/Depesudo/DSH_template/actions/runs/48461096744)（构建提交 0ed412c4f58a3759e6f8bbf58e97a524e8a9f4a9）：13/13 作业与最终门禁通过，Linux Node 35/35、Python 11/11。三个真实 Linux Harness 均通过完整包和轻量包原 CLI 命令安装、工具/Skill 及管理路由；链接数据目录场景的旧命令回归通过。未验证实际桌面原生 GUI。
+- 指定验收包：[Linux 轻量版](https://github.com/Depesudo/DSH_template/actions/runs/48461096744/artifacts/16360779842)，280503 bytes，ZIP SHA256 f49a31ddf653598b64cc3635c33c36ef7a6251f8fb7d5625065b99eaa15e86cb；[Windows 完整版](https://github.com/Depesudo/DSH_template/actions/runs/48461096744/artifacts/16361352117)，67821107 bytes；[Linux 完整版](https://github.com/Depesudo/DSH_template/actions/runs/48461096744/artifacts/16360214988)，181815565 bytes。三包属于同一通过门禁提交。以下记录为纯文档更新，不改变交付基线。
+- 用户随后报告原生插件界面提示“该路径不存在或不是有效的插件包”。上游 master 的 installProblemNotPackage 文案及 inspect 源码显示本地 TGZ 不存在时返回 not-a-package；目录路径不存在、无可读 package.json 或缺少包名亦可触发。尚未取得用户设备上的真实路径、版本与实际包校验结果，不能认定唯一根因；该上游源码不是用户当前精确宿主版本的现场证据。
+- 排查保持轻量包直接 TGZ 安装：完整解压 ZIP（不解包 TGZ），在 DSH Host 所在机器执行 realpath -e ./plugin.tgz、test -r ./plugin.tgz、tar -tzf ./plugin.tgz、tar -xOzf ./plugin.tgz package/package.json、sh tools/check-offline.sh --integrity-only；使用实际绝对路径，不填裸文件名、相对路径、引号、客户端另一台机器的路径。若仍失败，收集真实宿主版本、路径与校验输出，区分路径权限、包内容、宿主 UI 行为。不要绕过兼容性或完整性检查。现场问题尚未闭环，P1/P2 不启动。
+
 ## 2026-12-10 | alpha.15.1 Linux 原安装方式兼容修复（候选）
 
 - 用户反馈 alpha.15 Linux 安装失败、要求保留之前安装方式；未收到具体设备报错，尚不能确认现场根因。对比 alpha.14：新版轻量 CLI 强制准备版本目录、严格目录权限检查及外部 pnpm 探测，可能与现有环境冲突。
