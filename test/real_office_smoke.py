@@ -26,3 +26,18 @@ with TemporaryDirectory() as tmp:
     for ext in allowed:
         with ZipFile(p/('sample.'+ext)) as a,ZipFile(p/('output.'+ext)) as b:
             assert set(a.namelist())==set(b.namelist());changed={name for name in a.namelist() if a.read(name)!=b.read(name)};assert changed==allowed[ext];print(ext,'PASS; only changed',sorted(changed))
+
+
+# Separate real template files for reviewed blank-cell mapping (no merged target).
+with TemporaryDirectory() as tmp:
+    p=Path(tmp)
+    d=Document();table=d.add_table(rows=1,cols=2);table.cell(0,0).text='项目名称'
+    cell=table.cell(0,1);cell.paragraphs[0].add_run().bold=True;d.save(p/'candidate.docx')
+    w=Workbook();s=w.active;s['A1']='预算';s['B1'].font=Font(bold=True,color='112233');s['C1']='=SUM(1,2)';w.save(p/'candidate.xlsx')
+    code="""import {office} from './src/office.js';import {readFile,writeFile} from 'node:fs/promises';import assert from 'node:assert/strict';const [dir,pythonPath]=process.argv.slice(1);for(const format of ['docx','xlsx']){const b=await readFile(dir+'/candidate.'+format),report=await office({pythonPath},format,b,undefined,{analysis:true});assert.equal(report.candidates.length,1,JSON.stringify(report));const id=report.candidates[0].id;await writeFile(dir+'/mapped.'+format,await office({pythonPath},format,b,{reviewed:'测试 123 & <确认>'},{bindings:{[id]:'reviewed'}}));}"""
+    subprocess.run(['node','--input-type=module','-e',code,str(p),sys.executable],cwd=Path(__file__).resolve().parents[1],check=True)
+    v='测试 123 & <确认>'
+    d=Document(p/'mapped.docx');assert d.tables[0].cell(0,0).text=='项目名称' and d.tables[0].cell(0,1).text==v
+    assert d.tables[0].cell(0,1).paragraphs[0].runs[0].bold
+    s=load_workbook(p/'mapped.xlsx').active;assert s['A1'].value=='预算' and s['B1'].value==v and s['B1'].font.bold and s['C1'].value=='=SUM(1,2)'
+    print('Real DOCX/XLSX blank-cell mapping, text and preserved style/formula PASS')

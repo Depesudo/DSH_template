@@ -16,20 +16,30 @@ CMD 启动器校验套件后使用进程级 PowerShell 执行策略，不修改�
 
 ### Linux
 
-Linux 包为预装运行环境版，不内置 Node.js、Python 或 DSH。预先准备符合宿主要求的 Node.js（插件最低 24.9.0）、Python 3.10+ 和兼容 DSH。使用实际 Python 可执行路径：
+适用 Linux x86_64 glibc（不承诺 musl/Alpine、ARM 或所有发行版）；宿主及模型独立准备。完整包内置 Node/npm/pnpm/Python，轻量包需预装 Node.js 和 Python。
+
+GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 Linux 执行权限。在新目录解压，不要用 ZIP 工具直接拆散运行时：
 
 ~~~bash
-command -v python3
-python3 --version
+mkdir dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15-linux-x64.tar.gz -C dsh-template-kit
+cd dsh-template-kit
+sh tools/check-offline.sh
+sh tools/install-offline.sh --prepare
 ~~~
 
-独立非 desktop CLI profile，在解压后的套件根目录执行：
+确认可信来源、备份及断外网后，脚本保存套件到用户数据目录下 versions/<version>/<kind>，打印本地 plugin.tgz 路径。原生桌面插件页从该路径安装启用。完整包不需要填写 pythonPath，安装后的 TGZ 内置解释器，不依赖原传输目录。
+
+轻量包如已有受信任的系统 Python 3.10+，直接使用相同的 check/prepare 命令。自定义环境可显式指定：
 
 ~~~bash
-sh tools/install-offline.sh default "$(command -v python3)"
+sh tools/check-offline.sh --python /opt/approved/python3
+sh tools/install-offline.sh --prepare /opt/approved/python3
 ~~~
 
-将 default 换成实际非 desktop profile。原生桌面可在插件页选择本地 plugin.tgz 安装。启用插件后在「运行配置」填写上面查询到的 Python 绝对路径；安装脚本的 Python 参数用于校验，不会自动写入宿主配置。
+请换成实际绝对路径。经确认的安装参数保存为当前用户、当前版本的 Python 选择，不修改 DSH profile；运行配置中的非空显式路径优先。独立非 desktop CLI profile 可使用 sh tools/install-offline.sh default，default 换成实际 profile；可选第二参数为自定义解释器绝对路径。原生桌面使用 --prepare。
+
+回退：sh tools/rollback-offline.sh 0.1.0-alpha.15 self-contained（轻量包改为 preinstalled-preview；可选第三参数为 Python 绝对路径），按输出路径在 DSH 中选择历史包。旧版本与模板库需保留备份。
 
 ## 2. 运行配置和健康检查
 
@@ -39,11 +49,11 @@ sh tools/install-offline.sh default "$(command -v python3)"
 |---|---|
 | 模板目录 | 本地可信模板库绝对路径 |
 | 输出目录 | 独立于模板目录，不可重叠 |
-| Python 路径 | Windows 完整包留空；Linux 或预装环境填写绝对路径 |
+| Python 路径 | 完整包留空；Linux 轻量包自动检测或使用已确认安装路径，可手动指定绝对路径 |
 
 默认目录 Windows 为 %LOCALAPPDATA%/DSH-Template-Center 下的 templates 和 output；Linux 为 $XDG_DATA_HOME/DSH-Template-Center（未设置时 ~/.local/share/DSH-Template-Center）下的 templates 和 output。已有模板库继续使用原路径。
 
-保存后回到「模板管理」，点击「健康检查」，或在对话调用 template_health。预期 core_ready=true、office_ready=true、python.ready=true。Windows 完整包 python.source=bundled；Linux 显式配置 python.source=configured。
+保存后回到「模板管理」，点击「健康检查」，或在对话调用 template_health。预期 core_ready=true、office_ready=true、python.ready=true。完整包 python.source=bundled；轻量包自动识别为 system、安装时指定为 installer、手动配置为 configured。显式配置无效或内置运行时损坏时不会静默回退。
 
 ## 3. 模板管理
 
@@ -88,7 +98,7 @@ DOCX 支持正文、普通页眉页脚和表格的受支持文本节点及简单
 | 现象 | 处理方式 |
 |---|---|
 | 核心未就绪 | 检查目录绝对路径、访问权限和是否重叠 |
-| Office / Python 未就绪 | 检查 Python 3.10+ 绝对路径与执行权限；Windows 完整包检查内置运行时 |
+| Office / Python 未就绪 | 检查 Python 3.10+、绝对路径及执行权限；完整包检查内置运行时 |
 | 完整性校验失败 | 重新下载完整 ZIP 并在新目录解压，不编辑清单 |
 | 脚本未签名或被组织阻止 | 使用新版 CMD 入口；企业组策略请由 IT 批准 |
 | 找不到 dsh.cmd | Windows 优先模式 1，原生插件页安装 |

@@ -5,13 +5,14 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {inventory,verifyKit,compareInventory,describeInventoryDiff,assertPublishableInventory} from '../tools/verify-kit.mjs';
 import {health,probePython} from '../src/health.js';
+import {resolvePython,selectSystemPython,trustedSystemPython} from '../src/runtime.js';
 import {harnessVersions,harnessRange,desktopTargets,isSupportedHarness} from '../tools/compatibility.mjs';
 const packageVersion=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 async function fixture(t){const dir=await mkdtemp(join(tmpdir(),'offline-kit-'));t.after(()=>rm(dir,{recursive:true,force:true}));return dir;}
-test('offline health reports missing Python and permits local non-Office tools',async t=>{const dir=await fixture(t),templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);const r=await health({templateDir,outputDir,pythonPath:''});assert.equal(r.storage.ready,true);assert.equal(r.core_ready,true);assert.equal(r.office_ready,false);assert.equal(r.network_required,false);assert.equal((await probePython('python')).ready,false);});
+test('offline health reports missing Python and permits local non-Office tools',async t=>{const dir=await fixture(t),templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);const r=await health({templateDir,outputDir,pythonPath:join(dir,'missing-python')});assert.equal(r.storage.ready,true);assert.equal(r.core_ready,true);assert.equal(r.office_ready,false);assert.equal(r.network_required,false);assert.equal((await probePython('python')).ready,false);});
 test('health initializes and reports both configured storage paths',async t=>{
  const dir=await fixture(t),templateDir=join(dir,'new-templates'),outputDir=join(dir,'new-output');
- const config={templateDir,outputDir,pythonPath:''};
+ const config={templateDir,outputDir,pythonPath:join(dir,'missing-python')};
  const r=await health(config);
  assert.equal(r.storage.ready,true);
  // roots() returns canonical paths. Windows TEMP may contain an 8.3 alias
@@ -73,4 +74,32 @@ test('rejects kits targeting another Desktop or Harness runtime',async t=>{
 test('compatibility allowlist is exact, not an open-ended prerelease range',()=>{
  for(const version of ['0.2.2-rc.3','0.2.2-rc.5','0.2.3-alpha.3'])assert.equal(isSupportedHarness(version),true);
  for(const version of ['0.2.2-rc.2','0.2.2-rc.4','0.2.2-rc.50','0.2.2','0.2.3-alpha.4','0.3.0','0.2.2-rc.5+custom',''])assert.equal(isSupportedHarness(version),false);
+});
+
+
+test('auto Python probes only trusted paths, deduplicates canonical executables and skips unusable versions',async()=>{
+ const attempted=[];
+ const r=await selectSystemPython({paths:['unsafe','old','alias','new'],trust:async p=>({old:'/usr/bin/python3.9',alias:'/usr/bin/python3.9',new:'/usr/bin/python3.12'}[p]),probe:async p=>{attempted.push(p);return p.endsWith('3.12')?{ready:true,version:'3.12.12'}:{ready:false};}});
+ assert.deepEqual(attempted,['/usr/bin/python3.9','/usr/bin/python3.12']);assert.equal(r.source,'system');assert.equal(r.version,'3.12.12');
+ assert.equal((await selectSystemPython({paths:['bad'],trust:async()=>undefined})).ready,false);
+ assert.equal(await trustedSystemPython('python3'),undefined);
+});
+test('explicit Python is authoritative; invalid config does not silently fall back',async t=>{
+ const dir=await fixture(t),r=await resolvePython({pythonPath:join(dir,'missing')});
+ assert.equal(r.source,'configured');assert.equal(r.ready,false);
+ const relative=await resolvePython({pythonPath:'python3'});assert.equal(relative.ready,false);assert.equal(relative.source,'configured');
+});
+
+
+test('Linux installer Python preference is version scoped and rejects unsafe files',{skip:process.platform!=='linux'},async t=>{
+ const {recordLinuxPythonSelection,readLinuxPythonSelection}=await import('../src/linux-python-selection.js');
+ const dir=await fixture(t),version=packageVersion;
+ const target=join(dir,'versions',version);await mkdir(target,{recursive:true,mode:0o700});
+ assert.equal(await readLinuxPythonSelection(version,dir),null);
+ await recordLinuxPythonSelection(version,'/opt/approved/python3',dir);
+ assert.equal(await readLinuxPythonSelection(version,dir),'/opt/approved/python3');
+ assert.equal(await readLinuxPythonSelection('0.0.0',dir),null);
+ await assert.rejects(recordLinuxPythonSelection(version,'python3',dir),/Invalid/);
+ const {chmod}=await import('node:fs/promises');await chmod(join(target,'python-selection.json'),0o666);
+ await assert.rejects(readLinuxPythonSelection(version,dir),/Unsafe/);
 });

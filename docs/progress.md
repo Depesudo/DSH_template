@@ -1,5 +1,12 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15 P0 开发候选
+
+- alpha.14.1 纯说明版 CI 48446628550 已成功，原 alpha.14 业务功能不变。
+- 本轮 alpha.15 在该基线实现 Linux 自动可信 Python 定位、显式安装路径联动（当前用户/版本，未改宿主配置）、运行状态来源及诊断、Linux x86_64 glibc 私有 Node/npm/pnpm/Python 完整构建与保留执行权限 tar 归档、持久准备及回退脚本、轻量包保留。
+- CI 新增 Linux 全包下载复验、限制 PATH 安装/删除传输目录/回退、Linux 三个实际 Harness 组件与 Windows/Linux 真实 Office 文件读回测试；本次提交为候选，必须核验本次运行结果，不能以设计或旧 CI 代替。
+- 实际企业电脑的断外网 profile、原生 GUI、Office/WPS 视觉与真实业务数据验收未完成；见 acceptance-linux.md / acceptance-windows.md。正式运行时来源签名、许可证与漏洞审核待企业准入；ARM、musl 尚不支持完整包。同步 ADR-0009、路线、进度、用户手册及离线构建说明。
+
 ## 2026-12-10 | alpha.14 已通过，alpha.14.1 使用说明专项
 
 - alpha.14 CI 48255048966 七个作业全部成功，Node 32/32、Python 11/11、Chromium、Windows/Linux、三个真实 Harness 组件及最终门禁均通过。Windows artifact 16260438428，Linux artifact 16260711369；实际桌面及 Office/WPS 仍待验收。

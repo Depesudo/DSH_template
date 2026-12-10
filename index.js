@@ -6,7 +6,7 @@ import { roots,scan,search,detail,generate,analyzeTemplate } from './src/core.js
 import {registerEnterpriseSkill} from './src/skill.js';
 export const name='template-center';
 export const inject=['tools'];
-export const Config=Schema.object({templateDir:Schema.string().default(defaultPaths.templateDir).description('模板目录绝对路径；默认自动初始化').volatile(),outputDir:Schema.string().default(defaultPaths.outputDir).description('独立输出目录绝对路径；默认自动初始化').volatile(),pythonPath:Schema.string().default('').description('Python 3 可执行文件（仅开发包；完整包自动选择内置运行时）').volatile()});
+export const Config=Schema.object({templateDir:Schema.string().default(defaultPaths.templateDir).description('模板目录绝对路径；默认自动初始化').volatile(),outputDir:Schema.string().default(defaultPaths.outputDir).description('独立输出目录绝对路径；默认自动初始化').volatile(),pythonPath:Schema.string().default('').description('Python 3.10+ 绝对路径；留空自动使用内置运行时或检测 Linux 可信系统路径').volatile()});
 export function apply(ctx,config={}) {
  registerManagement(ctx,config);
  registerEnterpriseSkill(ctx);

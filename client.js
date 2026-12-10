@@ -53,7 +53,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      h('p',null,'使用当前宿主的模板及输出目录。留空时使用默认目录；Windows 完整包自动使用内置 Python。'),
      label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
      label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'})),
-     label('Python 路径（Linux 预装环境 / 开发包）',field(python,P,{disabled,placeholder:'Linux 例如 /usr/bin/python3；Windows 完整包留空'})),
+     label('Python 路径（可选）',field(python,P,{disabled,placeholder:'留空自动定位；或填写 Python 3.10+ 绝对路径'})),
      h('button',{type:'submit',disabled,style:btnStyle,className:'tc-primary'},'保存配置'),
      h('p',{role:'status',className:'tc-status'},status)
    );
@@ -165,7 +165,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('strong',null,'运行状态'),
        h('p',null,'核心：'+(ready.core_ready?'就绪':'未就绪')+'；Office：'+(ready.office_ready?'就绪':'未就绪')+'；Python：'+(ready.python?.ready?ready.python.version+' / '+ready.python.source:'未就绪')),
        ready.storage?.ready?null:h('p',null,ready.storage?.reason??'存储不可用'),
-       ready.python?.ready?null:h('p',{className:'tc-muted'},'Python：'+(ready.python?.reason??'未配置')+'。Linux 请在运行配置中填写 Python 3.10+ 绝对路径。'),
+       ready.python?.ready?h('p',{className:'tc-muted'},'Python 路径：'+(ready.python.executable??'')+'；来源：'+({bundled:'内置运行时',system:'系统自动识别',installer:'安装时指定',configured:'手动配置'}[ready.python.source]??ready.python.source)):h('p',{className:'tc-muted'},'Python：'+(ready.python?.reason??'未配置')+'。请核对运行配置或使用完整离线包。'),
        button('关闭检测结果',()=>R(null))):null,
      h('section',{style:panel,className:'tc-card','aria-label':'模板库'},
        h('h4',null,'模板库'),

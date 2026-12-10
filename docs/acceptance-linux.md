@@ -1,0 +1,15 @@
+# Linux x86_64 实机验收清单（alpha.15）
+
+适用 x86_64 glibc，记录实际发行版、glibc、宿主版本及模型运行方式；兼容性仍限定 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。不执行企业真实敏感文件外传。
+
+- [ ] 记录设备 OS、CPU、DSH 版本、安装包 SHA256、模式，备份原配置与模板库、输出。
+- [ ] 完整包：解开外层 ZIP 后用 tar 解开 .tar.gz，保留执行位；无需额外 Node/Python/pnpm。隔离外网后运行 check-offline.sh，确认成功。
+- [ ] 运行 install-offline.sh --prepare，通过原生插件管理页选择输出本地 TGZ，启用并重启，删除传输目录后复查（保留持久目录）。
+- [ ] template_health 检查核心、Office、Python；完整包 source=bundled、轻量包 source=system/installer/configured。轻量包测试默认检测、非标准路径安装选择、错误显式配置及恢复。
+- [ ] 验证目录保存、原模板库及历史不丢失；管理页上传、批量新增、批量替换、字段变更保护、历史恢复、下载。
+- [ ] 通过通用 Skill 使用脱敏真实 Word/Excel/PPT 样本，检查字段、字体、表格、公式、图形及页边距；PDF 仅复制。Office/WPS 实际打开并人工验收。
+- [ ] 检查在企业实际 profile 断外网时安装、重启、检索、生成与回退；不绕过组织策略；记录是否存在外网 DNS/HTTP 尝试。
+- [ ] 检查重复安装不覆盖、停止批量后结果、错误字段、旧版本冲突、输出目录隔离。使用 rollback-offline.sh 选择旧版并在宿主恢复。
+- [ ] 记录失败日志（去除企业秘密），提交测试结果与缺陷清单；未确认项不得标为通过。
+
+CI 的组件、隔离 PATH、不可达 registry、OOXML 读回不等同以上现场验收。实际 ARM/musl 不支持本完整包；请单独开发适配。

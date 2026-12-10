@@ -5,7 +5,7 @@
 ## 快速开始
 
 1. 在 DSH 左侧「插件」→「已安装」中启用 **dsh-template-center**，打开插件详情页。
-2. 进入「运行配置」，确认模板目录和输出目录为两个不重叠的绝对路径。Windows 完整包自动使用内置 Python；Linux 请填写本机 Python 3.10 或以上的绝对路径（如 /usr/bin/python3，以本机实际路径为准）。
+2. 进入「运行配置」，确认模板目录和输出目录为两个不重叠的绝对路径。完整包自动使用内置 Python；Linux 轻量包留空自动识别受信任的系统 Python，也可填写 Python 3.10 或以上的绝对路径。
 3. 返回「模板管理」，点击「健康检查」。核心、Office、Python 均就绪后即可使用全部现有解析功能。
 4. 新建或批量新增企业模板，核对字段并发布。
 5. 在智能体对话中直接说明要使用哪类模板、填写哪些内容，以及希望生成的文件。
@@ -57,7 +57,7 @@
 
 Windows x64 完整包：解压，运行 tools/check-offline.cmd 和 tools/install-offline.cmd，推荐选择模式 1，再在目标 DSH 插件页从脚本输出的本地 plugin.tgz 路径安装。升级前备份模板库和配置，保留旧持久版本目录；不要直接覆盖旧套件。
 
-Linux：使用预装环境离线包，预先准备兼容 DSH、Node.js 和 Python；安装后在运行配置填写 Python 绝对路径。非 desktop CLI profile 可使用 tools/install-offline.sh；原生桌面插件页可从本地 plugin.tgz 安装。
+Linux x86_64 glibc：完整包在 GitHub 下载 ZIP 中包含 .tar.gz；使用 tar -xzf 解开内层归档，保留执行权限。在套件根目录运行 sh tools/check-offline.sh 和 sh tools/install-offline.sh --prepare，再用脚本输出的本地 plugin.tgz 路径安装。完整包含私有 Node/npm/pnpm/Python；轻量包需要预装 Node.js、Python。轻量包也支持自动识别或安装时指定 Python。
 
 兼容 DSH 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3；不要绕过宿主兼容检查。DataElement DSH Desktop 使用原生插件管理器。插件运行不要求外网，宿主与所选模型需独立准备。
 

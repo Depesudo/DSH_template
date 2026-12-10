@@ -3,7 +3,7 @@
 最新阶段核查见 [项目阶段总结与待办](roadmap-status.md)。下方保留原路线及技术决策历史；alpha.14 当前管理路由采用宿主 owner-only Connection，独立临时管理工具为备用。
 
 ## 目标与范围
-无需独立平台；DSH 插件提供智能体工具及配置界面，附带本地管理工具，未来可由原生 UI 取代。原文件、插件程序和可选 Skill 资源独立更新。Agentic 与 RAGFlow 暂不接入，未来待定；[ADR-0001](decisions/ADR-0001.md) 不变。[ADR-0002](decisions/ADR-0002.md) 记录管理界面与 Office 技术决策。[ADR-0003](decisions/ADR-0003.md) 将整个插件及全部配套工具离线可用提升为所有版本强制发布条件。插件运行时不访问外网；依赖捆绑、Office 本地解释器、管理页面本地资源、诊断和安装/更新工具必须同版本交付。[ADR-0004](decisions/ADR-0004.md) 明确 Windows 完整离线套件自带 Node/npm/pnpm/Python；DSH 本体、模型和操作系统仍为独立前提，Linux 自包含版待适配。ADR-0006 扩展 ADR-0005：原生安装为安全默认，官方 Harness CLI 独立选择，精确版本检查。
+无需独立平台；DSH 插件提供智能体工具及配置界面，附带本地管理工具，未来可由原生 UI 取代。原文件、插件程序和可选 Skill 资源独立更新。Agentic 与 RAGFlow 暂不接入，未来待定；[ADR-0001](decisions/ADR-0001.md) 不变。[ADR-0002](decisions/ADR-0002.md) 记录管理界面与 Office 技术决策。[ADR-0003](decisions/ADR-0003.md) 将整个插件及全部配套工具离线可用提升为所有版本强制发布条件。插件运行时不访问外网；依赖捆绑、Office 本地解释器、管理页面本地资源、诊断和安装/更新工具必须同版本交付。[ADR-0004](decisions/ADR-0004.md) 明确 Windows 完整离线套件自带 Node/npm/pnpm/Python；DSH 本体、模型和操作系统仍为独立前提，Linux x86_64 glibc 自包含版进入 alpha.15 开发与验证。ADR-0006 扩展 ADR-0005：原生安装为安全默认，官方 Harness CLI 独立选择，精确版本检查。
 
 | 版本 | 开发范围 | 验收门槛 |
 |---|---|---|
@@ -50,7 +50,7 @@ AI 负责生成字段值，程序填充。文本 UTF-8；Office 采用现有 OOX
 
 ### 自包含交付
 
-Windows 预览构建中 Python 进入 TGZ 和套件本地运行时，Node/npm/pnpm 进入套件私有目录。安装使用版本独立持久目录；不修改全局 PATH、不联网下载。升级/回退复用安装入口与宿主支持的版本处理，保留旧套件和模板数据；真实 DSH 升级仍待验证。Linux 尚为预装型预览。见 ADR-0004。
+Windows 预览构建中 Python 进入 TGZ 和套件本地运行时，Node/npm/pnpm 进入套件私有目录。安装使用版本独立持久目录；不修改全局 PATH、不联网下载。升级/回退复用安装入口与宿主支持的版本处理，保留旧套件和模板数据；真实 DSH 升级仍待验证。Linux alpha.15 新增 x86_64 glibc 自包含候选并保留轻量预装型包，见 ADR-0009。见 ADR-0004。
 
 ### 未来集中更新设计
 
@@ -58,3 +58,7 @@ Provider 接口计划为 list/get/version；正式资源清单记录 ID、版本
 
 ### alpha.14 批量新增
 管理端专用 batch-add 操作，每次单文件且须携带分析哈希及经审核字段定义。复用发布与注册写锁；同分类同名（NFKC + 小写）冲突在锁内拒绝。不增加模型写入工具，不改 schema 1，不自动注册原始文件夹或覆盖历史。客户端限制50个/25MiB/250MiB，串行预览、元数据审核与发布，失败/未知/未执行单独标记。非全批事务。
+
+### alpha.15 P0 跨平台运行时与真实文件回归
+
+Python 定位顺序：内置标记（损坏拒绝）→ 显式插件配置（无效拒绝）→ Linux 版本级已确认安装选择 → root 所有且不可组/其他用户写入的固定系统路径，不搜索任意 PATH；实际解释器版本与标准库探测共用。完整 Linux 包在 TGZ 内嵌 Python，工具使用私有 Node/npm/pnpm，外层 ZIP 内含保持权限的 tar.gz。持久路径版本和包类型隔离；不修改宿主 profile、全局 PATH 或已有模板。新门禁覆盖 Linux 三宿主、限制 PATH 安装与回退、跨平台真实 OOXML 文件。实际现场验收仍未完成。详细见 ADR-0009 及 roadmap-status.md。

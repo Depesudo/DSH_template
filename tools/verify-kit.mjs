@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto';
 import {join,resolve,dirname,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {probePython} from '../src/health.js';
+import {probePython,selectSystemPython} from '../src/runtime.js';
+import {readLinuxPythonSelection} from '../src/linux-python-selection.js';
 import {assertCompatibility} from './compatibility.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const manifestName='offline-manifest.json';
@@ -74,11 +75,15 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
   if(pkg.name!==manifest.package||pkg.version!==manifest.version||pkg.engines?.dsh!==manifest.dsh)throw Error('Kit package metadata disagrees with compatibility manifest');
   if(pkg.files?.includes('skills')&&!Object.hasOwn(actual,'skills/enterprise-template/SKILL.md'))throw Error('Bundled enterprise skill is missing');
   if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('Offline kit OS/architecture mismatch');
+  if(!['self-contained','preinstalled-preview'].includes(manifest.kind)||!['bundled','preinstalled'].includes(manifest.python?.mode))throw Error('Invalid offline kit runtime kind');
   const [major,minor]=process.versions.node.split('.').map(Number);if(major<24||(major===24&&minor<9))throw Error('Node.js >=24.9.0 required');
   if(manifest.kind==='self-contained'){
-    if(manifest.platform!=='win32'||manifest.arch!=='x64'||manifest.nodeRuntime?.mode!=='bundled'||manifest.nodeRuntime.executable!=='runtime/node/node.exe'||manifest.python?.mode!=='bundled')throw Error('Invalid self-contained Windows runtime metadata');
-    for(const p of ['runtime/node/node.exe','runtime/node/LICENSE','runtime/node/npm.cmd','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/node/pnpm.cmd','runtime/pnpm/bin/pnpm.cjs','runtime/python/python.exe','runtime/bundled.json','runtime-provenance.json'])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
-    const nodeExe=join(dir,'runtime','node','node.exe');
+    const windows=manifest.platform==='win32',linux=manifest.platform==='linux';
+    const nodePath=windows?'runtime/node/node.exe':'runtime/node/node';
+    const pythonExe=windows?'runtime/python/python.exe':'runtime/python/bin/python3';
+    if(!(windows||linux)||manifest.arch!=='x64'||manifest.nodeRuntime?.mode!=='bundled'||manifest.nodeRuntime.executable!==nodePath||manifest.python?.mode!=='bundled'||manifest.python.executable!==pythonExe)throw Error('Invalid self-contained runtime metadata');
+    for(const p of [nodePath,pythonExe,'runtime/node/LICENSE','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/pnpm/bin/pnpm.cjs','runtime/bundled.json','runtime-provenance.json',...(windows?['runtime/node/npm.cmd','runtime/node/pnpm.cmd']:[])])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
+    const nodeExe=join(dir,...nodePath.split('/'));
     const probe=spawnSync(nodeExe,['--version'],{encoding:'utf8',timeout:5000,windowsHide:true});
     if(probe.status!==0||probe.stdout?.trim()!==manifest.nodeRuntime.version)throw Error('Private Node version mismatch or unavailable');
     const npm=spawnSync(nodeExe,[join(dir,'runtime','node','node_modules','npm','bin','npm-cli.js'),'--version'],{encoding:'utf8',timeout:10000,windowsHide:true});
@@ -93,6 +98,10 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
     if(pythonPath&&resolve(pythonPath)!==resolve(bundledPath))throw Error('Bundled runtime kit must use its own Python executable');
     pythonPath=bundledPath;
   }
+  if(!pythonPath&&process.platform==='linux'&&manifest.python?.mode==='preinstalled'){
+    pythonPath=await readLinuxPythonSelection(manifest.version);
+    if(!pythonPath){const auto=await selectSystemPython();if(auto.ready)pythonPath=auto.executable;}
+  }
   const python=await probePython(pythonPath);
   if(!python.ready)throw Error('Full Office support unavailable: '+python.reason+'; supply --python with a local Python executable or use a kit containing one');
   return {manifest,pythonPath,pythonVersion:python.version};
@@ -102,5 +111,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   while(args.length){const key=args.shift();if(key==='--python'){pythonPath=args.shift();if(!pythonPath||!isAbsolute(pythonPath))throw Error('--python requires an absolute executable path');}else if(key==='--integrity-only')integrityOnly=true;else throw Error('Unknown argument: '+key);}
   const result=await verifyKit(root,{pythonPath,integrityOnly});
   console.log('Offline kit integrity OK: '+result.manifest.version);
-  if(!integrityOnly)console.log('Supported Harness versions: '+result.manifest.harnessVersions.join(', ')+'\n'+(result.manifest.kind==='self-contained'?'Embedded Python automatically selected by installed plugin: ':'Set plugin pythonPath: ')+result.pythonPath+' (Python '+result.pythonVersion+')');
+  if(!integrityOnly)console.log('Supported Harness versions: '+result.manifest.harnessVersions.join(', ')+'\n'+(result.manifest.python?.mode==='bundled'?'Embedded Python automatically selected by installed plugin: ':'Detected/verified Python (configure explicitly if not auto-detected): ')+result.pythonPath+' (Python '+result.pythonVersion+')');
 }catch(e){console.error(e.message);process.exitCode=1;}}

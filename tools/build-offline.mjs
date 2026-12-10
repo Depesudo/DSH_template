@@ -21,7 +21,8 @@ try{
   try{await lstat(out);throw Error('Output directory already exists; use a new one');}catch(e){if(e.code!=='ENOENT')throw e;}
   const full=Boolean(opt['--node-dir']);
   if(process.platform==='win32'&&!full)throw Error('Windows default requires --node-dir and --python-dir; use tools/prepare-windows-runtime.ps1');
-  if(full&&(process.platform!=='win32'||process.arch!=='x64'||!opt['--python-dir']||!opt['--runtime-record']))throw Error('Full kit requires Windows x64, approved Node/Python directories and runtime provenance record');
+  const windows=process.platform==='win32',linux=process.platform==='linux';
+  if(full&&(!(windows||linux)||process.arch!=='x64'||!opt['--python-dir']||!opt['--runtime-record']))throw Error('Full kit requires Windows or Linux x64, approved Node/Python directories and runtime provenance record');
   if(opt['--python-dir']&&opt['--python-path'])throw Error('Choose exactly one Python input');
   if(opt['--python-exe']&&!opt['--python-dir'])throw Error('--python-exe requires --python-dir');
   await mkdir(dirname(out),{recursive:true});stage=await mkdtemp(join(dirname(out),'.offline-stage-'));
@@ -42,12 +43,12 @@ try{
   npm(['test'],{stdio:'inherit'});
   run(pythonPath,['-I','-B',join(root,'test','office_test.py')],{cwd:root,stdio:'inherit'});
   if(full){
-    if(python.executable!=='runtime/python/python.exe')throw Error('Full Windows kit requires python.exe');
+    if(python.executable!==(windows?'runtime/python/python.exe':'runtime/python/bin/python3'))throw Error('Unexpected bundled Python executable');
     const runtime=join(root,'runtime');
     // Refuse to overwrite an existing source runtime, and clean up only our staging copy.
     await mkdir(runtime,{recursive:false});stagedRuntime=runtime;
     await cp(join(kit,'runtime','python'),join(runtime,'python'),{recursive:true,force:false,errorOnExist:true});
-    const marker=JSON.stringify({platform:'win32',arch:'x64',python:python.version})+'\n';await writeFile(join(runtime,'bundled.json'),marker);await writeFile(join(kit,'runtime','bundled.json'),marker);
+    const marker=JSON.stringify({platform:process.platform,arch:'x64',python:python.version})+'\n';await writeFile(join(runtime,'bundled.json'),marker);await writeFile(join(kit,'runtime','bundled.json'),marker);
   }
   const report=JSON.parse(npm(['pack','--json','--pack-destination',packed]));
   const p=report[0];if(!p?.filename||!p.files)throw Error('Missing npm pack report');
@@ -56,21 +57,26 @@ try{
   let nodeRuntime,provenance;
   if(full){
     if(!paths.has('runtime/bundled.json'))throw Error('Embedded runtime marker omitted by npm pack');
-    for(const name of ['python.exe','python312.dll','python312.zip','LICENSE.txt'])if(!paths.has('runtime/python/'+name))throw Error('Embedded Python file omitted by npm pack: '+name);
-    const src=await realpath(opt['--node-dir']);await inventory(src);
+    for(const name of (windows?['python.exe','python312.dll','python312.zip','LICENSE.txt']:['bin/python3','lib/python3.12/xml/dom/minidom.py']))if(!paths.has('runtime/python/'+name))throw Error('Embedded Python file omitted by npm pack: '+name);
+    const src=await realpath(opt['--node-dir']);if(windows)await inventory(src);
     const nodeDir=join(kit,'runtime','node');await mkdir(nodeDir);
-    for(const name of ['node.exe','LICENSE','npm.cmd'])await cp(join(src,name),join(nodeDir,name));
-    await mkdir(join(nodeDir,'node_modules'));await cp(join(src,'node_modules','npm'),join(nodeDir,'node_modules','npm'),{recursive:true,force:false,errorOnExist:true});
-    nodeRuntime={mode:'bundled',executable:'runtime/node/node.exe',version:run(join(nodeDir,'node.exe'),['--version']).trim(),npmVersion:run(join(nodeDir,'node.exe'),[join(nodeDir,'node_modules','npm','bin','npm-cli.js'),'--version']).trim()};
+    const nodeName=windows?'node.exe':'node',nodeExe=join(nodeDir,nodeName);
+    if(windows){for(const name of ['node.exe','LICENSE','npm.cmd'])await cp(join(src,name),join(nodeDir,name));}
+    else{await cp(join(src,'bin','node'),nodeExe);await cp(join(src,'LICENSE'),join(nodeDir,'LICENSE'));}
+    // Linux vendor trees contain package-manager .bin links and non-runtime dotfiles.
+    // Exclude hidden metadata on Linux and validate the resulting executable tools.
+    const publicFiles=path=>!path.split(sep).at(-1).startsWith('.');
+    await mkdir(join(nodeDir,'node_modules'));await cp(join(src,...(windows?['node_modules','npm']:['lib','node_modules','npm'])),join(nodeDir,'node_modules','npm'),{recursive:true,force:false,errorOnExist:true,...(linux?{filter:publicFiles}:{})});
+    nodeRuntime={mode:'bundled',executable:'runtime/node/'+nodeName,version:run(nodeExe,['--version']).trim(),npmVersion:run(nodeExe,[join(nodeDir,'node_modules','npm','bin','npm-cli.js'),'--version']).trim()};
     const pnpmRoot=dirname(dirname(await realpath(pnpmCli)));
-    const pnpmDir=join(kit,'runtime','pnpm');await inventory(pnpmRoot);await cp(pnpmRoot,pnpmDir,{recursive:true,force:false,errorOnExist:true});
-    const pnpmVersion=run(join(nodeDir,'node.exe'),[join(pnpmDir,'bin','pnpm.cjs'),'--version']).trim();if(pnpmVersion!=='11.28.5')throw Error('Expected pnpm 11.28.5');
-    await writeFile(join(nodeDir,'pnpm.cmd'),'@echo off\r\n"%~dp0node.exe" "%~dp0..\\pnpm\\bin\\pnpm.cjs" %*\r\n');
+    const pnpmDir=join(kit,'runtime','pnpm');if(windows)await inventory(pnpmRoot);await cp(pnpmRoot,pnpmDir,{recursive:true,force:false,errorOnExist:true,...(linux?{filter:publicFiles}:{})});
+    const pnpmVersion=run(nodeExe,[join(pnpmDir,'bin','pnpm.cjs'),'--version']).trim();if(pnpmVersion!=='11.28.5')throw Error('Expected pnpm 11.28.5');
+    if(windows)await writeFile(join(nodeDir,'pnpm.cmd'),'@echo off\r\n"%~dp0node.exe" "%~dp0..\\pnpm\\bin\\pnpm.cjs" %*\r\n');
     provenance=JSON.parse((await readFile(opt['--runtime-record'],'utf8')).replace(/^\uFEFF/,''));
-    if(provenance.node?.version!=='24.9.0'||nodeRuntime.version!=='v'+provenance.node.version||provenance.python?.version!=='3.12.10'||python.version!==provenance.python.version||![provenance.node.sha256,provenance.python.sha256].every(v=>/^[a-f0-9]{64}$/.test(v??'')))throw Error('Runtime provenance/version mismatch');
+    if(provenance.node?.version!=='24.9.0'||nodeRuntime.version!=='v'+provenance.node.version||provenance.python?.version!==(windows?'3.12.10':'3.12.12')||python.version!==provenance.python.version||![provenance.node.sha256,provenance.python.sha256].every(v=>/^[a-f0-9]{64}$/.test(v??'')))throw Error('Runtime provenance/version mismatch');
     await writeFile(join(kit,'runtime-provenance.json'),JSON.stringify({...provenance,pnpmVersion},null,2)+'\n');
   }
-  if(full){const nodeDir=join(kit,'runtime','node');const cleanPath=nodeDir+';'+join(process.env.SystemRoot??'C:\\Windows','System32');const env={...process.env,Path:cleanPath,PATH:cleanPath};run(join(nodeDir,'node.exe'),[join(root,'tools','verify-package.mjs'),tgz,join(kit,'runtime','pnpm','bin','pnpm.cjs'),pythonPath,'bundled'],{env,stdio:'inherit'});}else await verifyPackage(tgz,pnpmCli,pythonPath);
+  if(full){const nodeDir=join(kit,'runtime','node');const cleanPath=windows?nodeDir+';'+join(process.env.SystemRoot??'C:\\Windows','System32'):nodeDir;const env={...process.env,Path:cleanPath,PATH:cleanPath};run(join(kit,...nodeRuntime.executable.split('/')),[join(root,'tools','verify-package.mjs'),tgz,join(kit,'runtime','pnpm','bin','pnpm.cjs'),pythonPath,'bundled'],{env,stdio:'inherit'});}else await verifyPackage(tgz,pnpmCli,pythonPath);
   await cp(tgz,join(kit,'plugin.tgz'));
   run('tar',['-xzf',tgz,'-C',extract]);
   const packageDir=join(extract,'package');
@@ -84,7 +90,7 @@ try{
   await relocateKit(kit,out); // verify again after relocation for the portable runtime
   try{await verifyKit(out,{pythonPath:python.mode==='bundled'?undefined:pythonPath});}catch(e){await rm(out,{recursive:true,force:true});throw e;}
   if(full){
-    try{const exe=join(out,'runtime','node','node.exe');
+    try{const exe=join(out,...nodeRuntime.executable.split('/'));
       run(exe,[join(out,'tools','verify-kit.mjs')],{env:{...process.env,Path:join(out,'runtime','node'),PATH:join(out,'runtime','node')}});
     }catch(e){await rm(out,{recursive:true,force:true});throw e;}
   }

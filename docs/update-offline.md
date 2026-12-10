@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.14.1）
+# 更新与全自包含离线部署（0.1.0-alpha.15）
 
 ## alpha.14 统一兼容矩阵（开发候选）
 
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch docs/alpha.14.1-usage-only https://github.com/Depesudo/DSH_template.git
+git clone --branch feat/alpha.15-linux-offline-p0 https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -47,4 +47,25 @@ Windows 安装准备阶段会在 `%LOCALAPPDATA%\\DSH-Template-Center` 下创建
 
 保持断外网。CLI 显式 --offline；原生管理器的 registry 探测和现有 profile 依赖缓存需真实验收。禁止在隔离设备联网下载依赖。完整包自带插件运行工具，Linux 仍为预装型预览。
 
-alpha.14 新增批量登记和字段审核，注册 schema 保持1，旧模板历史可继续读取。Windows 安装脚本沿用 alpha.13.1 修复；Linux 仍需预装运行环境并配置 pythonPath。
+alpha.15 沿用批量登记和 schema 1；Linux 新增完整包，轻量包继续保留。
+
+
+## Linux x86_64 glibc 全自包含构建（联网技术管理员）
+
+在同架构 Linux 联网构建机准备 Node 24.9.0、pnpm 11.28.5、Python 3.12（仅用于联网构建和测试）、curl、tar。目标机不需要这些开发依赖，DSH 宿主本体和操作系统依赖仍是前提。
+
+~~~bash
+git clone --branch feat/alpha.15-linux-offline-p0 https://github.com/Depesudo/DSH_template.git
+cd DSH_template
+npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+sh tools/prepare-linux-runtime.sh
+npm run offline:build -- --node-dir dist/linux-runtime/node-v24.9.0-linux-x64 --python-dir dist/linux-runtime/python-normalized --runtime-record dist/linux-runtime/runtime-provenance.json --out dist/offline-kit
+sh test/linux_installer_smoke.sh dist/offline-kit
+tar -czf dsh-template-center-0.1.0-alpha.15-linux-x64.tar.gz -C dist/offline-kit .
+~~~
+
+构建脚本固定官方 Node 24.9.0 与 Astral python-build-standalone 20251031 的 CPython 3.12.12 x86_64 glibc 资产，核对官方 Node SHA256 与固定 Python 资产 SHA256，保存来源。第三方 CPython 分发不是 python.org 官方 Linux 安装包，摘要检查不是签名验真；正式企业批准前需核查运行时许可、来源及漏洞。完整包的 Python 内置在 TGZ，Node/npm/pnpm 为工具私有运行时。GitHub Artifact 内含 tar.gz，解压时保留执行权限。不能将 Windows、Linux 或其他架构的 TGZ 混用。
+
+目标机使用 docs/user-guide.md Linux 步骤；原生 --prepare 不要求 PATH 中有 dsh/node/python。轻量包保留原预装环境构建方式；自动可信系统路径或已确认安装选择，无须修改宿主 profile。
+
+CI 发布门禁新增 Linux 完整包构建和下载复验、限制 PATH 下安装持久化及回退选择、Linux 三个 Harness 真实组件、Windows/Linux 真实 OOXML 读回测试。企业设备断外网和实际 Office/WPS 视觉验收仍单独执行。
