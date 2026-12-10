@@ -10,6 +10,8 @@ alpha.15.1：根据 Linux 用户实机安装失败反馈，恢复轻量包旧安
 
 alpha.15.2：现场 ENOENT 指向已删除 alpha.14 TGZ。新增所有发行包独立安装及升级要求；实现本插件直接本地引用重绑定、显式原生 profile 修复入口、备份与缺旧源跨版本回归。[首轮 CI 48468551756](https://github.com/Depesudo/DSH_template/actions/runs/48468551756) 三种包成功，Linux 完整/轻量包在三个实际宿主独立升级均通过；Windows 三宿主首次安装通过，但构造旧升级测试环境时 pnpm 因 8.3 短路径与完整路径不一致报 ERR_PNPM_UNEXPECTED_VIRTUAL_STORE。CI 测试路径规范化修复已在 [第二轮 CI 48470162133](https://github.com/Depesudo/DSH_template/actions/runs/48470162133) 通过，13/13 作业及最终门禁成功，三种包、三个真实宿主独立升级场景 9/9 成功（构建提交 34a316dd7f8f74ecab544d4da33c74cd06f43880，指定验收包见 progress.md）；不引入任何历史发行文件。P0 自动化门禁通过，原生 GUI/真实企业 profile 等现场验收仍待完成。
 
+现场更新：alpha.15.2 通过 CI 后，用户再次报告 web profile 仍读取缺失的 alpha.14 TGZ。P0 Linux 现场升级重新打开；核实安装入口、准确宿主/profile、manifest 与 lockfile 的实际引用，补充对应回归后才确认闭环。CI 通过不替代现场验证，P1/P2 暂缓。
+
 ## 已完成的开发
 
 | 模块 | 当前能力 |
@@ -51,6 +53,6 @@ P0：alpha.15 已通过全部 CI，当前进入实机验收；尚需完成真实
 | Windows/Linux Office 真实样本 | 两平台 CI 通过 | 三格式真实文件读回及候选区域样式检查 |
 | Windows/Linux 三版本宿主 | Windows 3/3、Linux 3/3 全部通过 | 六个真实发布宿主组件作业 |
 | Linux 旧安装流程兼容 | alpha.15.1 CI 通过，原生 GUI 待复验 | 直接 TGZ、旧 CLI、链接目录及三宿主测试 |
-| 独立安装 / 缺旧 TGZ 升级 | 三种包 × 三宿主 9/9 通过，现场待验 | Windows、Linux 三种包，合成旧源删除及新 store 实际宿主验证 |
+| 独立安装 / 缺旧 TGZ 升级 | CI 9/9 通过；Linux 现场 ENOENT 再现，未闭环 | Windows、Linux 三种包，合成旧源删除及新 store 实际宿主验证 |
 | 企业现场验收 | 待实机 | 两平台验收清单；用户安装失败原因待日志 |
 | P1/P2 | 未启动 | 保持原计划不变 |

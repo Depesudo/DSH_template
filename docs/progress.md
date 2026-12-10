@@ -1,5 +1,13 @@
 # 开发进度
 
+## 2026-12-10 | alpha.15.2 Linux 现场 ENOENT 复现，重新打开 P0 验收
+
+- 用户在 05:31 UTC 再次报告相同错误：供应链检查通过后 pnpm ENOENT 读取已删除的 alpha.14 TGZ，直接依赖 profile 为 /home/zs/.dsh/profiles/web。此前 CI 48470162133 的 9/9 真实宿主升级场景通过事实不变，但该现场问题未闭环，不能宣布独立升级实机验收成功。
+- 复核当前代码：原生界面直接 add TGZ 与 --prepare 不执行源重绑定；明确 CLI profile 的 install-offline.sh 或显式 repair-offline.sh --apply 才会处理本插件的直接本地依赖。用户此次实际入口、宿主版本、DSH_HOME、package.json 中目标 spec 及 lockfile 引用尚未取得；不能认定用户走了 GUI 或认定唯一根因。可能存在锁文件残留、实际 profile 不一致或其他声明形式。
+- 先用已交付 alpha.15.2 轻量包进行只读定位：check-offline.sh --integrity-only；repair-offline.sh --profile-dir /home/zs/.dsh/profiles/web --host-version "$(dsh --version)"；检查 package.json 与 pnpm-lock.yaml 中 dsh-template-center 及旧版本路径。确认同一宿主、停止并备份后，可用显式 DSH_HOME=/home/zs/.dsh 的原 CLI 安装入口针对 web profile 执行，不恢复历史包。收集完整输出，特别是 rebind 状态、newPath、unrelated、宿主执行阶段与失败日志。
+- 下一步验收重点：以用户实际 manifest/lock 声明形式补充复现 fixture；增加原生安装与实际 profile 一致性、锁文件残留诊断及升级后验证（须以实际证据决定修复范围）。不得删除全局锁文件/其他插件、恢复或伪造旧 TGZ、绕过供应链策略。保持当前交付基线，未取得新证据前不盲目发布新构建。P1/P2 继续暂停。
+
+
 ## 2026-12-10 | alpha.15.2 独立安装最终门禁通过，指定验收包
 
 - [CI 48470162133](https://github.com/Depesudo/DSH_template/actions/runs/48470162133)（构建提交 34a316dd7f8f74ecab544d4da33c74cd06f43880）于 UTC 04:18:23 完成，13/13 作业及最终门禁成功。Windows 8.3 短路径测试问题已通过 canonical realpath 复验解决。
