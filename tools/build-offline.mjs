@@ -44,7 +44,7 @@ try{
   let locked=false;try{locked=(await lstat(join(root,'package-lock.json'))).isFile();}catch(e){if(e.code!=='ENOENT')throw e;}
   console.log('Resolving bundled npm dependencies on connected build host');
   npm([locked?'ci':'install','--ignore-scripts','--no-audit','--no-fund']);
-  npm(['test'],{stdio:'inherit'});
+  npm(['test'],{stdio:'inherit',env:{...process.env,TEST_PYTHON_PATH:pythonPath}});
   run(pythonPath,['-I','-B',join(root,'test','office_test.py')],{cwd:root,stdio:'inherit'});
   if(full){
     if(python.executable!==(windows?'runtime/python/python.exe':'runtime/python/bin/python3'))throw Error('Unexpected bundled Python executable');
