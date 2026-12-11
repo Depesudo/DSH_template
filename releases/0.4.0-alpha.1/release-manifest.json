@@ -5,7 +5,6 @@
   "ci_run": 48743168047,
   "ci_number": 98,
   "ci_result": "17/17 success",
-  "release_status": "candidate; formal tag and release pending",
   "artifacts": [
     {
       "id": 16500690551,
@@ -13,7 +12,10 @@
       "size_bytes": 74155482,
       "sha256": "845dc5c856de0a2354b9a48ea8c94bf1939d37c67237979a9474aeb23293e2e2",
       "expires_at": "2027-03-11T08:15:12Z",
-      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16500690551"
+      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16500690551",
+      "artifact": "dsh-template-center-0.4.0-alpha.1-windows-x64-self-contained-preview-attempt-1",
+      "filename": "dsh-template-center-0.4.0-alpha.1-windows-x64-self-contained-preview-attempt-1.zip",
+      "size": 74155482
     },
     {
       "id": 16500480664,
@@ -21,7 +23,10 @@
       "size_bytes": 188130939,
       "sha256": "f5447153c22253a3e62750ae79bf0c6b5b6a361ff2f1e288717f6ee6134307bf",
       "expires_at": "2027-03-11T08:15:12Z",
-      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16500480664"
+      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16500480664",
+      "artifact": "dsh-template-center-0.4.0-alpha.1-linux-x64-self-contained-attempt-1",
+      "filename": "dsh-template-center-0.4.0-alpha.1-linux-x64-self-contained-attempt-1.zip",
+      "size": 188130939
     },
     {
       "id": 16499684164,
@@ -29,8 +34,18 @@
       "size_bytes": 6609202,
       "sha256": "1c2fffdea2d4137218690b31d980880c97d8b9a1a576d6570773bfb1feeec5e5",
       "expires_at": "2027-03-11T08:15:12Z",
-      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16499684164"
+      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16499684164",
+      "artifact": "dsh-template-center-0.4.0-alpha.1-linux-preinstalled-preview-attempt-1",
+      "filename": "dsh-template-center-0.4.0-alpha.1-linux-preinstalled-preview-attempt-1.zip",
+      "size": 6609202
     }
   ],
-  "field_acceptance": "pending: real desktop, isolated enterprise profile, Office/WPS visual and business review"
+  "field_acceptance": "pending: real desktop, isolated enterprise profile, Office/WPS visual and business review",
+  "repository": "Depesudo/DSH_template",
+  "tag": "v0.4.0-alpha.1",
+  "source_branch": "feat/0.4.0-alpha.1-m1-docx-derive",
+  "workflow_run_id": 48743168047,
+  "workflow_run_attempt": 1,
+  "verified_jobs": 17,
+  "universal_tgz_sha256": "e2866faa80cba669ef9694ca60fcd63415a3f5b0d177b2999017cdb349ef31ab"
 }
