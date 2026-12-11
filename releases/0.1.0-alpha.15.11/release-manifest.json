@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "package": "dsh-template-center",
+  "version": "0.1.0-alpha.15.11",
+  "tag": "v0.1.0-alpha.15.11",
+  "repository": "Depesudo/DSH_template",
+  "source_commit": "9ecfbe9811bf5e6b66712e83e6d244e7a14edef8",
+  "source_branch": "feat/alpha.15.11-category-browse",
+  "workflow_run_id": 48704035702,
+  "workflow_run_attempt": 1,
+  "verified_jobs": 17,
+  "compatibility_gate": "success",
+  "harness_versions": [
+    "0.2.2-rc.3",
+    "0.2.2-rc.5",
+    "0.2.3-alpha.3"
+  ],
+  "universal_tgz_sha256": "a66dbb714c6e80a8167529d1c4f968d683bb5e9328dddc9396c101be574e0199",
+  "artifacts": [
+    {
+      "id": 16483385909,
+      "artifact": "dsh-template-center-0.1.0-alpha.15.11-linux-preinstalled-preview-attempt-1",
+      "filename": "dsh-template-center-0.1.0-alpha.15.11-linux-preinstalled-preview.zip",
+      "size": 351957,
+      "sha256": "7d6de3a18aedaf83ef2305c3aba9297dcaa8644f0edce19c5c372c6dd8cf0cbd"
+    },
+    {
+      "id": 16481723960,
+      "artifact": "dsh-template-center-0.1.0-alpha.15.11-linux-x64-self-contained-attempt-1",
+      "filename": "dsh-template-center-0.1.0-alpha.15.11-linux-x64-self-contained.zip",
+      "size": 181871631,
+      "sha256": "a561d981b67af9fabd12a6b78d4f5bff44d87c181d8fb6a0a282278e3802d36c"
+    },
+    {
+      "id": 16482247603,
+      "artifact": "dsh-template-center-0.1.0-alpha.15.11-windows-x64-self-contained-preview-attempt-1",
+      "filename": "dsh-template-center-0.1.0-alpha.15.11-windows-x64-self-contained-preview.zip",
+      "size": 67892732,
+      "sha256": "c469f52ccebd1cda62288d25d7d834386c2f1c31aa53e57c98701243327c8fe9"
+    }
+  ]
+}

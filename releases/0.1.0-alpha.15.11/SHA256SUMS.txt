@@ -1,0 +1,3 @@
+7d6de3a18aedaf83ef2305c3aba9297dcaa8644f0edce19c5c372c6dd8cf0cbd  dsh-template-center-0.1.0-alpha.15.11-linux-preinstalled-preview.zip
+a561d981b67af9fabd12a6b78d4f5bff44d87c181d8fb6a0a282278e3802d36c  dsh-template-center-0.1.0-alpha.15.11-linux-x64-self-contained.zip
+c469f52ccebd1cda62288d25d7d834386c2f1c31aa53e57c98701243327c8fe9  dsh-template-center-0.1.0-alpha.15.11-windows-x64-self-contained-preview.zip
