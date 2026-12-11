@@ -250,6 +250,34 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Download exact uploaded archive
+        id: download_linux_full
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux_full.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-archive
+      - name: Backoff and clear incomplete archive download
+        if: steps.download_linux_full.outcome == 'failure'
+        run: |
+          sleep 15
+          rm -rf dist/downloaded-archive
+      - name: Retry exact uploaded archive
+        id: retry_linux_full
+        if: steps.download_linux_full.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.upload_linux_full.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/downloaded-archive
+      - name: Backoff before final archive download attempt
+        if: steps.retry_linux_full.outcome == 'failure'
+        run: |
+          sleep 30
+          rm -rf dist/downloaded-archive
+      - name: Final retry of exact uploaded archive
+        if: steps.retry_linux_full.outcome == 'failure'
         uses: actions/download-artifact@v4
         with:
           artifact-ids: ${{ steps.upload_linux_full.outputs.artifact-id }}
@@ -257,6 +285,7 @@ jobs:
           path: dist/downloaded-archive
       - name: Verify downloaded archive and executable bits
         run: |
+          cmp dist/release/*.tar.gz dist/downloaded-archive/*.tar.gz
           mkdir dist/downloaded-kit
           tar -xzf dist/downloaded-archive/*.tar.gz -C dist/downloaded-kit
           cmp dist/offline-kit/offline-manifest.json dist/downloaded-kit/offline-manifest.json
