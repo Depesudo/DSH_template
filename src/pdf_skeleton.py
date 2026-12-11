@@ -111,7 +111,26 @@ def run_bounded(args, directory, limit=MAX_XML, timeout=30):
             err.seek(0)
             return out.read(limit + 1), err.read(65537)
 
-def extract_pdf(source, executable):
+def parse_fonts(data):
+    # pdffonts is a document-level inventory, never a per-glyph mapping.
+    rows = data.decode("utf-8", errors="strict").splitlines()
+    separator = next((i for i, row in enumerate(rows) if re.fullmatch(r"[- ]+", row) and "-" in row), None)
+    if separator is None:
+        raise ValueError("Unknown pdffonts output")
+    result = []
+    for row in rows[separator+1:]:
+        if not row.strip():
+            continue
+        match = re.fullmatch(r"(.*?)\s+(yes|no)\s+(yes|no)\s+(yes|no)\s+(\d+)\s+(\d+)\s*", row)
+        if not match or len(result) >= 200:
+            raise ValueError("Unsupported font inventory")
+        description, embedded, subset, unicode_map, obj, gen = match.groups()
+        result.append({"description": description[:300], "embedded": embedded=="yes",
+                       "subset": subset=="yes", "unicode_map": unicode_map=="yes",
+                       "object": int(obj), "generation": int(gen)})
+    return {"status":"document_inventory", "fonts":result, "line_mapping":"not_available"}
+
+def extract_pdf(source, executable, fonts_executable=None):
     source = pathlib.Path(source)
     exe = pathlib.Path(executable)
     if not exe.is_absolute() or not exe.is_file():
@@ -130,9 +149,21 @@ def extract_pdf(source, executable):
         xml, _ = run_bounded([str(exe), "-f", "1", "-l", str(MAX_PAGES+1),
                               "-enc", "UTF-8", "-bbox-layout", str(snapshot), "-"], work)
         report = parse_bbox(xml)
+        if fonts_executable:
+            font_tool = pathlib.Path(fonts_executable)
+            if not font_tool.is_absolute() or not font_tool.is_file():
+                raise ValueError("Explicit approved pdffonts executable required")
+            font_tool = font_tool.resolve(strict=True)
+            fa, fb = run_bounded([str(font_tool), "-v"], work, 65536, timeout=5)
+            fv = (fa+fb).decode("utf-8", errors="replace").splitlines()
+            if not fv or not re.search(r"pdffonts version [0-9]", fv[0], re.I):
+                raise ValueError("Unexpected font parser identity")
+            inventory, _ = run_bounded([str(font_tool), "-f", "1", "-l", str(MAX_PAGES), str(snapshot)], work, 262144, timeout=10)
+            report["fonts"] = parse_fonts(inventory)
+            report["fonts"]["parser"] = fv[0][:200]
     report["source_sha256"] = digest(data)
     report["parser"] = version[0][:200]
-    report["warnings"] = ["Text-layer reading order and whitespace may differ from the PDF.",
+    report["warnings"] = ["Font inventory, if available, does not establish line fonts or installed fonts.", "Text-layer reading order and whitespace may differ from the PDF.",
                           "Fonts, graphics, rotation and crop fidelity are not verified.",
                           "Word margins, indent, centering and spacing are geometry-based estimates; not measured Word layout.",
                           "Not OCR; never auto-publish or claim visual equivalence."]
@@ -261,10 +292,11 @@ def main():
     parser.add_argument("mode", choices=["preview","generate"])
     parser.add_argument("--pdf", required=True)
     parser.add_argument("--pdftotext", required=True)
+    parser.add_argument("--pdffonts")
     parser.add_argument("--review")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    report = extract_pdf(args.pdf, args.pdftotext)
+    report = extract_pdf(args.pdf, args.pdftotext, args.pdffonts)
     if args.mode == "preview":
         if args.review:
             parser.error("--review is only for generate")
