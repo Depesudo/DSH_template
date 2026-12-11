@@ -22,7 +22,9 @@ def fixture(text=True):
     return bytes(out)
 with tempfile.TemporaryDirectory() as work:
     source=pathlib.Path(work)/"source.pdf";data=fixture();source.write_bytes(data)
-    report=m["extract_pdf"](source,sys.argv[1])
+    report=m["extract_pdf"](source,sys.argv[1],sys.argv[2])
+    assert report["fonts"]["status"]=="document_inventory"
+    assert any("Helvetica" in font["description"] for font in report["fonts"]["fonts"])
     assert report["source_sha256"]==hashlib.sha256(data).hexdigest()
     lines=report["pages"][0]["lines"]
     assert [l["text"] for l in lines]==["Fixed heading","Old report"], lines
@@ -35,7 +37,7 @@ with tempfile.TemporaryDirectory() as work:
     assert [p.text for p in doc.paragraphs]==["Fixed heading","{{report}}"]
     assert abs(doc.sections[0].page_width.pt-595)<1
     assert source.read_bytes()==data
-    assert m["report_hash"](m["extract_pdf"](source,sys.argv[1]))==review["report_sha256"]
+    assert m["report_hash"](m["extract_pdf"](source,sys.argv[1],sys.argv[2]))==review["report_sha256"]
     source.write_bytes(fixture(False))
-    assert m["extract_pdf"](source,sys.argv[1])["status"]=="no_text_layer"
+    assert m["extract_pdf"](source,sys.argv[1],sys.argv[2])["status"]=="no_text_layer"
 print("M2 real PDF text extraction and independent editable DOCX read-back passed")
