@@ -439,7 +439,7 @@ jobs:
 
       - name: M2 real PDF text layer and editable Word skeleton
         if: matrix.os == 'ubuntu-24.04'
-        run: python test/real_pdf_skeleton.py "$(command -v pdftotext)"
+        run: python test/real_pdf_skeleton.py "$(command -v pdftotext)" "$(command -v pdffonts)"
 
   upstream-harness:
     needs: windows-self-contained
@@ -502,7 +502,12 @@ jobs:
           npm install --prefix "$deps" --ignore-scripts --no-audit --no-fund --save-exact react@19.2.0 react-dom@19.2.0 esbuild@0.25.12 playwright@1.56.1
           node "$deps/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Real Chromium interaction test for plugin detail management
-        run: node ci/client-ui-smoke.mjs "$RUNNER_TEMP/template-client-smoke"
+        run: |
+          if ! command -v pdftotext >/dev/null || ! command -v pdffonts >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          M2_PDFTEXT="$(command -v pdftotext)" M2_PDFFONTS="$(command -v pdffonts)" node ci/client-ui-smoke.mjs "$RUNNER_TEMP/template-client-smoke"
 
   compatibility-gate:
     needs: [windows-self-contained, linux-preinstalled-preview, linux-preinstalled-arm64, linux-self-contained, upstream-harness, upstream-harness-linux, upstream-harness-linux-arm64, client-ui-smoke, real-office-interoperability]
