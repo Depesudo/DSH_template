@@ -60,8 +60,8 @@ export function validateDefinitions(report,definitions){
    if(d.candidate!==undefined){
      if(expected.has(d.key)||!locations.has(d.candidate))throw Error('字段绑定与模板解析结果不一致');
    }else if(!expected.delete(d.key))throw Error('字段定义包含不存在的占位符');
-   if(d.type.startsWith('xlsx_')&&report.format!=='xlsx')throw Error('Excel 原生字段仅适用于 XLSX');
-   if(d.type==='rows'&&(d.candidate||!['docx','xlsx'].includes(report.format)||(report.repeatFields??[]).filter(r=>r.key===d.key).length!==1))throw Error('动态行字段必须绑定唯一受支持的整行标记');
+   if(d.type.startsWith('xlsx_')&&(report.format!=='xlsx'||!d.candidate&&!(report.nativeFields??[]).includes(d.key)))throw Error('Excel 原生字段仅适用于独占完整单元格的标记或已确认空白位置');
+   if(d.type==='rows'&&(!d.required||d.candidate||!['docx','xlsx'].includes(report.format)||(report.repeatFields??[]).filter(r=>r.key===d.key).length!==1))throw Error('动态行字段必须绑定唯一受支持的整行标记');
  }
  // A candidate must never use an existing placeholder name (including one already removed).
  if(expected.size||defs.some(d=>d.candidate&&report.fields.includes(d.key)))throw Error('字段定义遗漏原占位符或字段名冲突');

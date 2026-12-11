@@ -297,7 +297,7 @@ def native_value(kind,value):
         if len(value)>340 or not re.fullmatch(r'[+-]?(?:\d+(?:\.\d+)?|\.\d+)',value):
             raise ValueError('Invalid Excel numeric field')
         d=decimal.Decimal(value)
-        if not d.is_finite() or (d and not -307<=d.adjusted()<=307) or len(d.normalize().as_tuple().digits)>15:
+        if not d.is_finite() or (d and not -307<=d.adjusted()<=307) or len(''.join(map(str,d.as_tuple().digits)).rstrip('0'))>15:
             raise ValueError('Excel number exceeds supported precision or range')
         return 'n',format(d,'f')
     if kind=='xlsx_date':
@@ -319,6 +319,23 @@ def shared_key_map(shared,types):
         if not m or m[1] not in types:raise ValueError('Native Excel fields must occupy the entire cell')
         out[idx]=m[1]
     return out
+
+
+def native_eligibility(data,shared):
+    doc=safe_xml(data);ranges=merged_ranges(doc);good=set();bad=set()
+    for c in doc.getElementsByTagNameNS(S,'c'):
+        typ=c.getAttribute('t');text=''
+        if typ=='inlineStr':text=plain(c,S)
+        elif typ=='s':
+            vs=elements(c,S,'v');index=text_value(vs[0]) if len(vs)==1 else ''
+            if index.isdigit() and len(index)<10 and int(index)<len(shared):text=shared[int(index)]
+        keys=set(PAT.findall(text))
+        if not keys:continue
+        m=PAT.fullmatch(text);coord=cell_coord(c.getAttribute('r'))
+        safe=m and coord and ranges is not None and not any(c1<=coord[0]<=c2 and r1<=coord[1]<=r2 and coord!=(c1,r1) for c1,r1,c2,r2 in ranges) and not c.getElementsByTagNameNS(S,'f') and only_elements(c,S,{'is','v'})
+        if safe:good.add(m[1])
+        else:bad.update(keys)
+    return good,bad
 
 
 def typed_cells(data,types,values,shared_map):
@@ -399,6 +416,7 @@ def repeat_specs(name,doc):
 
 def repeat_allowed_xlsx(z,names):
     book=safe_xml(z.read('xl/workbook.xml'))
+    if book.documentElement.namespaceURI!=S or book.documentElement.localName!='workbook':return False
     if book.getElementsByTagNameNS(S,'definedName') or book.getElementsByTagNameNS(S,'externalReference'):return False
     if any(n.startswith(('xl/tables/','xl/drawings/','xl/externalLinks/','xl/pivot')) for n in names):return False
     for name in names:
@@ -494,7 +512,10 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         shared=shared_values(z.read('xl/sharedStrings.xml')) if (analysis or bindings or native) and fmt=='xlsx' and 'xl/sharedStrings.xml' in names else []
         shared_map=shared_key_map(shared,native) if native else {}
         allow_xlsx=repeat_allowed_xlsx(z,names) if fmt=='xlsx' and (analysis or repeat) else False
-        converted=set();expanded=set();repeat_fields=[]
+        converted=set();expanded=set();repeat_fields=[];native_good=set();native_bad=set()
+        if analysis and fmt=='xlsx':
+            for text in shared:
+                if not PAT.fullmatch(text):native_bad.update(PAT.findall(text))
         for i in sorted(infos,key=lambda entry:entry.filename):
             spec = parts(fmt,i.filename)
             if spec:
@@ -508,6 +529,8 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
                     candidates.extend(cc[:max(0,80-len(candidates))]);extended.extend(ee[:max(0,80-len(extended))]);structure.extend(st[:max(0,80-len(structure))]);used.update(uu)
                 f0,_=xml_process(raw,spec,None)
                 found.update(f0)
+                if analysis and fmt=='xlsx' and i.filename.startswith('xl/worksheets/'):
+                    good,bad=native_eligibility(raw,shared);native_good.update(good);native_bad.update(bad);native_bad.update(f0-good)
                 if analysis and (fmt=='docx' or allow_xlsx):
                     for key,cols,where,_ in repeat_specs(i.filename,safe_xml(raw)):
                         repeat_fields.append({'key':key,'columns':cols,'location':i.filename+'#'+where})
@@ -532,7 +555,7 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         if set(bindings)!=used or not set(bindings).issubset(c['id'] for c in candidates) or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
         if analysis:
             if len(found)>200: raise ValueError('Too many template fields (maximum 200)')
-            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
+            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
         if values is None:
             return sorted(found)
         if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>100000 for v in values.values()):

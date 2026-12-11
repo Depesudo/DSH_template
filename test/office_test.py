@@ -21,9 +21,15 @@ class OfficeTests(unittest.TestCase):
     def test_pptx(self): self.check('pptx','ppt/slides/slide1.xml',f'<a:p xmlns:a="{engine.A}"><a:r><a:t>{{{{topic}}}}</a:t></a:r></a:p>')
     def test_xlsx_inline(self): self.check('xlsx','xl/worksheets/sheet1.xml',f'<worksheet xmlns="{engine.S}"><c t="inlineStr"><is><t>{{{{topic}}}}</t></is></c><c><f>SUM(A1)</f></c></worksheet>')
     def test_xlsx_shared(self): self.check('xlsx','xl/sharedStrings.xml',f'<sst xmlns="{engine.S}"><si><t>{{{{topic}}}}</t></si></sst>')
-    def test_split_rejected(self):
-        data=package('docx',{'word/document.xml':f'<w:p xmlns:w="{engine.W}"><w:r><w:t>{{{{to</w:t></w:r><w:r><w:t>pic}}}}</w:t></w:r></w:p>'})
-        with self.assertRaisesRegex(ValueError,'split'):engine.process('docx',data)
+    def test_split_plain_runs_and_complex_boundary_rejected(self):
+        name='word/document.xml'
+        data=package('docx',{name:f'<w:p xmlns:w="{engine.W}"><w:r><w:rPr><w:b/></w:rPr><w:t>{{{{to</w:t></w:r><w:r><w:t>pic}}}}</w:t></w:r></w:p>'})
+        self.assertEqual(engine.process('docx',data),['topic'])
+        out=engine.process('docx',data,{'topic':'first\nsecond'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            text=z.read(name).decode();self.assertIn('<w:br/>',text);self.assertIn('<w:b/>',text);self.assertIn('second',text)
+        bad=package('docx',{name:f'<w:p xmlns:w="{engine.W}"><w:r><w:t>{{{{to</w:t><w:tab/></w:r><w:r><w:t>pic}}}}</w:t></w:r></w:p>'})
+        with self.assertRaisesRegex(ValueError,'split'):engine.process('docx',bad)
     def test_dtd_rejected(self):
         data=package('docx',{'word/document.xml':'<!DOCTYPE x [<!ENTITY a "abc">]><x/>'})
         with self.assertRaises(ValueError):engine.process('docx',data)
@@ -123,5 +129,56 @@ class OfficeTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(out)) as z:
             text=z.read(name).decode()
             self.assertIn('>100<',text);self.assertIn('SUM(1,2)',text);self.assertIn('A2:B2',text);self.assertIn('>4<',text)
+
+    def test_native_xlsx_cells_and_merged_anchor(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{
+            'xl/workbook.xml':f'<workbook xmlns="{engine.S}"><sheets/></workbook>',
+            'xl/sharedStrings.xml':f'<sst xmlns="{engine.S}"><si><t>{{{{amount}}}}</t></si></sst>',
+            name:f'''<worksheet xmlns="{engine.S}"><sheetData>
+            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>{{{{day}}}}</t></is></c><c r="C1" t="inlineStr"><is><t>{{{{flag}}}}</t></is></c><c r="D1"><f>A1*2</f><v>0</v></c></row>
+            </sheetData><mergeCells><mergeCell ref="A1:A2"/></mergeCells></worksheet>'''})
+        types={'amount':'xlsx_number','day':'xlsx_date','flag':'xlsx_boolean'}
+        report=engine.process('xlsx',data,analysis=True)
+        self.assertEqual(report['nativeFields'],['amount','day','flag'])
+        out=engine.process('xlsx',data,{'amount':'12.5','day':'2026-12-11','flag':'true'},field_types=types)
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            x=z.read(name).decode()
+            self.assertIn('t="n"><v>12.5</v>',x);self.assertIn('t="d"><v>2026-12-11T00:00:00</v>',x);self.assertIn('t="b"><v>1</v>',x)
+            self.assertIn('<f>A1*2</f>',x);self.assertIn('fullCalcOnLoad="1"',z.read('xl/workbook.xml').decode())
+        for bad in ['=1+1','1234567890123456']:
+            with self.assertRaises(ValueError):engine.process('xlsx',data,{'amount':bad,'day':'2026-12-11','flag':'true'},field_types=types)
+
+    def test_native_partial_and_formula_rejected(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{'xl/workbook.xml':f'<workbook xmlns="{engine.S}"/>',name:f'<worksheet xmlns="{engine.S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Amount {{{{amount}}}}</t></is></c></row></sheetData></worksheet>'})
+        self.assertEqual(engine.process('xlsx',data,analysis=True)['nativeFields'],[])
+        with self.assertRaises(ValueError):engine.process('xlsx',data,{'amount':'12'},field_types={'amount':'xlsx_number'})
+        self.assertEqual(engine.process('xlsx',data,analysis=True)['fields'],['amount'])
+
+    def test_word_repeat_rows(self):
+        name='word/document.xml'
+        data=package('docx',{name:f'<document xmlns="{engine.W}"><body><tbl><tr><tc><p><r><t>{{{{items}}}}</t></r></p></tc><tc><p><r><rPr><b/></rPr></r></p></tc></tr></tbl></body></document>'})
+        self.assertEqual(engine.process('docx',data,analysis=True)['repeatFields'],[{'key':'items','columns':2,'location':name+'#row:1'}])
+        out=engine.process('docx',data,{'items':'[["A","B"],["C","D"]]'},field_types={'items':'rows'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            doc=engine.safe_xml(z.read(name))
+            self.assertEqual(len(doc.getElementsByTagNameNS(engine.W,'tr')),2)
+            self.assertEqual([engine.plain(x,engine.W) for x in doc.getElementsByTagNameNS(engine.W,'tc')],['A','B','C','D'])
+            self.assertEqual(len(doc.getElementsByTagNameNS(engine.W,'b')),2)
+        with self.assertRaises(ValueError):engine.process('docx',data,{'items':'[["A"]]'},field_types={'items':'rows'})
+
+    def test_excel_repeat_terminal_row_and_formula_guard(self):
+        name='xl/worksheets/sheet1.xml'
+        xml=f'<worksheet xmlns="{engine.S}"><dimension ref="A1:B2"/><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Header</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>{{{{items}}}}</t></is></c><c r="B2" s="1"/></row></sheetData></worksheet>'
+        parts={'xl/workbook.xml':f'<workbook xmlns="{engine.S}"/>',name:xml}
+        data=package('xlsx',parts)
+        self.assertEqual(engine.process('xlsx',data,analysis=True)['repeatFields'][0]['columns'],2)
+        out=engine.process('xlsx',data,{'items':'[["A","B"],["C","=notFormula"]]'},field_types={'items':'rows'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            text=z.read(name).decode();self.assertIn('ref="A1:B3"',text);self.assertIn('r="B3" s="1" t="inlineStr"',text);self.assertIn('=notFormula',text);self.assertNotIn('<f>',text)
+        bad=package('xlsx',{**parts,name:xml.replace('<t>Header</t>','<t>Header</t>').replace('</is></c></row><row r="2">','</is><f>1+1</f></c></row><row r="2">',1)})
+        self.assertEqual(engine.process('xlsx',bad,analysis=True)['repeatFields'],[])
+        with self.assertRaises(ValueError):engine.process('xlsx',bad,{'items':'[["A","B"]]'},field_types={'items':'rows'})
 
 if __name__=='__main__':unittest.main(verbosity=2)

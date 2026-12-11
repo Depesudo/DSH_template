@@ -68,3 +68,22 @@ with TemporaryDirectory() as tmp:
     assert s.title=='预算表' and s['B1'].value=='250' and s['B1'].font.bold
     assert str(s.merged_cells)=='A2:B2' and s['C1'].value=='=SUM(1,2)' and s['B3'].value==5
     print('P1 REAL DOCUMENT REVIEW: mixed-layout Word and nonmerged Excel mapping, original content/style preserved PASS')
+
+
+# P2 independent reader round-trip: native cell types, split runs, and repeat rows.
+with TemporaryDirectory() as tmp:
+    p=Path(tmp)
+    d=Document();pa=d.add_paragraph();first=pa.add_run('{{to');first.bold=True;pa.add_run('pic}}').italic=True
+    table=d.add_table(rows=1,cols=2);table.cell(0,0).text='{{items}}';table.cell(0,1).paragraphs[0].add_run().bold=True;d.save(p/'p2.docx')
+    w=Workbook();s=w.active;s['A1']='{{amount}}';s['B1']='{{day}}';s['C1']='{{flag}}';s['D1']='=A1*2';s['A1'].font=Font(bold=True);w.save(p/'p2.xlsx')
+    w=Workbook();s=w.active;s['A1']='Name';s['B1']='Note';s['A2']='{{items}}';s['B2'].font=Font(bold=True);w.save(p/'p2-rows.xlsx')
+    code="""import {office} from './src/office.js';import {readFile,writeFile} from 'node:fs/promises';import assert from 'node:assert/strict';const [dir,pythonPath]=process.argv.slice(1);for(const [file,format,values,fieldTypes] of [['p2.docx','docx',{topic:'first\\\\nsecond'.replace('\\\\n','\\n'),items:JSON.stringify([['A','B'],['C','D']])},{items:'rows'}],['p2.xlsx','xlsx',{amount:'12.5',day:'2026-12-11',flag:'true'},{amount:'xlsx_number',day:'xlsx_date',flag:'xlsx_boolean'}],['p2-rows.xlsx','xlsx',{items:JSON.stringify([['E','F'],['G','=literal']])},{items:'rows'}]]){const b=await readFile(dir+'/'+file),report=await office({pythonPath},format,b,undefined,{analysis:true});assert(report.fields.length);await writeFile(dir+'/filled-'+file,await office({pythonPath},format,b,values,{fieldTypes}));}"""
+    subprocess.run(['node','--input-type=module','-e',code,str(p),sys.executable],cwd=Path(__file__).resolve().parents[1],check=True)
+    d=Document(p/'filled-p2.docx');assert d.paragraphs[0].text=='first\nsecond' and d.paragraphs[0].runs[0].bold
+    assert len(d.tables[0].rows)==2 and d.tables[0].cell(1,1).text=='D' and d.tables[0].cell(1,1).paragraphs[0].runs[0].bold
+    s=load_workbook(p/'filled-p2.xlsx').active
+    assert s['A1'].value==12.5 and s['A1'].data_type=='n' and s['A1'].font.bold
+    assert str(s['B1'].value).startswith('2026-12-11') and s['C1'].value is True and s['D1'].value=='=A1*2'
+    s=load_workbook(p/'filled-p2-rows.xlsx').active
+    assert s['B3'].value=='=literal' and s['B3'].data_type=='s' and s['B3'].font.bold
+    print('P2 REAL OFFICE: split runs, soft line breaks, native Excel values, formula retention and explicit repeat rows PASS')
