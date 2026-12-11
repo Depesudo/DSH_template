@@ -743,7 +743,8 @@ def chart_series_data(doc,payload):
         vals=[]
         for v in item['values']:
             if v and not -307<=v.adjusted()<=307:raise ValueError('Chart number outside supported range')
-            _,num=native_value('xlsx_number',format(v,'f'));vals.append(num)
+            if v and (len(v.as_tuple().digits)>340 or not -340<=v.as_tuple().exponent<=340):raise ValueError('Chart number precision exceeds limit')
+            _,num=native_value('xlsx_number',format(v,'f') if v else '0');vals.append(num)
         update(one(one(ser,C,'tx'),C,'strRef'),'s',[item['name']])
         update(one(one(ser,C,'cat'),C,'strRef'),'s',data['categories'])
         update(one(one(ser,C,'val'),C,'numRef'),'n',vals)
@@ -805,6 +806,9 @@ def update_ppt_media(z,names,markers,values,replacements,extras):
             target=rels[node.getAttributeNS(R,attr)][2]
             if kind=='pptx_image':
                 ext=target.rsplit('.',1)[1].lower();data=image_bytes(values[key],ext)
+                ct=safe_xml(bounded_part(z,'[Content_Types].xml'))
+                mime='image/png' if ext=='png' else 'image/jpeg'
+                if not any(e.getAttribute('Extension').lower()==ext and e.getAttribute('ContentType')==mime for e in elements(ct.documentElement,CT,'Default')):raise ValueError('Image content type default missing')
                 # Copy-on-write: never change a media object shared by other slides.
                 new='ppt/media/template-'+hashlib.sha256(data).hexdigest()+'.'+ext
                 if new in names:
@@ -875,7 +879,7 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         allow_xlsx=repeat_allowed_xlsx(z,names) if fmt=='xlsx' and (analysis or repeat) else False
         converted=set();expanded=set();repeat_fields=[];native_good=set();native_bad=set();extras={}
         markers,slide_fields=inspect_ppt(z,names) if fmt=='pptx' and (analysis or values is not None) else ({},[])
-        slide_source=None
+        slide_source=None;layout_warnings=[]
         if analysis and fmt=='xlsx':
             for text in shared:
                 if not PAT.fullmatch(text):native_bad.update(PAT.findall(text))
@@ -885,6 +889,7 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
                 if i.file_size > 10*1024*1024:
                     raise ValueError('XML part too large')
                 raw=z.read(i)
+                if analysis and fmt=='pptx':layout_warnings.extend(ppt_layout_warnings(raw,i.filename)[:max(0,40-len(layout_warnings))])
                 if analysis or bindings:
                     before,_=xml_process(raw,spec,None);original.update(before)
                     ss,cc,ee,st,uu,raw=describe_part(i.filename,raw,spec,shared,bindings,labels.get(i.filename,''))
@@ -931,10 +936,10 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         if set(bindings)!=used or not set(bindings).issubset(c['id'] for c in candidates) or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
         if analysis:
             if len(found)>200: raise ValueError('Too many template fields (maximum 200)')
-            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'slideFields':slide_fields,'mediaFields':markers,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
+            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'slideFields':slide_fields,'mediaFields':markers,'layoutWarnings':layout_warnings,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
         if values is None:
             return sorted(found)
-        if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>100000 for v in values.values()):
+        if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>(1400000 if field_types.get(k)=='pptx_image' else 100000) for k,v in values.items()):
             raise ValueError('Missing, unknown or invalid template fields')
         if sum(len(v) for v in replacements.values())+sum(len(v) for v in extras.values())>LIMIT or len(infos)+len(extras)>3000:raise ValueError('Rendered package exceeds expanded limits')
         with zipfile.ZipFile(out,'w') as dest:

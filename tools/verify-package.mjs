@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
 import {harnessRange} from './compatibility.mjs';
 export function run(exe,args,options={}){
   const p=spawnSync(exe,args,{encoding:'utf8',maxBuffer:8*1024*1024,timeout:180000,windowsHide:true,...options});
@@ -49,6 +50,19 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
       const {templates}=await call('template_search',{query:'offline',format});assert.equal(templates.length,1);const d=await call('template_detail',{id:templates[0].id});assert.deepEqual(d.fields,['topic'],d.warning);const out=await call('template_generate',{id:d.id,sha256:d.sha256,values:{topic:'OFFLINE_OK'}});
       run(pythonPath,['-I','-B','-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert any(b"OFFLINE_OK" in z.read(n) for n in z.namelist() if n.endswith(".xml"))',out.path]);
     }
+    // Prove PDF dependencies and worker are present in the actually installed
+    // archive, with no reliance on a global npm registry/cache.
+    const req=createRequire(pathToFileURL(join(installed,'package.json')));
+    const {PDFDocument}=req('pdf-lib');const pdf=await PDFDocument.create(),page=pdf.addPage();
+    const form=pdf.getForm(),text=form.createTextField('Project');text.addToPage(page,{x:20,y:40,width:200,height:24});
+    const pdfBytes=Buffer.from(await pdf.save());
+    const {analyzeBytes,defaultDefinitions}=await import(pathToFileURL(join(installed,'src/analysis.js')).href);
+    const {publish}=await import(pathToFileURL(join(installed,'src/registry.js')).href);
+    const report=await analyzeBytes(configValue,'pdf',pdfBytes);assert.equal(report.candidates.length,1,JSON.stringify(report));
+    const candidate=report.candidates[0],item=await publish(templateDir,{meta:{name:'offline-form.pdf',category:'pdf'},bytes:pdfBytes,fieldDefinitions:[{key:'project',label:'Project',type:'text',required:true,instructions:'',candidate:candidate.id}]});
+    const pdfOut=await call('template_generate',{id:item.id,sha256:item.sha256,version:item.version,values:{project:'OFFLINE_PDF_OK'}});
+    assert.equal((await PDFDocument.load(await readFile(pdfOut.path))).getForm().getTextField('Project').getText(),'OFFLINE_PDF_OK');
+    assert.equal(ready.pdf_ready,true);
     console.log('Offline pnpm install (empty store, unreachable registry), package import and tool smoke passed');
   }finally{await rm(dir,{recursive:true,force:true});}
 }

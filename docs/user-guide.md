@@ -172,3 +172,9 @@ python3 -I -B -c 'import sys, zipfile, zlib, xml.dom.minidom; assert sys.version
 ## 高级 Word / Excel 字段（0.3.0-alpha.2）
 在模板字段审核中选择 Excel 原生数值、原生日期、原生布尔（仅 XLSX）；已有 number/date 保持文本语义，显式发布新版本才改变。原生类型要求整个文本占位符独占单元格，或已审核的空白候选；支持共享字符串引用，原生值禁止公式注入，数值最多15位有效数字；日期为 ISO 1900年及以后，保留单元格原样式。Excel 生成后标记自动重算，插件不执行公式；需在实际 Office/WPS 查看数值、日期显示及计算结果。Word 普通纯文本段落的相邻 run 可跨节点，首 run 样式继承，换行生成软换行。复杂字段边界拒绝。
 动态行使用独占第一单元格的 `{{items}}`（实际键名任意合法键），其余空白单元格保留原样式，2—20列；解析显示位置/列数，字段类型选择 rows，模型传 JSON 二维字符串数组，1—100行且列数准确。Word 仅主文档简单顶层表格行，Excel 仅简单无公式、无命名范围、无表格/绘图且末行连续已有单元格。所有填充值仍为文本；不自动重写复杂公式、命名范围和分页。
+
+
+## PPT / PDF 高级操作（0.3.0-alpha.3）
+动态幻灯片：普通、无图表/注释/外链/复杂关系的幻灯片中放独立占位符，审核类型 slides；输入 JSON 字符串数组 1–30 项，其他字段共享，页面按原位置顺序复制。图片形状 Alt Text 描述 `template-image:logo`，字段 pptx_image，输入同格式 PNG/JPEG 标准 Base64（最大1MiB，4096像素）；新关系与媒体对象独立，不改共享原图。图表形状描述 `template-chart:sales`，字段 pptx_chart，JSON 示例 `{"categories":["A","B"],"series":[{"name":"销售额","values":[10,20]}]}`，保持原类别点数、系列数量、样式与引用范围，更新图表缓存及唯一嵌入 XLSX；仅支持简单柱/线/饼图及固定连续范围，复杂/共享/外部引用拒绝。不能自动增加图表系列/数据点。
+AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只读、签名、XFA、脚本、外部操作等排除）；文本/单选/复选框可填写，复选框 true/false，选项严格匹配，单选/复选框须必填；未绑定字段保持。默认 Helvetica 只支持相应字符；需要中文时在运行配置填写已审核并获准嵌入的 TTF/OTF 字体绝对路径，缺字拒绝；插件不提供字体。保持原始 PDF，生成后重新读取核对页数和字段值。静态或扫描件仍仅复制。
+可选本地 OCR：管理员独立批准安装 Poppler 和 Tesseract（语言包 chi_sim、eng 等），在隔离环境中执行 `node tools/ocr-pdf.mjs /absolute/form.pdf /absolute/pdftoppm /absolute/tesseract chi_sim+eng 3`（Windows 使用实际 exe 绝对路径，完整套件可用私有 Node）。只预览前1–5页，每页限制栅格尺寸；不自动填写、定位或修改 PDF，不随包分发这些额外二进制或语言数据。OCR 结果不可信，须人工核对。

@@ -69,19 +69,20 @@ async function main(){
  const available=new Map(entries.slice(0,80).map(e=>[e.id,e])),selected=Object.entries(bindings);
  if(!selected.length||selected.length>80||new Set(selected.map(([,k])=>k)).size!==selected.length||Object.keys(values).length!==selected.length||selected.some(([id,k])=>!available.has(id)||!Object.hasOwn(values,k)||typeof values[k]!=='string'||values[k].length>100000))throw Error('PDF 字段绑定或数据无效');
  const original=new Map(entries.map(e=>[e.id,current(e)])),expected=new Map();
- let appearanceFont;
+ let appearanceFont,charset;
  async function getFont(){
   if(appearanceFont)return appearanceFont;
   if(font){doc.registerFontkit(fontkit);appearanceFont=await doc.embedFont(font,{subset:true});}
   else appearanceFont=await doc.embedFont(StandardFonts.Helvetica);
-  return appearanceFont;
+  charset=new Set(appearanceFont.getCharacterSet());return appearanceFont;
  }
+ async function checkedFont(text){const f=await getFont();if([...text].some(ch=>!['\r','\n'].includes(ch)&&!charset.has(ch.codePointAt(0))))throw Error('所选 PDF 字体缺少字符；请配置经许可且包含所需字形的字体');return f;}
  for(const [id,key] of selected){
   const e=available.get(id),v=values[key],field=e.field;
   if(e.kind==='text'){
    if(v.length>10000||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v)||(!field.isMultiline()&&/[\r\n]/.test(v)))throw Error('PDF 文本超限或字段不支持换行');
    const limit=field.getMaxLength();if(limit!==undefined&&v.length>limit)throw Error('PDF 字段长度超限');
-   field.setText(v);field.updateAppearances(await getFont());expected.set(id,v);
+   field.setText(v);field.updateAppearances(await checkedFont(v));expected.set(id,v);
   }else if(e.kind==='checkbox'){
    if(!['true','false'].includes(v))throw Error('PDF 复选框须为 true 或 false');
    if(v==='true')field.check();else field.uncheck();
@@ -89,7 +90,7 @@ async function main(){
   }else{
    if(!e.options.includes(v))throw Error('PDF 选项不在模板允许范围内');
    field.select(v);
-   if(e.kind==='radio')field.defaultUpdateAppearances();else field.updateAppearances(await getFont());
+   if(e.kind==='radio')field.defaultUpdateAppearances();else field.updateAppearances(await checkedFont(v));
    expected.set(id,v);
   }
  }

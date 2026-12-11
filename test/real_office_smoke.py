@@ -87,3 +87,44 @@ with TemporaryDirectory() as tmp:
     s=load_workbook(p/'filled-p2-rows.xlsx').active
     assert s['B3'].value=='=literal' and s['B3'].data_type=='s' and s['B3'].font.bold
     print('P2 REAL OFFICE: split runs, soft line breaks, native Excel values, formula retention and explicit repeat rows PASS')
+
+
+# P3: clone a plain slide, replace only a marked shared picture, update chart
+# cached values AND the embedded workbook, independently reopen all outputs.
+with TemporaryDirectory() as tmp:
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE
+    from PIL import Image
+    import base64
+    p=Path(tmp)
+    r=Presentation();slide=r.slides.add_slide(r.slide_layouts[6])
+    slide.shapes.add_textbox(Inches(1),Inches(1),Inches(5),Inches(1)).text='{{pages}}'
+    r.save(p/'slides.pptx')
+    Image.new('RGB',(32,32),(255,0,0)).save(p/'red.png')
+    Image.new('RGB',(32,32),(0,0,255)).save(p/'blue.png')
+    r=Presentation()
+    for i in range(2):
+        sl=r.slides.add_slide(r.slide_layouts[6])
+        pic=sl.shapes.add_picture(str(p/'red.png'),Inches(1),Inches(1),Inches(2),Inches(2))
+        if i==0:pic._element.nvPicPr.cNvPr.set('descr','template-image:logo')
+    sl=r.slides.add_slide(r.slide_layouts[6])
+    data=CategoryChartData();data.categories=['Old A','Old B'];data.add_series('Old series',(1,2))
+    shape=sl.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(1),Inches(1),Inches(6),Inches(4),data)
+    shape._element.nvGraphicFramePr.cNvPr.set('descr','template-chart:sales')
+    r.save(p/'media.pptx')
+    code="""import {office} from './src/office.js';import {readFile,writeFile} from 'node:fs/promises';import assert from 'node:assert/strict';const [dir,pythonPath]=process.argv.slice(1);const source=await readFile(dir+'/slides.pptx'),report=await office({pythonPath},'pptx',source,undefined,{analysis:true});assert(report.slideFields.some(x=>x.key==='pages'),JSON.stringify(report));await writeFile(dir+'/slides-out.pptx',await office({pythonPath},'pptx',source,{pages:JSON.stringify(['Page A','Page B','Page C'])},{fieldTypes:{pages:'slides'}}));const media=await readFile(dir+'/media.pptx'),m=await office({pythonPath},'pptx',media,undefined,{analysis:true});assert.equal(m.mediaFields.logo.type,'pptx_image');assert.equal(m.mediaFields.sales.type,'pptx_chart');const logo=(await readFile(dir+'/blue.png')).toString('base64');const sales=JSON.stringify({categories:['New A','New B'],series:[{name:'Sales',values:[10,20]}]});await writeFile(dir+'/media-out.pptx',await office({pythonPath},'pptx',media,{logo,sales},{fieldTypes:{logo:'pptx_image',sales:'pptx_chart'}}));await assert.rejects(office({pythonPath},'pptx',media,{logo,sales:JSON.stringify({categories:['Wrong'],series:[{name:'Sales',values:[1]}]})},{fieldTypes:{logo:'pptx_image',sales:'pptx_chart'}}));"""
+    subprocess.run(['node','--input-type=module','-e',code,str(p),sys.executable],cwd=Path(__file__).resolve().parents[1],check=True)
+    r=Presentation(p/'slides-out.pptx');assert len(r.slides)==3
+    assert [sl.shapes[0].text for sl in r.slides]==['Page A','Page B','Page C']
+    r=Presentation(p/'media-out.pptx')
+    assert r.slides[0].shapes[0].image.blob==(p/'blue.png').read_bytes()
+    assert r.slides[1].shapes[0].image.blob==(p/'red.png').read_bytes()
+    ch=r.slides[2].shapes[0].chart
+    assert list(ch.series[0].values)==[10,20] and ch.series[0].name=='Sales'
+    assert [c.label for c in ch.plots[0].categories]==['New A','New B']
+    with ZipFile(p/'media-out.pptx') as z:
+        book=next(n for n in z.namelist() if n.startswith('ppt/embeddings/') and n.endswith('.xlsx'))
+        from io import BytesIO
+        ws=load_workbook(BytesIO(z.read(book))).active
+        assert [ws['B1'].value,ws['A2'].value,ws['A3'].value,ws['B2'].value,ws['B3'].value]==['Sales','New A','New B',10,20]
+    print('P3 REAL PPTX: ordered slide clones, copy-on-write picture, fixed chart cache and workbook update PASS')
