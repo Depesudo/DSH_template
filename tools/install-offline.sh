@@ -78,13 +78,13 @@ if [ "$mode" != --prepare ]; then
     printf "Verified Harness version: %s\n" "$version"
   fi
 fi
-printf 'Confirm trusted kit, intended host/profile stopped, network disconnected and data backed up; continue? (y/N) '
+printf 'Confirm trusted kit, intended host/profile stopped, network disconnected, data backed up, and all writers of any group-writable profile trusted; continue? (y/N) '
 read -r yes; [ "$yes" = y ] || exit 1
 # The old lightweight CLI command installs directly from the extracted TGZ.
 # Persistent version preparation is optional, not a new prerequisite.
 if [ "$full" = no ] && [ "$mode" != --prepare ] && [ "$native" = no ]; then
   data_root=${XDG_DATA_HOME:-$HOME/.local/share}/DSH-Template-Center
-  mkdir -p "$data_root/templates" "$data_root/output"
+  if ! mkdir -p "$data_root/templates" "$data_root/output"; then echo "Default business directories unavailable; configure them later in the plugin." >&2; fi
   printf 'Template directory: %s\nOutput directory: %s\n' "$data_root/templates" "$data_root/output"
   if [ -n "$python" ]; then
     # Selection metadata is optional; never block the legacy install for it.
@@ -108,8 +108,13 @@ fi
 if [ "$native" = yes ]; then
   # Persist this exact kit before rebinding: deleting the transfer folder must
   # never recreate the missing historical TGZ problem. The host owns its lock.
-  "$node" "${package%/*}/tools/repair-profile-source.mjs" --profile-dir "$profile_dir" --host-version "$version" --apply
-  echo "Native installation pending: manifest repair/preparation is complete; the plugin has not yet been verified as installed."
+  result=$("$node" "${package%/*}/tools/repair-profile-source.mjs" --profile-dir "$profile_dir" --host-version "$version" --apply --only-missing --trusted-group --host-fallback)
+  printf "%s\n" "$result"
+  state=$("$node" -p 'JSON.parse(process.argv[1]).status' "$result")
+  if [ "$state" = host-maintenance-required ]; then
+    echo "Profile was not edited. In the SAME DSH plugin manager remove only the stale dsh-template-center bundle (keep template data), then install the package below. If removal is refused, stop and ask the host administrator; do not change permissions or delete lockfiles."
+  fi
+  echo "Native installation pending: preparation is complete; the plugin has not yet been verified as installed."
   echo "Keep the selected host's existing pnpm store location. Do not change global pnpm configuration or delete node_modules/lockfiles. If the host reports ERR_PNPM_UNEXPECTED_STORE, stop and use that same host's supported offline dependency reinstallation/maintenance path (administrator if no such UI). This script does not migrate stores or bypass host policies."
   printf "Reopen the same DSH host/profile, keep external networking disconnected, and select this local package in its native plugin manager:\n%s\n" "$package"
   printf "After the host finishes installing, enter y to verify; Enter leaves installation pending: "
@@ -133,7 +138,7 @@ fi
 # Use only this version. If the selected profile already refers to a local
 # template-center tarball, rebind the single dependency before pnpm sees it.
 # The host reconciles the lockfile; the old tarball is never copied or read.
-action=$("$node" "${package%/*}/tools/repair-profile-source.mjs" --profile "$mode" --host-version "$version" --apply --action-only)
+action=$("$node" "${package%/*}/tools/repair-profile-source.mjs" --profile "$mode" --host-version "$version" --apply --only-missing --trusted-group --action-only)
 case "$action" in
   install) run_dsh plugin --profile "$mode" install --offline --no-frozen-lockfile ;;
   add) run_dsh plugin --profile "$mode" add "$package" --offline ;;

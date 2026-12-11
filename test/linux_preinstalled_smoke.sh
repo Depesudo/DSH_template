@@ -9,7 +9,7 @@ export XDG_DATA_HOME="$work/data" HOME="$work/home" DSH_HOME="$work/fresh-dsh"
 cp -a "$source" "$work/transfer"
 version=$(node -p "require('$work/transfer/package.json').version")
 printf 'y\n' | sh "$work/transfer/tools/install-offline.sh" --prepare "$python"
-retained="$work/data/DSH-Template-Center/versions/$version/preinstalled-preview"
+retained="$work/data/DSH-Template-Center-Install/versions/$version/preinstalled-preview"
 rm -rf "$work/transfer"
 sh "$retained/tools/check-offline.sh"
 node --input-type=module - "$retained" "$python" <<'JS'
@@ -127,7 +127,9 @@ echo 'LINUX NO GLOBAL DSH: one entrypoint, discovered off-PATH launcher, Chinese
 # Field regression: GUI-only host; explicitly choose native when no CLI is
 # usable. Repair and verify remain in the same public script.
 export DSH_HOME="$work/native-dsh" HOME="$work/native-home" XDG_DATA_HOME="$work/native-data"
-mkdir -p "$HOME" "$XDG_DATA_HOME" "$DSH_HOME/profiles/web"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$DSH_HOME/profiles/web" "$work/native-business"
+ln -s "$work/native-business" "$XDG_DATA_HOME/DSH-Template-Center"
+chmod 0775 "$DSH_HOME/profiles/web"
 node --input-type=module - "$DSH_HOME/profiles/web" "$work" <<'JS'
 import {writeFile} from "node:fs/promises";
 import {join} from "node:path";
@@ -136,6 +138,7 @@ await writeFile(join(p,"package.json"),JSON.stringify({name:"native-field",depen
 await writeFile(join(p,"pnpm-lock.yaml"),"dsh-template-center: file:"+old+"\n");
 await writeFile(join(p,"cordis.patch.yml"),"[]\n");
 JS
+chmod 0664 "$DSH_HOME/profiles/web/package.json" "$DSH_HOME/profiles/web/pnpm-lock.yaml"
 before=$(cat "$DSH_HOME/profiles/web/package.json")
 lock_before=$(cat "$DSH_HOME/profiles/web/pnpm-lock.yaml")
 if printf "unsupported\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh "$source/tools/install-offline.sh" --native web "$python"; then echo "Unsupported native version unexpectedly succeeded" >&2; exit 1; fi
@@ -147,8 +150,11 @@ printf "native\n0.2.2-rc.3\ny\n\n" | env DSH_CLI_PATH= PATH="$work/field-path" /
 grep -F "Native installation pending" "$work/native-output"
 grep -F "ERR_PNPM_UNEXPECTED_STORE" "$work/native-output"
 if grep -F "Installation verified:" "$work/native-output"; then echo "Premature native installation success" >&2; exit 1; fi
-native_retained="$XDG_DATA_HOME/DSH-Template-Center/versions/$version/preinstalled-preview"
+native_retained="$XDG_DATA_HOME/DSH-Template-Center-Install/versions/$version/preinstalled-preview"
 [ -f "$native_retained/plugin.tgz" ]
+[ "$(stat -c %a "$DSH_HOME/profiles/web")" = 775 ]
+[ "$(stat -c %a "$DSH_HOME/profiles/web/package.json")" = 664 ]
+[ -L "$XDG_DATA_HOME/DSH-Template-Center" ]
 # Exact documented field command with omitted Python; also check retry does
 # not recreate the old source or issue a second backup for already-current.
 printf "0.2.2-rc.3\ny\n\n" | env DSH_CLI_PATH= PATH="$work/field-path" /bin/sh "$source/tools/install-offline.sh" --native web > "$work/native-retry-output"

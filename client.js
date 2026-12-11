@@ -410,9 +410,34 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
 
  function apply(ctx){
    const form=ctx.configForms.get('template-center');
+   // Same authenticated native manager; no custom uninstall HTTP route or shell.
+   const removalService=()=>{try{const manager=ctx.remote?.pluginManager;return typeof manager?.removeBundle==='function'?manager:null;}catch{return null;}};
+
    function Page({view}){
      const snapshot=useSyncExternalStore(l=>form.subscribe(l),()=>form.getSnapshot());
      const [tab,setTab]=useState('manage'),[locked,setLocked]=useState(false);
+     const [removing,setRemoving]=useState(false),[removeStatus,setRemoveStatus]=useState('');
+     const removeActive=useRef(false);
+     const manager=removalService(),canRemove=!!manager&&snapshot.status==='ready'&&snapshot.writable===true;
+     async function uninstall(){
+       if(!canRemove||locked||removeActive.current)return;
+       if(!globalThis.confirm('确认卸载企业模板中心插件？此操作影响当前 Profile 的所有会话。保留模板库、历史版本、已生成文件及离线安装包；如需保留运行配置请先备份。不会删除其他插件。'))return;
+       removeActive.current=true;setRemoving(true);setRemoveStatus('正在请求宿主卸载…');
+       try{
+         const answer=await manager.removeBundle('dsh-template-center');
+         if(!answer?.ok)throw Error(answer?.error?.message??'宿主未确认卸载');
+         const result=answer.value;
+         switch(result?.application){
+           case 'applied':setRemoveStatus('宿主已确认移除。请返回插件列表核对。');break;
+           case 'restart-required':setRemoveStatus('宿主已保存卸载变更，重启当前 DSH 后生效。');break;
+           case 'cancelled':setRemoveStatus('宿主已取消卸载。');break;
+           case 'overridden':setRemoveStatus('卸载受到宿主其他配置覆盖，请在插件列表核对。');break;
+           case 'failed':throw Error(result.error?.diagnostic??result.error?.message??result.error?.code??'宿主拒绝卸载');
+           default:setRemoveStatus('卸载结果尚未确认，请刷新宿主插件列表核对，不要重复操作。');
+         }
+       }catch(error){setRemoveStatus('卸载未确认：'+String(error?.message??error)+'。请检查宿主插件列表及日志。');}
+       finally{removeActive.current=false;setRemoving(false);}
+     }
      if(view==='summary')return '企业模板管理与运行配置';
      return h('div',{'data-template-center-page':''},
        h('style',null,styles),
@@ -423,7 +448,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          button('批量替换',()=>setTab('batch'),locked,{'aria-pressed':tab==='batch'}),
          button('运行配置',()=>setTab('config'),locked,{'aria-pressed':tab==='config'})),
        tab==='manage'?h(Library,{key:snapshot.revision??'unavailable'}):tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
-       snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'));
+       snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'),
+       h('section',{className:'tc-card','aria-label':'插件生命周期','data-template-uninstall':'',style:{marginTop:16}},
+         h('h4',null,'插件生命周期'),h('p',{className:'tc-muted'},'卸载仅交由 DSH 管理当前企业模板中心；模板和输出文件保留。先完成模板操作并备份运行配置。'),
+         h('div',{className:'tc-toolbar'},button(removing?'正在卸载…':'卸载插件',uninstall,!canRemove||locked||removing,{style:{...btnStyle,color:'#b42318',borderColor:'currentColor'}})),
+         !canRemove?h('p',{className:'tc-muted'},'当前宿主未提供可用的卸载接口或没有写权限，请使用 DSH 侧栏的原生插件管理。'):null,
+         h('p',{role:'status','aria-live':'polite',className:'tc-status'},removeStatus)));
    }
    ctx.effect(()=>ctx.locale.register('templateCenter',{zh:{},en:{}}));
    // Register even when the configuration namespace is unavailable, so the

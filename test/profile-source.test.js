@@ -56,3 +56,20 @@ test('existing old file is not used or overwritten; only new reference is publis
  assert.equal(await readFile(x.old,'utf8'),'not a valid previous archive');
  const doc=JSON.parse(await readFile(join(x.profile,'package.json'),'utf8'));assert.equal(doc.dependencies['dsh-template-center'],result.newSpec);
 });
+
+
+test('ordinary host add does not impose direct-write permissions; shared repair preserves modes and unsafe profile falls back',{skip:process.platform!=='linux'},async t=>{
+ const {chmod,stat}=await import('node:fs/promises'),x=await setup(t);
+ await chmod(x.profile,0o775);await chmod(join(x.profile,'package.json'),0o664);await chmod(join(x.profile,'pnpm-lock.yaml'),0o664);
+ const denied=await repairProfileSource({...x.options,apply:true,hostFallback:true});
+ assert.equal(denied.status,'host-maintenance-required');assert.equal(await readFile(join(x.profile,'package.json'),'utf8'),x.bytes);
+ const applied=await repairProfileSource({...x.options,apply:true,trustedGroup:true});
+ assert.equal(applied.status,'rebound');assert.equal((await stat(x.profile)).mode&0o777,0o775);assert.equal((await stat(join(x.profile,'package.json'))).mode&0o777,0o664);
+ assert.equal(await readFile(join(x.profile,'pnpm-lock.yaml'),'utf8'),x.lock);
+ const y=await setup(t);await chmod(y.profile,0o777);
+ const fallback=await repairProfileSource({...y.options,apply:true,trustedGroup:true,hostFallback:true});
+ assert.equal(fallback.status,'host-maintenance-required');assert.match(fallback.issues.join(' '),/writable by other users/);assert.equal(await readFile(join(y.profile,'package.json'),'utf8'),y.bytes);
+ await mkdir(dirname(y.old),{recursive:true});await writeFile(y.old,'existing');
+ const hostAdd=await repairProfileSource({...y.options,apply:true,onlyMissing:true,trustedGroup:true,hostFallback:true});
+ assert.equal(hostAdd.status,'host-add');assert.equal(hostAdd.action,'add');assert.equal(await readFile(join(y.profile,'package.json'),'utf8'),y.bytes);
+});

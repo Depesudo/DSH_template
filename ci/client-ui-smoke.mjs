@@ -27,8 +27,11 @@ try{
     "const listeners=new Set();",
     "const form={getSnapshot:()=>snapshot,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},async mutate(ops,revision){if(revision!==snapshot.revision)return false;const value={...snapshot.value};for(const op of ops)value[op.path[0]]=op.value;snapshot={...snapshot,revision:revision+1,value};for(const fn of listeners)fn();return true;}};",
     "window.__templateCarrierCalls=0;",
+    "window.__templateRemoveCalls=[];",
+    "const removeMode=new URL(location.href).searchParams.get('uninstall');",
+    "const remote=removeMode?{pluginManager:{async removeBundle(name){window.__templateRemoveCalls.push(name);return removeMode==='denied'?{ok:false,error:{message:'owner permission denied'}}:{ok:true,value:{application:removeMode==='restart'?'restart-required':'applied'}};}}}:undefined;",
     "if(new URL(location.href).searchParams.has('carrier'))window.__DSH_TRANSPORT__={fetch(path,init){window.__templateCarrierCalls++;return fetch(path,init);}};",
-    "window.__ModuleLoader__={load(def){const plugin=def.factory(name=>{if(name!=='react')throw Error('Unexpected module '+name);return React;});plugin.apply({configForms:{get(id){if(id!=='template-center')throw Error('Wrong namespace');return form;}},locale:{register(){return()=>{};}},effect(fn){return fn();},slots:{inject(name,fn){if(name!=='plugins.bundle.config')throw Error('Wrong slot');return fn();},register(entry,Page){if(entry.key!=='dsh-template-center')throw Error('Wrong package key');root.render(React.createElement(Page,{view:'page'}));return()=>root.unmount();}}});}};",
+    "window.__ModuleLoader__={load(def){const plugin=def.factory(name=>{if(name!=='react')throw Error('Unexpected module '+name);return React;});plugin.apply({remote,configForms:{get(id){if(id!=='template-center')throw Error('Wrong namespace');return form;}},locale:{register(){return()=>{};}},effect(fn){return fn();},slots:{inject(name,fn){if(name!=='plugins.bundle.config')throw Error('Wrong slot');return fn();},register(entry,Page){if(entry.key!=='dsh-template-center')throw Error('Wrong package key');root.render(React.createElement(Page,{view:'page'}));return()=>root.unmount();}}});}};",
     client
   ].join('\n');
   const built=await esbuild.build({stdin:{contents:fixture,resolveDir:deps,sourcefile:'template-fixture.js',loader:'js'},bundle:true,platform:'browser',format:'iife',write:false,define:{'process.env.NODE_ENV':'"production"'}});
@@ -107,6 +110,27 @@ try{
   await button('模板管理').click();
   await status('已加载 1 个模板');
   assert.deepEqual(errors,[]);
+  // Remove is disabled without host Remote. Test explicit confirmation and
+  // actual host answer shapes via a fixture (not Electron GUI acceptance).
+  assert(await button('卸载插件').isDisabled());
+  const removal=await browser.newPage();
+  await removal.goto(origin+'/?uninstall=restart');
+  const removeButton=removal.getByRole('button',{name:'卸载插件',exact:true});
+  removal.once('dialog',dialog=>dialog.dismiss());await removeButton.click();
+  assert.deepEqual(await removal.evaluate(()=>window.__templateRemoveCalls),[]);
+  removal.once('dialog',dialog=>dialog.accept());await removeButton.click();
+  await removal.getByText('宿主已保存卸载变更，重启当前 DSH 后生效。',{exact:true}).waitFor();
+  assert.deepEqual(await removal.evaluate(()=>window.__templateRemoveCalls),['dsh-template-center']);
+  await removal.goto(origin+'/?uninstall=denied');
+  removal.once('dialog',dialog=>dialog.accept());await removal.getByRole('button',{name:'卸载插件',exact:true}).click();
+  await removal.getByText('卸载未确认：owner permission denied。请检查宿主插件列表及日志。',{exact:true}).waitFor();
+  assert.deepEqual(await removal.evaluate(()=>window.__templateRemoveCalls),['dsh-template-center']);
+  await removal.goto(origin+'/?uninstall=success');
+  removal.once('dialog',dialog=>dialog.accept());await removal.getByRole('button',{name:'卸载插件',exact:true}).click();
+  await removal.getByText('宿主已确认移除。请返回插件列表核对。',{exact:true}).waitFor();
+  assert.deepEqual(await removal.evaluate(()=>window.__templateRemoveCalls),['dsh-template-center']);
+  assert.equal((await handler(new Request('http://fixture'+MANAGEMENT_PATH,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'list'})}))).status,200);
+  await removal.close();console.log('CHROMIUM PLUGIN REMOVAL: missing remote, confirmation cancel, host rejection, restart-required and applied states passed; fixed bundle only.');
   // Exercise the same relative route through the shell-provided fetch hook.
   const carrier=await browser.newPage();
   await carrier.goto(origin+'/?carrier=1');

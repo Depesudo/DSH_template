@@ -4,18 +4,25 @@ import {lstat,realpath,readFile,writeFile,rename,rm} from 'node:fs/promises';
 import {isAbsolute,join,resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {getDefaultPaths} from './paths.js';
+import {installStorageCandidates} from './linux-install-storage.js';
 const validVersion=v=>typeof v==='string'&&/^0\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(v);
 const validPath=v=>typeof v==='string'&&isAbsolute(v)&&v.length<=2000&&!/[\x00-\x1f\x7f]/.test(v);
 function selectionDir(version,root){if(!validVersion(version))throw Error('Invalid version for Python selection');return resolve(root,'versions',version);}
 async function checkDirectory(dir){
  const s=await lstat(dir);if(!s.isDirectory()||await realpath(dir)!==dir||s.uid!==process.getuid()||(s.mode&0o022)!==0)throw Error('Unsafe Python selection directory');
 }
-export async function readLinuxPythonSelection(version,root=getDefaultPaths().root){
+export async function readLinuxPythonSelection(version,root){
  if(process.platform!=='linux')return null;
+ if(root===undefined){
+  for(const candidate of [...await installStorageCandidates(),getDefaultPaths().root]){
+   const result=await readLinuxPythonSelection(version,candidate);if(result)return result;
+  }
+  return null;
+ }
  const dir=selectionDir(version,root),path=join(dir,'python-selection.json');
  try{
-  await checkDirectory(dir);
   const s=await lstat(path);
+  await checkDirectory(dir);
   if(!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)!==0||s.size>4096)throw Error('Unsafe Python selection file');
   const v=JSON.parse(await readFile(path,'utf8'));
   if(v.schema!==1||!validPath(v.executable))throw Error('Invalid Python selection');

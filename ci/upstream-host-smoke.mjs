@@ -115,7 +115,7 @@ async function testMissingOldSource(){
       assert.match(prepared.stdout,/Native installation pending/);assert.doesNotMatch(prepared.stdout,/Installation verified:/);
       const rebound=JSON.parse(await readFile(manifestFile,"utf8"));
       const current=rebound.dependencies["dsh-template-center"].slice(5),retained=dirname(current);
-      assert.equal(current,join(env.XDG_DATA_HOME,"DSH-Template-Center","versions",JSON.parse(await readFile(join(kit,"package.json"),"utf8")).version,"preinstalled-preview","plugin.tgz"));
+      assert.equal(current,join(env.XDG_DATA_HOME,"DSH-Template-Center-Install","versions",JSON.parse(await readFile(join(kit,"package.json"),"utf8")).version,"preinstalled-preview","plugin.tgz"));
       assert.deepEqual(rebound,{...before,dependencies:{...before.dependencies,"dsh-template-center":"file:"+current}});
       assert.equal(await readFile(lockFile,"utf8"),lock);assert.equal(await readFile(patchFile,"utf8"),patch);
       const {readdir}=await import("node:fs/promises");
@@ -203,7 +203,7 @@ try{
   const installed=join(profileDir,'node_modules','dsh-template-center');
   const pkg=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
   assert.equal(pkg.engines.dsh,harnessRange);
-  if(light&&!nativeUpgrade)await assert.rejects(access(join(env.XDG_DATA_HOME,'DSH-Template-Center','versions',pkg.version,'preinstalled-preview')),{code:'ENOENT'});
+  if(light&&!nativeUpgrade)await assert.rejects(access(join(env.XDG_DATA_HOME,'DSH-Template-Center-Install','versions',pkg.version,'preinstalled-preview')),{code:'ENOENT'});
   assert.equal(evaluatePluginCompatibility(pkg,{},version),undefined,'Actual host compatibility check denied the plugin');
   const denied=evaluatePluginCompatibility({...pkg,engines:{...pkg.engines,dsh:'0.0.0'}},{},version);
   assert(denied&&!denied.exempted,'Actual host must reject an incompatible manifest');

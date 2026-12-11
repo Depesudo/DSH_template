@@ -12,7 +12,7 @@ root="$work/data/DSH-Template-Center"
 export XDG_DATA_HOME="$work/data" HOME="$work/home" DSH_HOME="$work/dsh-home"
 # Only the shell and dirname are present on PATH; no dsh, system node or python.
 printf 'y\n' | env PATH="$work/bin" /bin/sh "$work/transfer/tools/install-offline.sh" --prepare
-retained="$root/versions/$version/self-contained"
+retained="$work/data/DSH-Template-Center-Install/versions/$version/self-contained"
 [ -f "$retained/plugin.tgz" ] && [ -d "$root/templates" ] && [ -d "$root/output" ]
 rm -rf "$work/transfer"
 env PATH="$work/bin" /bin/sh "$retained/tools/check-offline.sh"
