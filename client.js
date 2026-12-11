@@ -40,13 +40,14 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [source,S]=useState(snapshot.value?.templateDir??'');
    const [output,O]=useState(snapshot.value?.outputDir??'');
    const [python,P]=useState(snapshot.value?.pythonPath??'');
+   const [pdfText,setPdfText]=useState(snapshot.value?.pdfTextPath??'');
    const [pdfFont,setPdfFont]=useState(snapshot.value?.pdfFontPath??'');
    const [status,T]=useState(''),[busy,B]=useState(false);
    const disabled=busy||!snapshot.writable;
    return h('form',{className:'tc-card',onSubmit:async e=>{
      e.preventDefault();if(disabled)return;B(true);
      try{
-       const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()},{op:'set',path:['pdfFontPath'],value:pdfFont.trim()}],snapshot.revision);
+       const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()},{op:'set',path:['pdfFontPath'],value:pdfFont.trim()},{op:'set',path:['pdfTextPath'],value:pdfText.trim()}],snapshot.revision);
        T(ok?'配置已保存':'保存被拒绝，请重新打开配置');
      }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);}
    }},
@@ -55,6 +56,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
      label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'})),
      label('Python 路径（可选）',field(python,P,{disabled,placeholder:'留空自动定位；或填写 Python 3.10+ 绝对路径'})),
+     label('PDF 正文解析器（可选）',field(pdfText,setPdfText,{disabled,placeholder:'管理员批准的 pdftotext 可执行文件绝对路径'})),
      label('PDF 字体路径（可选）',field(pdfFont,setPdfFont,{disabled,placeholder:'经许可的 TTF/OTF 绝对路径；留空使用标准西文字体'})),
      h('button',{type:'submit',disabled,style:btnStyle,className:'tc-primary'},'保存配置'),
      h('p',{role:'status',className:'tc-status'},status)
@@ -181,6 +183,46 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  const fmtOf=name=>name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  const registryKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
 
+ function PdfSkeletonReview({file,library,busy,run,status}){
+   const [preview,setPreview]=useState(null),[regions,setRegions]=useState([]);
+   useEffect(()=>{setPreview(null);setRegions([]);},[file,library]);
+   if(!file||fmtOf(file.name)!=='pdf'||!library)return null;
+   async function analyze(signal){
+     setPreview(null);setRegions([]);
+     const p=await api({action:'pdf-skeleton-preview',library,data:await encodeFile(file)},signal);
+     signal.throwIfAborted();setPreview(p);setRegions(p.review_example.regions);
+     status('PDF 正文预览完成；请逐行审核，未审核不得生成');
+   }
+   function update(id,patch){setRegions(old=>old.map(r=>r.id===id?{...r,...patch}:r));}
+   const variable=regions.filter(r=>r.role==='variable');
+   const keys=variable.map(r=>r.key??'');
+   const valid=preview?.report.status==='text_layer_preview'&&preview.report.pages.every(p=>p.lines.length)&&regions.length>0&&regions.every(r=>['fixed','variable'].includes(r.role))&&keys.length<=80&&keys.every(k=>/^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(k))&&new Set(keys).size===keys.length;
+   async function generate(signal){
+     if(!valid||!globalThis.confirm('确认全部区域审核？生成的是待复核 Word 骨架，不等于原 PDF 版式。不会自动发布。'))return;
+     const review={...preview.review_example,confirm:true,regions:regions.map(r=>({id:r.id,role:r.role,text_sha256:r.text_sha256,...(r.role==='variable'?{key:r.key}: {})}))};
+     const result=await api({action:'pdf-skeleton-generate',library,data:await encodeFile(file),review},signal);
+     signal.throwIfAborted();downloadFile({...result,name:file.name.replace(/\.pdf$/i,'')+'-skeleton.docx'});
+     status('已请求下载 Word 骨架；请在 Office/WPS 核对后作为新 DOCX 上传并审核发布');
+   }
+   const byId=new Map(regions.map(r=>[r.id,r]));
+   return h('section',{className:'tc-card','aria-label':'PDF 正文转 Word 骨架'},
+     h('h4',null,'PDF 正文转 Word 骨架'),
+     h('p',{className:'tc-muted'},'仅文本层及简单单栏布局。字体、图形、线条和真实分页尚未还原；原 PDF 不变。'),
+     button('解析 PDF 正文',()=>run(analyze),busy),
+     preview?h('div',null,
+       h('p',null,preview.report.status==='no_text_layer'?'无文本层，不支持自动生成':'共 '+preview.report.pages.length+' 页，'+regions.length+' 行'),
+       ...preview.report.warnings.map((w,i)=>h('p',{className:'tc-muted',key:i},w)),
+       h('div',{className:'tc-batch-list'},...preview.report.pages.flatMap(p=>p.lines.map(line=>{
+         const r=byId.get(line.id);if(!r)return null;
+         return h('article',{className:'tc-item',key:line.id},
+           h('small',null,'第 '+p.page+' 页 · '+line.bbox.map(n=>n.toFixed(1)).join(', ')+' pt'),
+           h('p',null,line.text),
+           h('select',{value:r.role,disabled:busy,'aria-label':'区域 '+line.id,onChange:e=>update(line.id,{role:e.target.value,key:r.key??''})},
+             h('option',{value:'unreviewed'},'未审核'),h('option',{value:'fixed'},'固定文本'),h('option',{value:'variable'},'可变字段')),
+           r.role==='variable'?label('字段键',field(r.key??'',key=>update(line.id,{key}),{disabled:busy,maxLength:64})):null);
+       }))),
+       button('生成并下载待审核 Word 骨架',()=>run(generate),busy||!valid)):null);
+ }
  const initialBrowse={view:'categories',category:'',query:'',format:'',sourceType:''};
  function Library(){
    const [query,Q]=useState(''),[format,F]=useState(''),[sourceType,setSourceType]=useState('');
@@ -341,6 +383,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('form',{onSubmit:e=>{e.preventDefault();void run(save);}},
          label(selected?'替换模板文件（可不选，仅更新元数据）':'模板文件（最大25MiB）',h('input',{type:'file',ref:fileInput,accept:'.docx,.xlsx,.pptx,.pdf,.md,.txt',disabled:busy||!list,onChange:e=>{U(e.target.files?.[0]??null);setPreview(null);setDefinitions([]);setDeriveRegions([]);},style:inputStyle})),
          button('解析模板',()=>run(analyze),busy||!list||(!file&&!selected)),
+         h(PdfSkeletonReview,{file,library:list?.library,busy,run,status:T}),
          h(FieldReview,{report:preview,definitions,onChange:setDefinitions,disabled:busy}),
          h(DeriveReview,{report:preview,definitions,regions:deriveRegions,onChange:setDeriveRegions,disabled:busy}),
          label('分类',field(category,C,{disabled:busy,maxLength:80,required:true})),
