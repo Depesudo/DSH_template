@@ -1,0 +1,36 @@
+{
+  "version": "0.4.0-alpha.1",
+  "stage": "M1",
+  "source_commit": "1aea9a664b6fead6f290584eaf51297565ea9d49",
+  "ci_run": 48743168047,
+  "ci_number": 98,
+  "ci_result": "17/17 success",
+  "release_status": "candidate; formal tag and release pending",
+  "artifacts": [
+    {
+      "id": 16500690551,
+      "name": "dsh-template-center-0.4.0-alpha.1-windows-x64-self-contained-preview-attempt-1",
+      "size_bytes": 74155482,
+      "sha256": "845dc5c856de0a2354b9a48ea8c94bf1939d37c67237979a9474aeb23293e2e2",
+      "expires_at": "2027-03-11T08:15:12Z",
+      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16500690551"
+    },
+    {
+      "id": 16500480664,
+      "name": "dsh-template-center-0.4.0-alpha.1-linux-x64-self-contained-attempt-1",
+      "size_bytes": 188130939,
+      "sha256": "f5447153c22253a3e62750ae79bf0c6b5b6a361ff2f1e288717f6ee6134307bf",
+      "expires_at": "2027-03-11T08:15:12Z",
+      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16500480664"
+    },
+    {
+      "id": 16499684164,
+      "name": "dsh-template-center-0.4.0-alpha.1-linux-preinstalled-preview-attempt-1",
+      "size_bytes": 6609202,
+      "sha256": "1c2fffdea2d4137218690b31d980880c97d8b9a1a576d6570773bfb1feeec5e5",
+      "expires_at": "2027-03-11T08:15:12Z",
+      "url": "https://github.com/Depesudo/DSH_template/actions/runs/48743168047/artifacts/16499684164"
+    }
+  ],
+  "field_acceptance": "pending: real desktop, isolated enterprise profile, Office/WPS visual and business review"
+}
