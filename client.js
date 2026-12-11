@@ -228,7 +228,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          h('p',{className:'tc-muted'},'共 '+list.category_total+' 个分类，选择分类后查看模板。'),
          list.categories.length?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:8,marginTop:8}},...list.categories.map(entry=>
            h('button',{key:entry.category,type:'button',disabled:busy,onClick:()=>openCategory(entry.category),'aria-label':'打开分类 '+entry.category,className:'tc-card',style:{...btnStyle,padding:12,textAlign:'left',minWidth:0,overflowWrap:'anywhere',display:'grid',gap:6}},
-             h('strong',null,'▸ '+entry.category),h('span',null,entry.count+' 个模板'),h('span',{className:'tc-muted'},'注册 '+entry.registered+' · 直读 '+entry.folder))))):
+             h('strong',null,'▸ '+entry.category),h('span',null,entry.count+' 个模板'),h('span',{className:'tc-muted'},'注册 '+entry.registered+' · 直读 '+entry.folder)))):
            h('p',null,'暂无匹配分类。可清除筛选或上传新模板。')):
        h('div',{'data-template-results':''},list.items.length===0?h('p',null,'当前条件下没有匹配模板，可返回分类或清除筛选。'):null,...list.items.map(item=>h('article',{key:item.id,className:'tc-item','data-selected':selected?.id===item.id},
          h('strong',null,item.name),h('div',{className:'tc-meta'},item.category+' · '+item.format.toUpperCase()+' · '+(item.registered?'版本 '+item.version:'文件夹直读')),

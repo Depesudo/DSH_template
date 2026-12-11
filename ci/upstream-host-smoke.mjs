@@ -276,6 +276,13 @@ try{
   assert.equal((await manage({action:'list'})).total,1,'denied write must not publish');
   const first=await manage({action:'publish',library,meta,data});
   assert.equal(first.version,1);
+  await manage({action:'list',view:'categories'},403,{principal:{kind:'test-non-owner'}});
+  const overview=await manage({action:'list',view:'categories'});
+  assert.equal(overview.total,2);assert.equal(overview.category_total,2);assert.deepEqual(overview.items,[]);
+  assert.deepEqual(overview.categories.find(x=>x.category==='fixture'),{category:'fixture',count:1,registered:1,folder:0});
+  const filtered=await manage({action:'list',view:'items',category:'fixture',query:'check',format:'md',sourceType:'registered'});
+  assert.deepEqual(filtered.items.map(x=>x.id),[first.id]);
+  assert.equal((await manage({action:'list',view:'items',category:'fixture',sourceType:'folder'})).total,0);
   const second=await manage({action:'publish',library,id:first.id,expectedVersion:1,meta:{...meta,category:'updated'}});
   assert.equal(second.version,2);
   assert.equal((await manage({action:'download',library,id:first.id,expectedVersion:2})).data,data);
@@ -291,6 +298,8 @@ try{
   await manage({...deletion,expectedVersion:2},400);
   assert.equal((await manage(deletion)).id,first.id);
   assert(!(await manage({action:'list'})).items.some(x=>x.id===first.id));
+  const deletedOverview=await manage({action:'list',view:'categories',sourceType:'registered'});
+  assert.equal(deletedOverview.total,1);assert.equal(deletedOverview.categories[0].count,1);assert.deepEqual(deletedOverview.items,[]);
   assert(!(await manage({action:'batch-candidates'})).items.some(x=>x.id===first.id));
   assert(!(await call('template_search',{query:'managed.md'})).templates.some(x=>x.id===first.id));
   await manage({action:'download',library,id:first.id,expectedVersion:3},400);
@@ -302,6 +311,9 @@ try{
   assert.notEqual(restored.id,first.id);assert.equal(restored.version,3);
   assert.equal((await manage({action:'history',library,id:restored.id})).length,3);
   assert.equal((await manage({action:'trash',library})).items.length,0);
+  const restoredOverview=await manage({action:'list',view:'categories',sourceType:'registered'});
+  assert.equal(restoredOverview.total,2);assert.equal(restoredOverview.categories[0].count,2);
+  console.log('REAL CATEGORY BROWSE '+version+': owner-gated summary-only browsing, combined filters, deletion and restoration counts passed.');
   assert.equal(await readFile(join(templateDir,'hello.md'),'utf8'),'{{topic}}');
   assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
   console.log('REAL CONNECTION '+version+': owner-gated template management, logical deletion, search/batch exclusion, history restoration and data preservation passed; non-owner denied.');

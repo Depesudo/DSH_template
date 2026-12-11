@@ -169,3 +169,57 @@ test('registered delete and restore protect library, version, confirmation, orig
  assert.equal(await readFile(join(config.templateDir,'raw.md'),'utf8'),'original source');
  assert.equal(await readFile(join(config.outputDir,'generated.md'),'utf8'),'generated output');
 });
+
+
+test('category overview returns summaries only and filters the entire active library before paging',async t=>{
+ const {config,call}=await fixture(t),{library}=await call({action:'list'});
+ await mkdir(join(config.templateDir,'研发'),{recursive:true});
+ for(let n=0;n<25;n++)await writeFile(join(config.templateDir,'研发','raw-'+String(n).padStart(2,'0')+'.txt'),'raw source');
+ await mkdir(join(config.templateDir,'研发管理'),{recursive:true});
+ await writeFile(join(config.templateDir,'研发管理','other.txt'),'different category');
+ await writeFile(join(config.templateDir,'root.txt'),'uncategorized');
+ const managed=await call({action:'publish',library,meta:{...meta,category:'研发',aliases:['会议别名']},data});
+ const finance=await call({action:'publish',library,meta:{...meta,category:'财务',name:'budget.md'},data});
+ const removed=await call({action:'publish',library,meta:{...meta,category:'回收站测试',name:'removed.md'},data});
+ await call({action:'delete',library,id:removed.id,expectedVersion:1,confirm:true});
+ for(let n=0;n<13;n++){
+  const dir=join(config.templateDir,'category-'+String(n).padStart(2,'0'));await mkdir(dir);
+  await writeFile(join(dir,'example.md'),'extra');
+ }
+ const summary=await call({action:'list',view:'categories'});
+ assert.equal(summary.library,library);assert.equal(summary.total,42);assert.equal(summary.library_total,42);
+ assert.equal(summary.category_total,17);assert.equal(summary.categories.length,12);assert.equal(summary.page_size,12);assert.deepEqual(summary.items,[]);
+ const next=await call({action:'list',view:'categories',offset:12});
+ assert.equal(next.categories.length,5);assert.deepEqual(next.items,[]);
+ const categories=[...summary.categories,...next.categories];
+ assert.equal(new Set(categories.map(x=>x.category)).size,17);
+ assert.equal(categories.reduce((sum,x)=>sum+x.count,0),42);
+ assert.deepEqual(categories.find(x=>x.category==='研发'),{category:'研发',count:26,registered:1,folder:25});
+ assert.deepEqual(categories.find(x=>x.category==='未分类'),{category:'未分类',count:1,registered:0,folder:1});
+ assert(!categories.some(x=>x.category==='回收站测试'));
+ const first=await call({action:'list',view:'items',category:'研发',format:'txt',sourceType:'folder'});
+ const last=await call({action:'list',view:'items',category:'研发',format:'txt',sourceType:'folder',offset:20});
+ assert.equal(first.total,25);assert.equal(first.items.length,20);assert.equal(last.items.length,5);
+ assert(first.items.concat(last.items).every(x=>x.category==='研发'&&x.format==='txt'&&!x.registered));
+ assert.equal(new Set(first.items.concat(last.items).map(x=>x.id)).size,25);
+ const far=await call({action:'list',view:'items',category:'研发',format:'txt',sourceType:'folder',offset:1000});
+ assert.equal(far.offset,20);assert.deepEqual(far.items,last.items);
+ const keyword=await call({action:'list',view:'items',query:'raw-24',category:'研发',format:'txt',sourceType:'folder'});
+ assert.equal(keyword.total,1);assert.equal(keyword.items[0].name,'raw-24.txt');
+ const registered=await call({action:'list',view:'items',query:'会议别名',sourceType:'registered',format:'md'});
+ assert.deepEqual(registered.items.map(x=>x.id),[managed.id]);
+ const filtered=await call({action:'list',view:'categories',sourceType:'registered',format:'md'});
+ assert.equal(filtered.total,2);assert.equal(filtered.category_total,2);assert(filtered.categories.every(x=>x.count===1&&x.registered===1&&x.folder===0));assert.deepEqual(filtered.items,[]);
+ const empty=await call({action:'list',view:'items',category:'研发',query:'does-not-exist',offset:20});assert.equal(empty.offset,0);assert.equal(empty.total,0);assert.deepEqual(empty.items,[]);
+ for(const bad of [{view:'invalid'},{view:'categories',category:'研发'},{view:'items',category:[]},{view:'items',sourceType:'invalid'},{view:'items',offset:-1},{view:'items',path:'/tmp'}])await call({action:'list',...bad},400);
+ // Keep the existing list contract, full batch snapshot and direct files.
+ const legacy=await call({action:'list'});assert.equal(legacy.page_size,50);assert.equal(legacy.items.length,42);
+ const batch=await call({action:'batch-candidates'});assert.deepEqual(batch.items.map(x=>x.id).sort(),[managed.id,finance.id].sort());
+ await call({action:'delete',library,id:managed.id,expectedVersion:1,confirm:true});
+ const after=await call({action:'list',view:'categories',sourceType:'registered'});
+ assert.deepEqual(after.categories.map(x=>x.category),['财务']);
+ const restored=await call({action:'restore-deleted',library,id:managed.id,expectedVersion:1,confirm:true});
+ const again=await call({action:'list',view:'items',category:'研发',sourceType:'registered'});
+ assert.deepEqual(again.items.map(x=>x.id),[restored.id]);
+ assert.equal(await readFile(join(config.templateDir,'研发','raw-24.txt'),'utf8'),'raw source');
+});
