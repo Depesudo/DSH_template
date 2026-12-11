@@ -71,3 +71,6 @@ Python 定位顺序：内置标记（损坏拒绝）→ 显式插件配置（无
 
 ### P1：可审核的结构与匹配建议
 渲染器沿用原始 OOXML 节点级写入和限额。analysis 增加 structure、partNames、suggestions、warnings、review_schema；只读结构限80项、候选限80项，原 legacy ID 优先于新增 ID。Word 普通正文行与主文档简单偶数列空白对，Excel 仅已有非合并空白目标；不扩大到任意覆盖。模型辅助通过 DSH 当前批准的模型显式复制材料、JSON导入草稿，UI 校验哈希及候选白名单，实际发布再次通过 server analyze + validateDefinitions 与 registry 锁。既有 schema1、字段定义格式与五工具保留。search.js 增加可解释词法回退，无向量模型、无新增依赖/外网调用，回退候选须用户确认。P2-P4 见 document-capability-roadmap.md。
+
+### M1：声明版式与受控派生
+Word styleProfile v1 从有界 OOXML 提取声明与有限继承估计，不测量坐标。全 profile 仅按需解析返回，registry schema1 仅保存小型 derivePolicy（整文件 SHA256 及批准区域原文 SHA256/名称/要求），列表计数。owner 管理接口发布策略，模型接口只读及按精确当前版本执行。derive 仅无字段填充的已注册 DOCX，审批位置全部显式单段替换；Python 独立验证候选、同格式 run、原文摘要，保持非目标标记与归档部件，质量报告不含新旧文本。字体清单探测可用性而非渲染实测。后续 PDF/几何/family/缓存见 layout-capability-roadmap.md。

@@ -200,4 +200,50 @@ class OfficeTests(unittest.TestCase):
         self.assertTrue(any(w['code']=='possible_text_overflow' for w in report['layout_warnings']))
         self.assertEqual(report['status'],'structural_pass')
 
+    def test_m1_style_profile_and_reviewed_derivation(self):
+        W=engine.W
+        name='word/document.xml'
+        raw=f'''<w:document xmlns:w="{W}"><w:body>
+        <w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="18" w:color="FF0000"/></w:pBdr></w:pPr><w:r><w:t>Fixed header</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Report"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Old</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t> report</w:t></w:r></w:p>
+        <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Mixed</w:t></w:r><w:r><w:t> style</w:t></w:r></w:p>
+        <w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>Section boundary</w:t></w:r></w:p>
+        <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Old cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:bottom="1440" w:left="1588" w:right="1588"/></w:sectPr>
+        </w:body></w:document>'''
+        styles=f'''<w:styles xmlns:w="{W}">
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:rFonts w:ascii="Arial" w:eastAsia="Test CJK"/><w:sz w:val="32"/></w:rPr></w:style>
+        <w:style w:type="paragraph" w:styleId="Report"><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:line="560" w:lineRule="exact"/></w:pPr></w:style></w:styles>'''
+        data=package('docx',{name:raw,'word/styles.xml':styles,'word/header1.xml':f'<w:hdr xmlns:w="{W}"><w:p><w:r><w:t>Header</w:t></w:r></w:p></w:hdr>'})
+        report=engine.process('docx',data,analysis=True)
+        profile=report['styleProfile']
+        self.assertEqual(profile['coordinates'],'not_measured')
+        self.assertEqual(profile['sections'][-1]['widthPt'],595.3)
+        self.assertEqual(profile['sections'][-1]['marginsPt']['top'],72)
+        self.assertIn('Test CJK',profile['fonts'])
+        target=next(x for x in profile['blocks'] if x['location']==name+'#paragraph:2')
+        self.assertEqual(target['runs'][0]['sizePt'],16)
+        self.assertEqual(target['estimated']['spacing']['line'],'560')
+        red=next(x for x in profile['blocks'] if x['location']==name+'#paragraph:1')
+        self.assertEqual(red['declared']['pBdr'][0]['color'],'FF0000')
+        regions={c['location']:c for c in report['deriveCandidates']}
+        self.assertEqual(set(regions),{name+'#paragraph:'+str(i) for i in (1,2,5)})
+        edit=lambda n,value:{'location':name+'#paragraph:'+str(n),'sourceSha256':regions[name+'#paragraph:'+str(n)]['sourceSha256'],'text':value}
+        edits=[edit(2,'New report & 内容'),edit(5,'New cell')]
+        out,quality=engine.derive_docx(data,edits)
+        self.assertTrue(quality['protected_markup_preserved'])
+        self.assertEqual(quality['approved_regions'],2)
+        self.assertEqual(quality['modified_parts'],1)
+        with zipfile.ZipFile(io.BytesIO(data)) as original,zipfile.ZipFile(io.BytesIO(out)) as new:
+            for part in original.namelist():
+                if part!=name:self.assertEqual(original.read(part),new.read(part))
+            doc=engine.safe_xml(new.read(name))
+            self.assertEqual([engine.plain(x,W) for x in doc.getElementsByTagNameNS(W,'p')],['Fixed header','New report & 内容','Mixed style','Section boundary','New cell'])
+            self.assertEqual(len(doc.getElementsByTagNameNS(W,'b')),3)
+        for invalid in ([{**edits[0],'sourceSha256':'0'*64}], [edits[0],edits[0]], [{**edits[0],'location':name+'#paragraph:3'}],[edit(2,'Bad\nline')],[edit(2,'{{topic}}')],[edit(2,'')]):
+            with self.assertRaises(ValueError):engine.derive_docx(data,invalid)
+        protected=package('docx',{name:raw,'word/settings.xml':f'<w:settings xmlns:w="{W}"><w:documentProtection w:enforcement="1"/></w:settings>'})
+        self.assertEqual(engine.process('docx',protected,analysis=True)['deriveCandidates'],[])
+        with self.assertRaisesRegex(ValueError,'Protected'):engine.derive_docx(protected,[edits[0]])
+
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validateDerivePolicy,validateEdits} from '../src/derive.js';
+import {compareFonts} from '../src/fonts.js';
+import {buildQuality} from '../src/quality.js';
+import {createHash} from 'node:crypto';
+const sha='a'.repeat(64),sourceSha256='b'.repeat(64),location='word/document.xml#paragraph:2';
+const region={location,sourceSha256,label:'项目概述',instructions:'按实际事实填写'};
+const policy={schema:1,sha256:sha,regions:[region]};
+const report={format:'docx',sha256:sha,fields:[],deriveCandidates:[region]};
+test('M1 policy is bound to exact source hash and safe owner-reviewed regions',()=>{
+ const p=validateDerivePolicy(report,policy);
+ assert.deepEqual(p,policy);
+ assert.deepEqual(validateEdits(p,[{location,sourceSha256,text:'新项目'}]),[{location,sourceSha256,text:'新项目'}]);
+ for(const bad of [{...policy,sha256:'c'.repeat(64)},{...policy,regions:[region,region]},{...policy,regions:[{...region,location:'word/document.xml#paragraph:1'}]}])assert.throws(()=>validateDerivePolicy(report,bad));
+ for(const r of [{...report,format:'pdf'},{...report,fields:['topic']},{...report,derive_protected:true}])assert.throws(()=>validateDerivePolicy(r,policy));
+ assert.throws(()=>validateDerivePolicy(report,policy,[{key:'topic'}]));
+ for(const bad of [[],[{location,sourceSha256,text:''}],[{location,sourceSha256,text:'a\nb'}],[{location,sourceSha256,text:'{{key}}'}],[{location,sourceSha256:'c'.repeat(64),text:'new'}],[{location,sourceSha256,text:'new',op:'delete'}]])assert.throws(()=>validateEdits(p,bad));
+});
+test('M1 font inventory distinguishes not detected from unknown; not a substitution claim',()=>{
+ const profile={fonts:['Arial','Missing CJK'],unresolved_fonts:true};
+ const a=compareFonts(profile,{status:'detected',source:'test',families:['ARIAL']});
+ assert.deepEqual(a.requiredFonts,[{family:'Arial',installed:true},{family:'Missing CJK',installed:false}]);
+ assert.equal(a.fontDetection.unresolved,true);
+ assert(compareFonts(profile,{status:'unknown',source:'test',families:[]}).requiredFonts.every(f=>f.installed===null));
+ const source=Buffer.from('source'),output=Buffer.from('output'),templateSha=createHash('sha256').update(source).digest('hex');
+ const q=buildQuality({item:{id:'fixture',format:'docx'},source,output,templateSha,mode:'derive',fieldCount:1,renderer:{kind:'ooxml',status:'structural_pass',field_count:1,derive:true,protected_markup_preserved:true,approved_regions:1,retained_source_regions:1},fontStatus:a});
+ assert(q.warnings.some(w=>w.code==='font_not_detected'&&w.families.includes('Missing CJK')));
+ assert(q.warnings.some(w=>w.code==='derive_identical_region_text'));
+ assert.equal(q.visual_review_required,true);
+});

@@ -113,3 +113,7 @@ Linux 新持久安装存储 DSH-Template-Center-Install，与业务目录分离�
 
 ## alpha.5 首页精简版
 0.3.0-alpha.5 基于通过 #93 的 alpha.4，功能和安装机制不变；仅首页 README、短描述、用户手册及打包介绍简洁性检查调整。联网构建时 clone `feat/0.3.0-alpha.5-compact-intro`，核对 package.json 版本，按 P2-P4 的同一流程生成三种离线包；不复用旧 TGZ 或旧包 SHA256。候选仅以其自身最终 CI 门禁为交付依据。详细操作仍在 docs/user-guide.md，页面说明不会要求额外安装步骤。
+
+
+## 0.4.0-alpha.1 M1 候选
+以修复 CRLF 且通过 #95 的 alpha.5 为基础，三种套件及宿主安装/回退流程不变。构建 clone `feat/0.4.0-alpha.1-m1-docx-derive`，确认 package.json 版本，使用已有源码构建流程，新包自身校验值为准。新增 Word 派生和字体探测均使用现有 Python 标准库及可用的本地系统字体清单，无额外联网安装。旧版不能使用 derive，回退前备份模板注册库；不要用旧版重新发布已审核派生模板。新候选待自身最终门禁。

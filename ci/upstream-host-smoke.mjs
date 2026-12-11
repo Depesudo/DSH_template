@@ -321,6 +321,21 @@ try{
   assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
   console.log('REAL CONNECTION '+version+': owner-gated template management, logical deletion, search/batch exclusion, history restoration and data preservation passed; non-owner denied.');
 
+  // M1 native tool schema dispatch with installed Python and real owner gate.
+  const deriveXml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Fixed</w:t></w:r></w:p><w:p><w:r><w:t>Old report</w:t></w:r></w:p><w:sectPr/></w:body></w:document>';
+  const made=spawnSync(health.python.executable,['-I','-B','-c','import io,zipfile,sys\nbuf=io.BytesIO()\nwith zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:\n z.writestr("[Content_Types].xml","<Types/>")\n z.writestr("word/document.xml",sys.argv[1])\nsys.stdout.buffer.write(buf.getvalue())',deriveXml],{windowsHide:true,timeout:10000,maxBuffer:1024*1024});
+  assert.equal(made.status,0,String(made.stderr));const deriveData=made.stdout.toString('base64'),deriveMeta={name:'derive.docx',category:'fixture'};
+  const derivePreview=await manage({action:'analyze-upload',library,name:deriveMeta.name,data:deriveData});
+  const region=derivePreview.deriveCandidates.find(c=>c.text==='Old report');assert(region);
+  const policy={schema:1,sha256:derivePreview.sha256,regions:[{location:region.location,sourceSha256:region.sourceSha256,label:'Report',instructions:''}]};
+  const approval={action:'publish',library,meta:deriveMeta,data:deriveData,analysisSha:derivePreview.sha256,fieldDefinitions:[],derivePolicy:policy,confirmDerive:true};
+  await manage(approval,403,{principal:{kind:'test-non-owner'}});await manage({...approval,confirmDerive:false},400);
+  const derivedItem=await manage(approval),derivedDetail=await call('template_detail',{id:derivedItem.id});
+  assert(derivedDetail.modes.includes('derive'));assert.equal(derivedDetail.styleSummary.coordinates,'not_measured');
+  const derived=await call('template_generate',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,mode:'derive',edits:[{location:region.location,sourceSha256:region.sourceSha256,text:'NEW_REPORT'}]});
+  const qr=JSON.parse(await readFile(derived.quality_path,'utf8'));assert.equal(qr.validation.protected_markup_preserved,true);assert.equal(qr.mode,'derive');
+  const checkDoc=spawnSync(health.python.executable,['-I','-B','-c','import zipfile,sys; x=zipfile.ZipFile(sys.argv[1]).read("word/document.xml"); assert b"Fixed" in x and b"NEW_REPORT" in x and b"Old report" not in x',derived.path],{windowsHide:true,timeout:10000});
+  assert.equal(checkDoc.status,0,String(checkDoc.stderr));console.log('M1 REAL HARNESS '+version+': owner approval and actual native derive dispatch passed.');
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
 
 }finally{

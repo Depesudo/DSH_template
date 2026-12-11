@@ -1,6 +1,6 @@
 # 企业模板中心使用手册
 
-适用于 0.3.0-alpha.5（与 alpha.4 文档处理功能、安装机制一致）。插件首页仅保留快速指南；此手册提供详细步骤、参数与限制。以下带旧版本号的回退示例用于历史包，不是本版下载文件名。
+适用于 0.4.0-alpha.1（增加已审核 Word 成稿派生、版式声明和字体探测；安装机制不变）。插件首页仅保留快速指南；此手册提供详细步骤、参数与限制。以下带旧版本号的回退示例用于历史包，不是本版下载文件名。
 
 - [安装与升级](#1-安装与升级) · [运行配置和健康检查](#2-运行配置和健康检查)
 - [模板管理](#3-模板管理) · [批量新增](#4-批量新增) · [批量替换](#5-批量替换)
@@ -45,7 +45,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.3.0-alpha.5-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.4.0-alpha.1-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
@@ -192,3 +192,22 @@ AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只
 每次成功生成附 quality-report.json，包含模板 ID、版本、输入/输出 SHA256、输出大小、提交字段数、结构检查状态、部件修改/新增/保留统计、公式定义检查、重算请求、PPT 可能溢出位置与提示；PDF 表单读回记录页数和未改字段数。报告不包含字段值。structural_pass 仅表示结构检查通过，byte_copy_verified 仅表示字节复制一致，不能代替内容审核、恶意文件扫描、Office/WPS 视觉确认或财务公式核算。失败不发布任务；写入异常清理本次任务目录。
 
 可选视觉对照：管理员使用经批准的 LibreOffice/Poppler（独立安装）执行 `node tools/visual-review.mjs /absolute/source.docx /absolute/output.docx /absolute/review-parent /absolute/soffice /absolute/pdftoppm /absolute/pdfinfo 5`。PDF 时 soffice 参数可用 `-`；两份文档类型一致。独立临时 Office profile、只读源件、预览前1–20页，保存原始与生成页 PNG 及 visual-review.json，报告页数/尺寸变化及文件哈希，始终标记 manual_review_required。需在实际 WPS/Office 核对页面、字体、分页、表格/图表和公式显示。OCR 与视觉工具只使用可信源件及批准的本地程序，不自动安装或联网。
+
+
+## 原文档派生与版式（0.4.0-alpha.1）
+
+适合已有完整报告、申请书等 DOCX 底稿，不必先添加占位符。单份导入/编辑后点击「解析模板」，展开「原文档派生与版式」→「查看版式及字体」，对照原文档识别固定区域与业务正文。默认没有选中的可编辑区域；逐项勾选要改写的纯文本段落，填写区域名称及要求，再确认发布。每个选中区域都必须显式提供替换内容，未选中区域保留原文，因此管理员必须识别所有变化的业务内容，包括旧姓名、日期、编号、结论等。原文预览最长240字，过长时必须打开原件核对。
+
+派生只适用于已登记并发布派生白名单的无占位符 DOCX；与已审核字段填充模式互斥。最多80个候选；每个替换文本非空、最多10000字符、总计最多200000字符，只接受单段普通文本，不接受换行、控制字符或新模板标记。支持正文简单段落及简单顶层表格单元格的纯文本段落。同段落有多个相同直接 run 格式时保留 run 结构，替换文本沿用首个非空 run；混合直接格式、域、修订、图形、嵌套/合并单元格、分节边界、文档/写入保护等不开放。M1 不插入或删除段落、不自动扩展章节、不改页眉页脚或图片，不提供页面级坐标定位。
+
+智能体先用 template_detail 读取 modes、sha256、version、derivePolicy 和 requiredFonts，只有 modes 包含 derive 才能调用 template_generate。传 mode: "derive"、当前 id、sha256、version、edits；每项 location 与 sourceSha256 必须精确来自已审核的 regions，text 为新业务内容，全部审核区域一次提交；不能同时传 values。例（实际标识及哈希均使用工具返回值，不使用示例文字）：
+
+```json
+{"id":"<实际模板ID>","sha256":"<实际模板SHA256>","version":1,"mode":"derive","edits":[{"location":"word/document.xml#paragraph:2","sourceSha256":"<实际原文SHA256>","text":"依据确认事实生成的正文"}]}
+```
+
+原样复制可明确 mode: "copy"，填充可明确 mode: "fill"；原有省略 mode 的 copy/fill 调用保持兼容。未审核的原始目录文件不会自动启用派生。模板更新文件后必须重新审核位置；同一文件的元数据更新保留策略，历史恢复可恢复对应版本策略。仅单份管理页支持审核派生，批量不能自动授权。回退旧插件时先备份库；旧版不支持 derive，可能在重新发布元数据时丢弃新增策略，不要在旧版修改已启用派生的模板。
+
+styleProfile.schema=1 提供节尺寸、页边距（pt）、段落/字符原始属性、有限继承估计、段落边框和表格宽度等；最多80个段落、24个表格、32个节、每段8个 run、64KiB。未知值不推断成真实页面坐标，coordinates 为 not_measured。主题字体脚本回退、样式 toggle、表格条件样式等未完全求值。字体探测采用 Linux fontconfig 或 Windows GDI 系统清单，60秒缓存；requiredFonts.installed true/false/null 分别表示清单匹配、未匹配、探测未知，不证明实际渲染器的字体选择或字形覆盖。缺字体发 font_not_detected，未知/未完整解析发 font_inventory_incomplete；不自动安装、替换或分发字体。实际排版及分页需在企业 Office/WPS 确认。
+
+生成器只改 word/document.xml 中批准文本节点，并独立读回核对所有其他 XML 标记及非目标归档部件。质量报告标记 structural_pass / protected_markup_preserved，不是视觉通过；每次提醒核对未映射旧内容，同值替换另告警。只允许实际支持的模式，copy-only 文件不得由智能体凭空仿造后宣称原模板生成。静态 PDF 正文/版式骨架、实际几何测量、模板族与自动修正属于后续阶段。

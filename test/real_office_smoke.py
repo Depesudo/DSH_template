@@ -128,3 +128,53 @@ with TemporaryDirectory() as tmp:
         ws=load_workbook(BytesIO(z.read(book))).active
         assert [ws['B1'].value,ws['A2'].value,ws['A3'].value,ws['B2'].value,ws['B3'].value]==['Sales','New A','New B',10,20]
     print('P3 REAL PPTX: ordered slide clones, copy-on-write picture, fixed chart cache and workbook update PASS')
+
+
+# M1: actual existing Word document, owner review and independent readback.
+with TemporaryDirectory() as tmp:
+    from docx.enum.style import WD_STYLE_TYPE
+    from docx.shared import RGBColor
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    p=Path(tmp);d=Document()
+    style=d.styles.add_style('M1 Body',WD_STYLE_TYPE.PARAGRAPH)
+    style.base_style=d.styles['Normal'];style.font.name='M1 Unavailable Font 20261211';style.font.size=Pt(16)
+    style.paragraph_format.line_spacing=Pt(28)
+    sec=d.sections[0];sec.header.paragraphs[0].text='Fixed header';sec.footer.paragraphs[0].text='Fixed footer';sec.left_margin=Pt(79.4)
+    fixed=d.add_paragraph();run=fixed.add_run('Fixed organization');run.font.color.rgb=RGBColor.from_string('FF0000');run.font.size=Pt(36)
+    rule=OxmlElement('w:pBdr');bottom=OxmlElement('w:bottom');bottom.set(qn('w:val'),'single');bottom.set(qn('w:sz'),'18');bottom.set(qn('w:color'),'FF0000');rule.append(bottom);fixed._p.get_or_add_pPr().append(rule)
+    pa=d.add_paragraph(style='M1 Body');pa.add_run('Old ');pa.add_run('report')
+    d.add_table(rows=1,cols=1).cell(0,0).text='Old cell';d.save(p/'source.docx')
+    code="""import {readFile,writeFile,readdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';import {createManagementHandler,MANAGEMENT_PATH} from './src/manage.js';
+import {detail,generate,scan} from './src/core.js';const [dir,pythonPath]=process.argv.slice(1);
+const config={pythonPath,templateDir:dir+'/templates',outputDir:dir+'/outputs'},handler=createManagementHandler(config);
+async function call(payload,status=200){const r=await handler(new Request('http://fixture'+MANAGEMENT_PATH,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));const body=await r.json();assert.equal(r.status,status,JSON.stringify(body));return body;}
+const {library}=await call({action:'list'}),bytes=await readFile(dir+'/source.docx'),data=bytes.toString('base64'),meta={name:'report.docx',category:'research'};
+const report=await call({action:'analyze-upload',library,name:meta.name,data});assert.equal(report.styleProfile.coordinates,'not_measured');assert(report.requiredFonts.some(f=>f.family==='M1 Unavailable Font 20261211'));
+const regions=report.deriveCandidates.filter(c=>['Old report','Old cell'].includes(c.text)).map(c=>({location:c.location,sourceSha256:c.sourceSha256,label:c.text==='Old cell'?'Cell':'Report',instructions:'Actual data'}));assert.equal(regions.length,2,JSON.stringify(report.deriveCandidates));
+const derivePolicy={schema:1,sha256:report.sha256,regions};const payload={action:'publish',library,meta,data,analysisSha:report.sha256,fieldDefinitions:[],derivePolicy,confirmDerive:true};
+await call({...payload,confirmDerive:false},400);await call({...payload,derivePolicy:{...derivePolicy,regions:[{...regions[0],sourceSha256:'0'.repeat(64)}]}},400);
+const item=await call(payload);const d=await detail(config,item.id);assert(d.modes.includes('derive'));assert(!d.modes.includes('fill'));assert.equal(d.derivePolicy.regions.length,2);
+const listed=(await scan(config.templateDir))[0];assert.equal(listed.deriveRegionCount,2);assert.equal(listed.derivePolicy,undefined);
+const args={id:item.id,sha256:item.sha256,version:1,mode:'derive',edits:regions.map(({location,sourceSha256,label})=>({location,sourceSha256,text:label==='Cell'?'New cell':'New report'}))};
+const before=await readdir(config.outputDir);await assert.rejects(generate(config,{...args,edits:[args.edits[0]]}));await assert.rejects(generate(config,{...args,edits:[{...args.edits[0],location:'word/document.xml#paragraph:1'},args.edits[1]]}));await assert.rejects(generate(config,{...args,version:9}));assert.deepEqual(await readdir(config.outputDir),before);
+const generated=await generate(config,args),q=JSON.parse(await readFile(generated.quality_path,'utf8'));assert.equal(q.validation.protected_markup_preserved,true);assert.equal(q.validation.modified_parts,1);assert.equal(q.mode,'derive');assert(q.warnings.some(w=>w.code==='derive_review_retained_content'));assert(!JSON.stringify(q).includes('New report'));assert.equal((await call({action:'download',library,id:item.id,expectedVersion:1})).data,data);
+await writeFile(dir+'/derived.docx',await readFile(generated.path));
+const metaOnly=await call({action:'publish',library,id:item.id,expectedVersion:1,meta:{...meta,description:'metadata only'}});assert.equal(metaOnly.version,2);assert.equal((await detail(config,item.id)).derivePolicy.regions.length,2);
+await call({action:'publish',library,id:item.id,expectedVersion:2,meta,data:(await readFile(dir+'/derived.docx')).toString('base64')},400);
+const clear=await call({...payload,id:item.id,expectedVersion:2,derivePolicy:{schema:1,sha256:report.sha256,regions:[]}});assert.equal(clear.version,3);assert(!(await detail(config,item.id)).modes.includes('derive'));
+await call({action:'rollback',library,id:item.id,expectedVersion:3,targetVersion:1});assert((await detail(config,item.id)).modes.includes('derive'));"""
+    subprocess.run(['node','--input-type=module','-e',code,str(p),sys.executable],cwd=Path(__file__).resolve().parents[1],check=True)
+    out=Document(p/'derived.docx')
+    assert out.paragraphs[0].text=='Fixed organization' and out.paragraphs[0].runs[0].font.size.pt==36
+    assert str(out.paragraphs[0].runs[0].font.color.rgb)=='FF0000'
+    assert out.paragraphs[1].text=='New report' and out.paragraphs[1].style.name=='M1 Body'
+    assert out.paragraphs[1].style.font.size.pt==16 and out.paragraphs[1].style.paragraph_format.line_spacing.pt==28
+    assert out.tables[0].cell(0,0).text=='New cell'
+    assert out.sections[0].header.paragraphs[0].text=='Fixed header' and out.sections[0].footer.paragraphs[0].text=='Fixed footer'
+    assert abs(out.sections[0].left_margin.pt-79.4)<0.1
+    with ZipFile(p/'source.docx') as original,ZipFile(p/'derived.docx') as output:
+        assert set(original.namelist())==set(output.namelist())
+        assert all(original.read(n)==output.read(n) for n in original.namelist() if n!='word/document.xml')
+    print('M1 REAL WORD: style declaration, owner-reviewed derive, protected markup, original parts and version reapproval PASS')

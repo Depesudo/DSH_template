@@ -69,6 +69,16 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
     assert.equal((await PDFDocument.load(await readFile(pdfOut.path))).getForm().getTextField('Project').getText(),'OFFLINE_PDF_OK');
     assert.equal(ready.pdf_ready,true);
     const q=JSON.parse(await readFile(pdfOut.quality_path,'utf8'));assert.equal(q.status,'structural_pass');assert.equal(q.validation.kind,'pdf_acroform');assert.equal(q.output_sha256,pdfOut.output_sha256);
+    // M1 bundled Python, no additional dependencies or font service.
+    const deriveXml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Fixed</w:t></w:r></w:p><w:p><w:r><w:t>Old report</w:t></w:r></w:p><w:sectPr/></w:body></w:document>';
+    run(pythonPath,['-I','-B','-c','import zipfile,sys\nwith zipfile.ZipFile(sys.argv[1],"w") as z:\n z.writestr("[Content_Types].xml","<Types/>")\n z.writestr("word/document.xml",sys.argv[2])',join(dir,'derive.docx'),deriveXml]);
+    const deriveBytes=await readFile(join(dir,'derive.docx')),deriveReport=await analyzeBytes(configValue,'docx',deriveBytes);
+    const region=deriveReport.deriveCandidates.find(c=>c.text==='Old report');assert(region);
+    const deriveItem=await publish(templateDir,{meta:{name:'derive.docx',category:'word'},bytes:deriveBytes,fieldDefinitions:[],derivePolicy:{schema:1,sha256:deriveReport.sha256,regions:[{location:region.location,sourceSha256:region.sourceSha256,label:'Report',instructions:''}]}});
+    const deriveDetail=await call('template_detail',{id:deriveItem.id});assert(deriveDetail.modes.includes('derive'));
+    const deriveOut=await call('template_generate',{id:deriveItem.id,sha256:deriveItem.sha256,version:1,mode:'derive',edits:[{location:region.location,sourceSha256:region.sourceSha256,text:'OFFLINE_DERIVE_OK'}]});
+    assert.equal(JSON.parse(await readFile(deriveOut.quality_path,'utf8')).validation.protected_markup_preserved,true);
+    run(pythonPath,['-I','-B','-c','import sys,zipfile; x=zipfile.ZipFile(sys.argv[1]).read("word/document.xml");assert b"Fixed" in x and b"OFFLINE_DERIVE_OK" in x and b"Old report" not in x',deriveOut.path]);
     console.log('Offline pnpm install (empty store, unreachable registry), package import and tool smoke passed');
   }finally{await rm(dir,{recursive:true,force:true});}
 }

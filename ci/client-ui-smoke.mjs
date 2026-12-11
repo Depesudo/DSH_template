@@ -308,6 +308,29 @@ try{
   assert.equal((await publish({action:'download',library:packet.library??(await publish({action:'list'})).library,id:published.id,expectedVersion:1})).data,fixtureDocx.toString('base64'));
   await reviewPage.close();
   console.log('P1 REAL CHROMIUM REVIEW: structural navigation, local suggestions, stale/forged proposal rejection, explicit draft import and publish passed.');
+  // M1: only the owner-selected region of an existing filled report.
+  const deriveXml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:sz w:val="72"/><w:color w:val="FF0000"/></w:rPr><w:t>固定红头</w:t></w:r></w:p><w:p><w:r><w:rPr><w:sz w:val="32"/></w:rPr><w:t>历史内容</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>';
+  const deriveDocx=execFileSync('python3',['-I','-B','-c','import io,zipfile,sys\nbuf=io.BytesIO()\nwith zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:\n z.writestr("[Content_Types].xml","<Types/>")\n z.writestr("word/document.xml",sys.argv[1])\nsys.stdout.buffer.write(buf.getvalue())',deriveXml]);
+  const derivePage=await browser.newPage();derivePage.on('dialog',d=>d.accept());derivePage.on('pageerror',e=>errors.push(String(e)));
+  const deriveButton=name=>derivePage.getByRole('button',{name,exact:true});
+  await derivePage.goto(origin);await derivePage.locator('[data-template-categories]').waitFor();
+  await derivePage.locator('input[type=file]').setInputFiles({name:'m1-existing.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
+  await derivePage.getByLabel('分类',{exact:true}).fill('M1派生');await deriveButton('解析模板').click();
+  await derivePage.getByText('解析完成，请核对字段定义和候选区域',{exact:true}).waitFor({timeout:20000});
+  const loc='word/document.xml#paragraph:2',region=derivePage.getByLabel('派生区域 '+loc,{exact:true});
+  assert.equal(await region.isChecked(),false);assert.equal(await derivePage.getByLabel('派生区域 word/document.xml#paragraph:1',{exact:true}).isChecked(),false);
+  await derivePage.locator('[data-style-profile] > summary').click();await derivePage.getByText(/节 1：595.3 × 841.9 pt/).waitFor();
+  await region.check();await derivePage.getByLabel('派生区域名称 '+loc,{exact:true}).fill('业务正文');
+  await deriveButton('发布模板').click();await derivePage.getByText('已发布 m1-existing.docx · 版本 1',{exact:true}).waitFor({timeout:20000});
+  const approved=(await publish({action:'batch-candidates'})).items.find(x=>x.name==='m1-existing.docx');assert.equal(approved.deriveRegionCount,1);assert.equal(approved.derivePolicy,undefined);
+  const current=await publish({action:'analyze-existing',library:(await publish({action:'list'})).library,id:approved.id,expectedVersion:1});
+  const [reviewed]=current.derivePolicy.regions;assert.equal(reviewed.location,loc);assert.equal(reviewed.label,'业务正文');
+  const derived=await generate(config,{id:approved.id,sha256:approved.sha256,version:1,mode:'derive',edits:[{location:loc,sourceSha256:reviewed.sourceSha256,text:'新的业务正文'}]});
+  const derivedXml=execFileSync('python3',['-I','-B','-c','import zipfile,sys;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("word/document.xml"))',derived.path]).toString('utf8');
+  assert(derivedXml.includes('固定红头')&&derivedXml.includes('新的业务正文')&&!derivedXml.includes('历史内容'));
+  await deriveButton('解析模板').click();await derivePage.getByText('解析完成，请核对字段定义和候选区域',{exact:true}).waitFor({timeout:20000});
+  assert.equal(await region.isChecked(),true);
+  await derivePage.close();console.log('M1 REAL CHROMIUM: style preview, default deny, explicit region review, publish and actual derive PASS');
   // A narrower host settings pane should not cause page-wide horizontal overflow.
   await page.setViewportSize({width:520,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
