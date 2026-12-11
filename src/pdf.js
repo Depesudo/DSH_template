@@ -30,10 +30,11 @@ export async function analyzePdf(bytes){
   return {fields:[],candidates:[],snippets:[],structure:[],partNames:{},preview_limited:false,warnings:['PDF 只支持原样复制：'+String(e?.message??e).slice(0,200)]};
  }
 }
-export async function fillPdf(config,bytes,values,bindings){
+export async function fillPdf(config,bytes,values,bindings,{returnReport=false}={}){
  if(!bindings||!Object.keys(bindings).length)throw Error('PDF 填写必须先在管理页审核并发布表单字段');
  const result=await run('fill',bytes,{values,bindings,font:await fontBytes(config)});
  const output=Buffer.from(result.bytes);
  if(!output.length||output.length>max)throw Error('PDF 生成文件大小无效');
- return output;
+ if(result.report?.kind!=='pdf_acroform'||result.report.status!=='structural_pass'||result.report.field_count!==Object.keys(values).length)throw Error('PDF 质量报告无效');
+ return returnReport?{bytes:output,report:result.report}:output;
 }

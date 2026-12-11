@@ -849,7 +849,87 @@ def ppt_layout_warnings(data,name):
     return warnings[:40]
 
 
-def process(fmt, data, values=None, analysis=False, bindings=None, field_types=None):
+# P4: independently reopen the completed archive. Compare every part with
+# the original or the exact planned replacement. Formula checks deliberately
+# verify definitions, not computed results or cached display values.
+def formula_signature(z):
+    result=[]
+    for name in sorted(n for n in z.namelist() if re.fullmatch(r'xl/worksheets/sheet\d+\.xml',n)):
+        doc=safe_xml(bounded_part(z,name))
+        for i,cell in enumerate(doc.getElementsByTagNameNS(S,'c')):
+            for formula in elements(cell,S,'f'):
+                attrs=tuple(sorted((formula.attributes.item(j).namespaceURI or '',formula.attributes.item(j).localName or formula.attributes.item(j).name,formula.attributes.item(j).value) for j in range(formula.attributes.length)))
+                result.append((name,cell.getAttribute('r') or '#'+str(i),attrs,text_value(formula)))
+    return result
+
+
+def verify_new_relationships(source,output,changed,extra):
+    names=set(output.namelist());old_names=set(source.namelist());checked=0
+    for path in sorted(set(changed)|set(extra)):
+        if not path.endswith('.rels') or '/_rels/' not in path:continue
+        prefix,tail=path.rsplit('/_rels/',1);owner=prefix+'/'+tail[:-5]
+        if owner not in names:raise ValueError('Quality check: relationship owner is missing')
+        _,after=read_rels(output,owner,names)
+        _,before=read_rels(source,owner,old_names) if path in old_names else (None,{})
+        def sig(rel):
+            node,kind,_=rel
+            return kind,node.getAttribute('Target'),node.getAttribute('TargetMode')
+        for rid,rel in after.items():
+            if rid in before and sig(rel)==sig(before[rid]):continue
+            if not rel[2] or rel[2] not in names:raise ValueError('Quality check: new relationship target is missing or external')
+            checked+=1
+        if not set(before)<=set(after):raise ValueError('Quality check: existing relationship removed')
+    if extra:
+        ct=safe_xml(bounded_part(output,'[Content_Types].xml'))
+        defaults={e.getAttribute('Extension').lower() for e in elements(ct.documentElement,CT,'Default')}
+        overrides={e.getAttribute('PartName') for e in elements(ct.documentElement,CT,'Override')}
+        for name in extra:
+            if '/'+name not in overrides and name.rsplit('.',1)[-1].lower() not in defaults:raise ValueError('Quality check: new part has no content type')
+    return checked
+
+
+def verify_rendered_archive(source,output,fmt,replacements,extras,field_types,field_count):
+    with zipfile.ZipFile(io.BytesIO(output)) as checked:
+        old=set(source.namelist());actual=checked.namelist();new=set(extras)
+        if old&new or not set(replacements)<=old or len(actual)!=len(set(actual)) or set(actual)!=old|new:
+            raise ValueError('Quality check: unexpected archive part changes')
+        if sum(i.file_size for i in checked.infolist())>LIMIT or len(actual)>3000:raise ValueError('Quality check: expanded output exceeds limit')
+        modified=0;unchanged=0;added=0;xml_checked=0;embedded_formula_count=0
+        for name in actual:
+            got=checked.read(name) # zipfile validates CRC on complete read
+            if name in new:
+                expected=extras[name];added+=1
+            else:
+                before=source.read(name);expected=replacements.get(name,before)
+                if got==before:unchanged+=1
+                else:modified+=1
+            if got!=expected:raise ValueError('Quality check: unexpected content in output part')
+            if name in replacements or name in extras:
+                if name.endswith(('.xml','.rels')):safe_xml(got);xml_checked+=1
+                if name.startswith('ppt/embeddings/') and name.endswith('.xlsx'):
+                    with zipfile.ZipFile(io.BytesIO(got)) as book,zipfile.ZipFile(io.BytesIO(source.read(name))) as original_book:
+                        if book.testzip() is not None or set(book.namelist())!=set(original_book.namelist()):raise ValueError('Quality check: invalid embedded workbook')
+                        a,b=formula_signature(original_book),formula_signature(book)
+                        if a!=b:raise ValueError('Quality check: embedded workbook formula changed')
+                        embedded_formula_count+=len(a)
+        formula_count=0
+        if fmt=='xlsx':
+            a,b=formula_signature(source),formula_signature(checked)
+            if a!=b:raise ValueError('Quality check: Excel formula definition changed')
+            formula_count=len(a)
+            if any(v in NATIVE_TYPES for v in field_types.values()):
+                calc=safe_xml(bounded_part(checked,'xl/workbook.xml')).getElementsByTagNameNS(S,'calcPr')
+                if len(calc)!=1 or calc[0].getAttribute('fullCalcOnLoad')!='1':raise ValueError('Quality check: recalculation request missing')
+        relationships=verify_new_relationships(source,checked,replacements,extras)
+        layout=[]
+        if fmt=='pptx':
+            for name in sorted(n for n in actual if re.fullmatch(r'ppt/slides/slide\d+\.xml',n)):
+                layout.extend(ppt_layout_warnings(bounded_part(checked,name),name)[:max(0,40-len(layout))])
+        return {'kind':'ooxml','status':'structural_pass','field_count':field_count,'parts':len(actual),'unchanged_parts':unchanged,'modified_parts':modified,'added_parts':added,'checked_xml_parts':xml_checked,'checked_new_relationships':relationships,'formula_definitions_preserved':formula_count+embedded_formula_count,'recalculation_requested':fmt=='xlsx' and any(v in NATIVE_TYPES for v in field_types.values()),'layout_warnings':layout}
+
+
+def process(fmt, data, values=None, analysis=False, bindings=None, field_types=None, quality=False):
+    if quality and (values is None or analysis):raise ValueError('Quality report requires fill mode')
     field_types={} if field_types is None else field_types
     if not isinstance(field_types,dict) or any(not isinstance(k,str) or not KEY.fullmatch(k) or v not in ADVANCED_TYPES for k,v in field_types.items()) or (field_types and (values is None or not set(field_types)<=set(values))):raise ValueError('Invalid advanced fields')
     if any(v in NATIVE_TYPES and fmt!='xlsx' or v=='rows' and fmt not in ('docx','xlsx') or v in PPT_TYPES and fmt!='pptx' for v in field_types.values()):raise ValueError('Advanced field is not supported for this format')
@@ -948,14 +1028,20 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
                 dest.writestr(i,replacements.get(i.filename) if i.filename in replacements else z.read(i))
             for name,data in extras.items():dest.writestr(name,data,compress_type=zipfile.ZIP_DEFLATED)
         if len(out.getvalue())>25*1024*1024: raise ValueError('Rendered package too large')
-        return out.getvalue()
+        output=out.getvalue()
+        if quality:return output,verify_rendered_archive(z,output,fmt,replacements,extras,field_types,len(found))
+        return output
 
 def main():
     req=json.loads(sys.stdin.buffer.readline(5*1024*1024))
     data=sys.stdin.buffer.read(25*1024*1024+1)
     if len(data)>25*1024*1024: raise ValueError('Input too large')
-    result=process(req['format'],data,req.get('values'),req.get('analysis',False),req.get('bindings'),req.get('fieldTypes'))
-    sys.stdout.buffer.write(json.dumps(result).encode() if isinstance(result,(list,dict)) else result)
+    result=process(req['format'],data,req.get('values'),req.get('analysis',False),req.get('bindings'),req.get('fieldTypes'),req.get('quality',False))
+    if isinstance(result,tuple):
+        payload,report=result;header=json.dumps(report,separators=(',',':')).encode('utf-8')
+        if len(header)>128*1024:raise ValueError('Quality report exceeds limit')
+        sys.stdout.buffer.write(struct.pack('>I',len(header))+header+payload)
+    else:sys.stdout.buffer.write(json.dumps(result).encode() if isinstance(result,(list,dict)) else result)
 
 if __name__=='__main__':
     try: main()

@@ -1,10 +1,11 @@
-import { readdir, realpath, lstat, readFile, mkdir, writeFile, mkdtemp } from 'node:fs/promises';
+import { readdir, realpath, lstat, readFile, mkdir, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { resolve, relative, join, extname, basename, isAbsolute, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import {registered,registeredLoad} from './registry.js';
 import {defaultPaths} from './paths.js';
 import {office,officeFormats} from './office.js';
 import {fillPdf} from './pdf.js';
+import {buildQuality} from './quality.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor,advancedTypes} from './analysis.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
@@ -70,14 +71,38 @@ export function render(text,values) {
 export async function generate(config,args) {
   const {source,output}=await roots(config); const {item,bytes,sha256}=await load(source,args.id);
   if(args.sha256!==sha256 || (item.registered&&args.version!==item.version)) throw Error('模板版本发生变化或缺少注册版本号，请重新读取并确认');
-  let result=bytes;
-  if(args.values!==undefined){
+  let result=bytes,renderer,fieldCount=0;
+  const mode=args.values===undefined?'copy':'fill';
+  if(mode==='fill'){
     let values=args.values,bindings,fieldTypes;
-    if(item.fieldDefinitions!==undefined){const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');values=valuesFor(defs,values);bindings=bindingsFor(defs);fieldTypes=Object.fromEntries(defs.filter(d=>advancedTypes.has(d.type)).map(d=>[d.key,d.type]));}
-    if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,values,{bindings,fieldTypes});else if(item.format==='pdf')result=await fillPdf(config,bytes,values,bindings);else throw Error('不支持的文档格式');
+    if(item.fieldDefinitions!==undefined){
+      const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);
+      if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');
+      values=valuesFor(defs,values);bindings=bindingsFor(defs);
+      fieldTypes=Object.fromEntries(defs.filter(d=>advancedTypes.has(d.type)).map(d=>[d.key,d.type]));
+    }
+    if(['md','txt'].includes(item.format)){
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+      result=Buffer.from(render(text,values));fieldCount=Object.keys(values).length;
+      renderer={kind:'utf8_text',status:'structural_pass',field_count:fieldCount};
+    }else if(officeFormats.has(item.format)){
+      const generated=await office(config,item.format,bytes,values,{bindings,fieldTypes,returnReport:true});
+      result=generated.bytes;renderer=generated.report;fieldCount=Object.keys(values).length;
+    }else if(item.format==='pdf'){
+      const generated=await fillPdf(config,bytes,values,bindings,{returnReport:true});
+      result=generated.bytes;renderer=generated.report;fieldCount=Object.keys(values).length;
+    }else throw Error('不支持的文档格式');
   }
-  const dir=await mkdtemp(join(output,'task-')); const path=join(dir,item.name); await writeFile(path,result,{flag:'wx'});
-  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};
+  // No output directory or report exists for an unsuccessful render.
+  const quality=buildQuality({item,source:bytes,output:result,templateSha:sha256,mode,fieldCount,renderer});
+  const dir=await mkdtemp(join(output,'task-')),path=join(dir,item.name),qualityPath=join(dir,'quality-report.json');
+  try{
+    await writeFile(path,result,{flag:'wx'});
+    await writeFile(qualityPath,JSON.stringify(quality,null,2)+'\n',{flag:'wx',mode:0o600});
+    if(hash(await readFile(path))!==quality.output_sha256)throw Error('输出写入校验失败');
+    if(JSON.parse(await readFile(qualityPath,'utf8')).output_sha256!==quality.output_sha256)throw Error('质量报告写入校验失败');
+  }catch(e){await rm(dir,{recursive:true,force:true});throw e;}
+  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode,output_sha256:quality.output_sha256,quality_path:qualityPath,quality_status:quality.status,quality_warnings:quality.warnings,visual_review_required:quality.visual_review_required};
 }
 
 export async function analyzeTemplate(config,id){const {item,bytes}=await load((await roots(config)).source,id);const report=await analyzeBytes(config,item.format,bytes);const definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);return {...report,id:item.id,version:item.version??null,fieldDefinitions:definitions};}

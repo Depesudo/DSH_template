@@ -33,7 +33,7 @@ function fields(doc){
  const ids=new Set(),entries=[];
  for(const field of list){
   if(field instanceof PDFSignature)throw Error('不填写包含签名字段的 PDF');
-  if(field.isReadOnly())continue;
+  const writable=!field.isReadOnly();
   const name=field.getName();
   if(!name||name.length>300||/[\x00-\x1f\x7f]/.test(name))continue;
   let kind,options=[];
@@ -44,7 +44,7 @@ function fields(doc){
   else if(field instanceof PDFOptionList&&!field.isMultiselect()){kind='choice';options=field.getOptions();}
   if(!kind||options.length>100||options.some(x=>typeof x!=='string'||x.length>500))continue;
   const id=fieldId(name,kind);if(ids.has(id))throw Error('重复 PDF 字段标识');ids.add(id);
-  entries.push({id,name,label:name.slice(0,80),kind,options,field});
+  entries.push({id,name,label:name.slice(0,80),kind,options,field,writable});
  }
  return {form,entries};
 }
@@ -54,10 +54,10 @@ function current(e){
  const v=e.field.getSelected();return Array.isArray(v)?v.join('\0'):(v??'');
 }
 function publicReport(doc,entries){
- const exposed=entries.slice(0,80);
+ const writable=entries.filter(e=>e.writable),exposed=writable.slice(0,80);
  return {fields:[],candidates:exposed.map(({id,label,kind,options})=>({id,label,kind,options})),snippets:[],partNames:{},
   structure:[{kind:'pdf_pages',location:'pdf',text:'PDF · '+doc.getPageCount()+' 页'},...exposed.slice(0,79).map(e=>({kind:'pdf_field',location:e.id,text:e.label}))],
-  preview_limited:entries.length>80,warnings:entries.length?['仅审核并填写受支持的 AcroForm 字段；静态 PDF、扫描件和签名不自动修改。中文填写需要管理员配置并获准嵌入的字体。']:['没有受支持的可填写表单字段，PDF 只支持原样复制；扫描件可另用本地 OCR 预览。']};
+  preview_limited:writable.length>80,warnings:writable.length?['仅审核并填写受支持的 AcroForm 字段；静态 PDF、扫描件和签名不自动修改。中文填写需要管理员配置并获准嵌入的字体。']:['没有受支持的可填写表单字段，PDF 只支持原样复制；扫描件可另用本地 OCR 预览。']};
 }
 async function main(){
  const {mode,bytes,values,bindings,font}=workerData;
@@ -66,9 +66,9 @@ async function main(){
  const {form,entries}=fields(doc);
  if(mode==='analyze')return publicReport(doc,entries);
  if(mode!=='fill'||!form||!values||typeof values!=='object'||!bindings||typeof bindings!=='object')throw Error('PDF 请求无效');
- const available=new Map(entries.slice(0,80).map(e=>[e.id,e])),selected=Object.entries(bindings);
+ const available=new Map(entries.filter(e=>e.writable).slice(0,80).map(e=>[e.id,e])),selected=Object.entries(bindings);
  if(!selected.length||selected.length>80||new Set(selected.map(([,k])=>k)).size!==selected.length||Object.keys(values).length!==selected.length||selected.some(([id,k])=>!available.has(id)||!Object.hasOwn(values,k)||typeof values[k]!=='string'||values[k].length>100000))throw Error('PDF 字段绑定或数据无效');
- const original=new Map(entries.map(e=>[e.id,current(e)])),expected=new Map();
+ const original=new Map(entries.map(e=>[e.id,current(e)])),permissions=new Map(entries.map(e=>[e.id,e.writable])),expected=new Map();
  let appearanceFont,charset;
  async function getFont(){
   if(appearanceFont)return appearanceFont;
@@ -99,8 +99,9 @@ async function main(){
  const reread=await PDFDocument.load(output,{ignoreEncryption:false,updateMetadata:false,throwOnInvalidObject:true});
  guard(reread);
  if(reread.getPageCount()!==doc.getPageCount())throw Error('PDF 页数变化');
- const after=new Map(fields(reread).entries.map(e=>[e.id,current(e)]));
+ const afterEntries=fields(reread).entries,after=new Map(afterEntries.map(e=>[e.id,current(e)]));
+ if(after.size!==original.size||afterEntries.some(e=>permissions.get(e.id)!==e.writable))throw Error('PDF 字段结构或权限变化');
  for(const [id,before] of original)if(after.get(id)!==(expected.has(id)?expected.get(id):before))throw Error('PDF 表单读回核对失败');
- return {bytes:output};
+ return {bytes:output,report:{kind:'pdf_acroform',status:'structural_pass',field_count:expected.size,pages:reread.getPageCount(),unchanged_supported_fields:original.size-expected.size}};
 }
 try{parentPort.postMessage({ok:true,result:await main()});}catch(e){parentPort.postMessage({ok:false,error:String(e?.message??e).slice(0,300)});}
