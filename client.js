@@ -139,6 +139,44 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        d.candidate?button('移除映射',()=>onChange(definitions.filter(x=>x.candidate!==d.candidate)),disabled):null))
    );
  }
+ // M1: no region selected by default. The owner must publish the
+ // hash-bound whitelist. Model tools never change this policy.
+ function DeriveReview({report,definitions,regions,onChange,disabled=false}){
+   if(!report||report.format!=='docx')return null;
+   const profile=report.styleProfile,candidates=report.deriveCandidates??[];
+   const allowed=!report.derive_protected&&!report.fields.length&&!definitions.length;
+   const selected=new Map(regions.map(r=>[r.location,r]));
+   const toggle=c=>onChange(selected.has(c.location)?regions.filter(r=>r.location!==c.location):[...regions,{location:c.location,sourceSha256:c.sourceSha256,label:'段落 '+c.location.split(':').at(-1),instructions:''}]);
+   const change=(loc,patch)=>onChange(regions.map(r=>r.location===loc?{...r,...patch}:r));
+   const fontState=f=>f.installed===true?'已检测到':f.installed===false?'未检测到，可能替换':'未知';
+   const fontRows=(report.requiredFonts??[]).map(f=>h('div',{key:f.family,className:'tc-item'},f.family+' · '+fontState(f)));
+   const sectionRows=(profile?.sections??[]).slice(0,8).map((section,i)=>h('p',{key:i},'节 '+(i+1)+'：'+(section.widthPt??'未知')+' × '+(section.heightPt??'未知')+' pt；页边距（上/右/下/左） '+['top','right','bottom','left'].map(k=>section.marginsPt?.[k]??'未知').join(' / ')));
+   const blockRows=(profile?.blocks??[]).map(b=>h('article',{key:b.location,className:'tc-item'},
+      h('strong',null,b.location+' · '+(b.styleName||'默认样式')),
+      h('p',{className:'tc-muted'},'对齐：'+(b.estimated?.jc?.val??'未知')+'；行距声明：'+(b.estimated?.spacing?.line??'未知')+'；字号估计：'+[...new Set(b.runs.map(r=>r.sizePt??'未知'))].join(' / ')+' pt'),
+      h('pre',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12}},JSON.stringify({paragraph:b.declared,runs:b.runs.map(r=>({declared:r.declared,estimated:r.estimated}))},null,2))));
+   const profileView=profile?h('details',{'data-style-profile':''},h('summary',null,'查看版式及字体'),
+      h('p',{className:'tc-muted'},'OOXML 声明与有限继承估计，未测量页面坐标，不代表实际渲染效果。'+(profile.truncated?' 预览已截断。':'')),
+      ...sectionRows,h('div',{style:{maxHeight:200,overflowY:'auto'}},...fontRows),
+      report.fontDetection?.status!=='detected'||report.fontDetection?.unresolved?h('p',{className:'tc-muted'},'字体探测或样式继承不完整；实际字体需在 Office/WPS 中复核。'):null,
+      h('details',null,h('summary',null,'段落样式属性（有限预览）'),h('div',{style:{maxHeight:320,overflowY:'auto'}},...blockRows))):null;
+   const candidateRows=candidates.map(c=>{
+      const row=selected.get(c.location);
+      return h('article',{key:c.location,className:'tc-item'},
+         h('label',{style:group},h('input',{type:'checkbox',checked:!!row,disabled:disabled||(!allowed&&!row),onChange:()=>toggle(c),'aria-label':'派生区域 '+c.location}),'允许改写 '+c.location),
+         h('p',{style:{overflowWrap:'anywhere'}},c.text+(c.preview_truncated?'…（仅部分原文）':'')),
+         row?label('区域名称',field(row.label,v=>change(c.location,{label:v}),{disabled,maxLength:80,'aria-label':'派生区域名称 '+c.location})):null,
+         row?label('填写要求',field(row.instructions,v=>change(c.location,{instructions:v}),{disabled,maxLength:300,'aria-label':'派生区域要求 '+c.location})):null);
+   });
+   return h('section',{className:'tc-card','data-derive-review':''},
+      h('h4',null,'原文档派生与版式'),
+      h('p',{className:'tc-muted'},'已有成稿可作为底稿。仅替换明确审核的纯文本段落；固定区域、页眉页脚、节、表格样式、图片等保持不变。'),
+      profileView,
+      !allowed?h('p',{className:'tc-muted'},'受保护文档或已配置字段填充的模板不启用派生。填充与派生为独立模式。'):null,
+      candidates.length?h('div',null,
+        h('p',{className:'tc-muted'},'已选择 '+regions.length+' / '+candidates.length+' 个候选。审核后每个选中区域都必须提供新内容；未选中区域将保留原文。'+(report.derive_preview_limited?' 候选已达上限。':'')),
+        h('div',{style:{maxHeight:420,overflowY:'auto'}},...candidateRows)):h('p',{className:'tc-muted'},'未发现受支持的派生位置。混合样式、复杂对象和节边界不自动开放。'));
+ }
  const fieldRulesValid=defs=>Array.isArray(defs)&&defs.every(d=>/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(d.key)&&d.label.trim())&&new Set(defs.map(d=>d.key)).size===defs.length;
  const fmtOf=name=>name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  const registryKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
@@ -150,10 +188,10 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [list,L]=useState(null),[selected,S]=useState(null),[versions,V]=useState([]);
    const [category,C]=useState('未分类'),[aliases,A]=useState(''),[description,D]=useState(''),[note,N]=useState('');
    const [file,U]=useState(null),[status,T]=useState(''),[busy,B]=useState(false),[ready,R]=useState(null);
-   const [preview,setPreview]=useState(null),[definitions,setDefinitions]=useState([]);
+   const [preview,setPreview]=useState(null),[definitions,setDefinitions]=useState([]),[deriveRegions,setDeriveRegions]=useState([]);
    const [trash,setTrash]=useState(null);
    const active=useRef(null),fileInput=useRef(null);
-   function clearFile(){U(null);setPreview(null);setDefinitions([]);if(fileInput.current)fileInput.current.value='';}
+   function clearFile(){U(null);setPreview(null);setDefinitions([]);setDeriveRegions([]);if(fileInput.current)fileInput.current.value='';}
    function reset(nextCategory=applied.category){S(null);V([]);C(nextCategory||'未分类');A('');D('');N('');clearFile();}
    async function run(fn){
      if(active.current)return;
@@ -198,6 +236,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      signal.throwIfAborted();
      const prior=selected?.fieldDefinitions??[];
      setDefinitions(file?report.fieldDefinitions.map(d=>prior.find(p=>!p.candidate&&p.key===d.key)??d):report.fieldDefinitions);
+     setDeriveRegions(file?[]:(report.derivePolicy?.regions??[]));
      setPreview(report);T('解析完成，请核对字段定义和候选区域');
    }
    async function save(signal){
@@ -206,13 +245,14 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      if(!category.trim())throw Error('请填写分类');
      if(file&&!preview){await analyze(signal);return;}
      if(preview&&!fieldRulesValid(definitions))throw Error('字段键或名称无效，或字段键重复');
-     if(!globalThis.confirm(preview?'确认当前字段定义并发布？未添加的候选区域不会自动填写。':selected?'确认发布新版本？原版本将保留。':'确认登记并发布新模板？'))return;
+     if(preview&&deriveRegions.length&&(definitions.length||preview.fields.length||deriveRegions.some(r=>!r.label.trim())))throw Error('派生区域名称无效，或与字段填充模式冲突');
+     if(!globalThis.confirm(preview?(deriveRegions.length?'确认发布 '+deriveRegions.length+' 个派生区域？未选择区域将保持原文，请核对历史业务内容。':'确认当前字段定义并发布？未添加的候选区域不会自动填写。'):selected?'确认发布新版本？原版本将保留。':'确认登记并发布新模板？'))return;
      const data=file?await encodeFile(file):undefined;
      signal.throwIfAborted();
      const item=await api({action:'publish',library:list.library,
        ...(selected?{id:selected.id,expectedVersion:selected.version}:{}),
        meta:{name:file?.name??selected.name,category:category.trim(),aliases:aliases.split(/[,，]/).map(x=>x.trim()).filter(Boolean),description:description.trim()},
-       note:note.trim(),...(data===undefined?{}:{data}),...(preview?{analysisSha:preview.sha256,fieldDefinitions:definitions,confirmFieldChange:true}:{})},signal);
+       note:note.trim(),...(data===undefined?{}:{data}),...(preview?{analysisSha:preview.sha256,fieldDefinitions:definitions,confirmFieldChange:true,...(preview.format==='docx'?{derivePolicy:{schema:1,sha256:preview.sha256,regions:deriveRegions},confirmDerive:true}:{})}:{})},signal);
      await showPublished(item,signal);T('已发布 '+item.name+' · 版本 '+item.version);
    }
    const revert=v=>run(async signal=>{
@@ -299,9 +339,10 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      h('section',{style:panel,className:'tc-card','aria-label':'模板编辑'},
        h('h4',null,selected?'编辑：'+selected.name:'上传新模板'),
        h('form',{onSubmit:e=>{e.preventDefault();void run(save);}},
-         label(selected?'替换模板文件（可不选，仅更新元数据）':'模板文件（最大25MiB）',h('input',{type:'file',ref:fileInput,accept:'.docx,.xlsx,.pptx,.pdf,.md,.txt',disabled:busy||!list,onChange:e=>{U(e.target.files?.[0]??null);setPreview(null);setDefinitions([]);},style:inputStyle})),
+         label(selected?'替换模板文件（可不选，仅更新元数据）':'模板文件（最大25MiB）',h('input',{type:'file',ref:fileInput,accept:'.docx,.xlsx,.pptx,.pdf,.md,.txt',disabled:busy||!list,onChange:e=>{U(e.target.files?.[0]??null);setPreview(null);setDefinitions([]);setDeriveRegions([]);},style:inputStyle})),
          button('解析模板',()=>run(analyze),busy||!list||(!file&&!selected)),
          h(FieldReview,{report:preview,definitions,onChange:setDefinitions,disabled:busy}),
+         h(DeriveReview,{report:preview,definitions,regions:deriveRegions,onChange:setDeriveRegions,disabled:busy}),
          label('分类',field(category,C,{disabled:busy,maxLength:80,required:true})),
          label('别名（逗号分隔）',field(aliases,A,{disabled:busy,maxLength:1600})),
          label('用途说明',h('textarea',{value:description,onChange:e=>D(e.target.value),disabled:busy,maxLength:500,style:inputStyle})),

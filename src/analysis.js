@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {office,officeFormats} from './office.js';
 import {analyzePdf} from './pdf.js';
+import {requiredFontStatus} from './fonts.js';
 const keyPattern=/^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 export const advancedTypes=new Set(['xlsx_number','xlsx_date','xlsx_boolean','rows','slides','pptx_image','pptx_chart']);
 const fieldTypes=new Set(['text','long_text','number','date','pdf_checkbox',...advancedTypes]);
@@ -32,6 +33,13 @@ export async function analyzeBytes(config,format,bytes){
    return {candidate:candidate.id,key,label,type,required:true,instructions:'',location:loc,source:'local_rule'};
  });
  const warnings=[...(report.warnings??[])];
+ if(report.styleProfile){
+   Object.assign(report,await requiredFontStatus(report.styleProfile));
+   if(report.requiredFonts.some(f=>f.installed===false))warnings.push('部分声明字体未在本机字体清单中检测到，实际显示可能替换。');
+   if(report.fontDetection.status!=='detected'||report.fontDetection.unresolved)warnings.push('字体或继承样式检测不完整，实际渲染须复核。');
+   if(report.derive_preview_limited)warnings.push('派生候选达到80项上限，请分模板审核。');
+   if(report.derive_protected)warnings.push('受保护 Word 文档不支持派生。');
+ }
  if(format==='pptx')warnings.push('仅明确标记的受支持幻灯片、图片和固定点数图表可处理；版式需实际打开核对。');
  if(officeFormats.has(format))warnings.push('仅识别受支持结构；未识别区域、公式、合并目标、动态行和复杂排版不自动填写。');
  if(format==='xlsx')warnings.push('原数字/日期类型仍按文本写入；可显式选择 Excel 原生数值、日期或布尔。公式在 Office/WPS 打开后重算，插件不计算公式。');

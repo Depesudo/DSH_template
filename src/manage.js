@@ -7,6 +7,7 @@ import {roots,scan,load,analyzeTemplate} from './core.js';
 import {publish,history,rollback,registeredLoad,registered,deletedTemplates,deleteTemplate,restoreTemplate} from './registry.js';
 import {health} from './health.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './analysis.js';
+import {validateDerivePolicy} from './derive.js';
 
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
 const FILE_LIMIT=25*1024*1024;
@@ -130,7 +131,8 @@ export function createManagementHandler(config){
           if(current.item.version!==b.expectedVersion)throw Error('版本冲突，请刷新后重试');
           const report=await analyzeBytes(config,current.item.format,current.bytes);
           request.signal.throwIfAborted();
-          return json({...report,fieldDefinitions:current.item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,current.item.fieldDefinitions)});
+          const fieldDefinitions=current.item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,current.item.fieldDefinitions);
+          return json({...report,fieldDefinitions,...(current.item.derivePolicy?{derivePolicy:validateDerivePolicy(report,current.item.derivePolicy,fieldDefinitions)}:{})});
         }
         case 'history':
           record(b,['action','library','id']);
@@ -145,13 +147,14 @@ export function createManagementHandler(config){
         }
         case 'batch-add':
         case 'publish':{
-          record(b,['action','library','id','expectedVersion','meta','data','note','analysisSha','fieldDefinitions','confirmFieldChange']);
+          record(b,['action','library','id','expectedVersion','meta','data','note','analysisSha','fieldDefinitions','confirmFieldChange','derivePolicy','confirmDerive']);
           record(b.meta,['name','category','aliases','description']);
           const newOnly=b.action==='batch-add';
-          if(newOnly&&(own(b,'id')||own(b,'expectedVersion')||own(b,'confirmFieldChange')||!own(b,'fieldDefinitions')||!own(b,'analysisSha')))throw Error('批量新增必须确认解析字段，且不能指定现有模板或版本');
+          if(newOnly&&(own(b,'derivePolicy')||own(b,'confirmDerive')||own(b,'id')||own(b,'expectedVersion')||own(b,'confirmFieldChange')||!own(b,'fieldDefinitions')||!own(b,'analysisSha')))throw Error('批量新增必须确认解析字段，且不能指定现有模板或版本');
           const note=validateText(b.note??'',300);
           let bytes,current;
           if(own(b,'confirmFieldChange')&&typeof b.confirmFieldChange!=='boolean')throw Error('字段变化确认无效');
+          if(own(b,'confirmDerive')&&b.confirmDerive!==true||own(b,'derivePolicy')&&b.confirmDerive!==true||own(b,'confirmDerive')&&!own(b,'derivePolicy'))throw Error('派生区域必须由管理员明确确认');
           if(own(b,'id')){
             if(!managedId(b.id)||!positive(b.expectedVersion))throw Error('注册模板或版本无效');
             current=await registeredLoad(source,b.id);
@@ -187,8 +190,16 @@ export function createManagementHandler(config){
               JSON.stringify(oldDefs.map(d=>[d.key,d.candidate??null,d.type,d.required]).sort())!==JSON.stringify(effective.map(d=>[d.key,d.candidate??null,d.type,d.required]).sort());
             if(changed&&b.confirmFieldChange!==true)throw Error('字段或填写规则发生变化，需要管理员确认');
           }
+          let derivePolicy;
+          if(own(b,'derivePolicy')){
+            if(b.analysisSha!==next.sha256||definitions===undefined)throw Error('派生区域必须与当前解析预览及字段审核一致');
+            derivePolicy=validateDerivePolicy(next,b.derivePolicy,definitions);
+          }else if(current?.item.derivePolicy){
+            if(current.sha256!==next.sha256)throw Error('已审核派生区域的模板必须重新解析、确认区域后替换');
+            validateDerivePolicy(next,current.item.derivePolicy,definitions??current.item.fieldDefinitions??defaultDefinitions(next));
+          }
           request.signal.throwIfAborted();
-          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note,fieldDefinitions:definitions,uniqueNew:newOnly}));
+          return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note,fieldDefinitions:definitions,derivePolicy,uniqueNew:newOnly}));
         }
         case 'trash':
           record(b,['action','library']);

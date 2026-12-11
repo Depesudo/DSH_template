@@ -6,6 +6,7 @@ import {defaultPaths} from './paths.js';
 import {office,officeFormats} from './office.js';
 import {fillPdf} from './pdf.js';
 import {buildQuality} from './quality.js';
+import {validateDerivePolicy,validateEdits} from './derive.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor,advancedTypes} from './analysis.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
@@ -71,12 +72,21 @@ export function render(text,values) {
 export async function generate(config,args) {
   const {source,output}=await roots(config); const {item,bytes,sha256}=await load(source,args.id);
   if(args.sha256!==sha256 || (item.registered&&args.version!==item.version)) throw Error('模板版本发生变化或缺少注册版本号，请重新读取并确认');
-  let result=bytes,renderer,fieldCount=0;
-  const mode=args.values===undefined?'copy':'fill';
-  if(mode==='fill'){
+  let result=bytes,renderer,fieldCount=0,fontStatus;
+  const mode=args.mode??(args.values===undefined?'copy':'fill');
+  if(!['copy','fill','derive'].includes(mode)||mode==='copy'&&(args.values!==undefined||args.edits!==undefined)||mode==='fill'&&(args.values===undefined||args.edits!==undefined)||mode==='derive'&&(args.values!==undefined||args.edits===undefined))throw Error('生成模式与参数不匹配');
+  if(mode==='derive'){
+    if(!item.registered||item.format!=='docx'||!item.derivePolicy?.regions?.length)throw Error('仅管理员审核发布了派生区域的 DOCX 模板支持 derive');
+    const report=await analyzeBytes(config,item.format,bytes),defs=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);
+    const policy=validateDerivePolicy(report,item.derivePolicy,defs),edits=validateEdits(policy,args.edits);
+    const generated=await office(config,item.format,bytes,undefined,{edits,returnReport:true});
+    result=generated.bytes;renderer=generated.report;fieldCount=edits.length;fontStatus={requiredFonts:report.requiredFonts??[],fontDetection:report.fontDetection};
+  }else if(mode==='fill'){
     let values=args.values,bindings,fieldTypes;
+    const report=item.fieldDefinitions!==undefined||item.format==='docx'?await analyzeBytes(config,item.format,bytes):undefined;
+    if(report?.styleProfile)fontStatus={requiredFonts:report.requiredFonts??[],fontDetection:report.fontDetection};
     if(item.fieldDefinitions!==undefined){
-      const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);
+      const defs=validateDefinitions(report,item.fieldDefinitions);
       if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');
       values=valuesFor(defs,values);bindings=bindingsFor(defs);
       fieldTypes=Object.fromEntries(defs.filter(d=>advancedTypes.has(d.type)).map(d=>[d.key,d.type]));
@@ -94,7 +104,7 @@ export async function generate(config,args) {
     }else throw Error('不支持的文档格式');
   }
   // No output directory or report exists for an unsuccessful render.
-  const quality=buildQuality({item,source:bytes,output:result,templateSha:sha256,mode,fieldCount,renderer});
+  const quality=buildQuality({item,source:bytes,output:result,templateSha:sha256,mode,fieldCount,renderer,fontStatus});
   const dir=await mkdtemp(join(output,'task-')),path=join(dir,item.name),qualityPath=join(dir,'quality-report.json');
   try{
     await writeFile(path,result,{flag:'wx'});
@@ -102,13 +112,17 @@ export async function generate(config,args) {
     if(hash(await readFile(path))!==quality.output_sha256)throw Error('输出写入校验失败');
     if(JSON.parse(await readFile(qualityPath,'utf8')).output_sha256!==quality.output_sha256)throw Error('质量报告写入校验失败');
   }catch(e){await rm(dir,{recursive:true,force:true});throw e;}
-  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode,output_sha256:quality.output_sha256,quality_path:qualityPath,quality_status:quality.status,quality_warnings:quality.warnings,visual_review_required:quality.visual_review_required};
+  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode,output_sha256:quality.output_sha256,quality_path:qualityPath,quality_status:quality.status,quality_warnings:quality.warnings,visual_review_required:quality.visual_review_required,...(fontStatus??{})};
 }
 
-export async function analyzeTemplate(config,id){const {item,bytes}=await load((await roots(config)).source,id);const report=await analyzeBytes(config,item.format,bytes);const definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);return {...report,id:item.id,version:item.version??null,fieldDefinitions:definitions};}
+export async function analyzeTemplate(config,id){const {item,bytes}=await load((await roots(config)).source,id);const report=await analyzeBytes(config,item.format,bytes);const definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);return {...report,id:item.id,version:item.version??null,fieldDefinitions:definitions,...(item.derivePolicy?{derivePolicy:validateDerivePolicy(report,item.derivePolicy,definitions)}:{})};}
 export async function detail(config,id){
- const {item,bytes,sha256}=await load((await roots(config)).source,id);let keys=[],modes=['copy'],warning,definitions=[];
- try{const report=await analyzeBytes(config,item.format,bytes);definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);keys=definitions.map(d=>d.key);if(keys.length&&!(item.fieldDefinitions===undefined&&Object.keys(report.mediaFields??{}).length))modes.push('fill');else if(keys.length)warning='PPT 图片或图表标记须先审核发布';}
+ const {item,bytes,sha256}=await load((await roots(config)).source,id);let keys=[],modes=['copy'],warning,definitions=[],layout,policy;
+ try{const report=await analyzeBytes(config,item.format,bytes);definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);keys=definitions.map(d=>d.key);if(keys.length&&!(item.fieldDefinitions===undefined&&Object.keys(report.mediaFields??{}).length))modes.push('fill');else if(keys.length)warning='PPT 图片或图表标记须先审核发布';
+ if(report.styleProfile)layout={styleSummary:{schema:report.styleProfile.schema,coordinates:report.styleProfile.coordinates,sections:report.styleProfile.sections.map(s=>({widthPt:s.widthPt,heightPt:s.heightPt,orientation:s.orientation})),truncated:report.styleProfile.truncated},requiredFonts:report.requiredFonts??[],fontDetection:report.fontDetection};
+ if(item.derivePolicy){policy=validateDerivePolicy(report,item.derivePolicy,definitions);if(policy.regions.length)modes.push('derive');}
+ }
  catch(e){warning=e.message;}
- return {...item,sha256,fields:keys,fieldDefinitions:definitions,modes,...(warning?{warning}:{})};
+ const {derivePolicy:storedPolicy,...publicItem}=item;
+ return {...publicItem,sha256,fields:keys,fieldDefinitions:definitions,modes,...(layout??{}),...(policy?{derivePolicy:policy}:{}),...(warning?{warning}:{})};
 }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-template-center",
-  "version": "0.3.0-alpha.5",
+  "version": "0.4.0-alpha.1",
   "description": "企业模板中心：本地管理、解析和批量更新模板，由智能体生成标准文档。",
   "type": "module",
   "main": "./index.js",

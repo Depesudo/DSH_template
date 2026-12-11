@@ -928,6 +928,264 @@ def verify_rendered_archive(source,output,fmt,replacements,extras,field_types,fi
         return {'kind':'ooxml','status':'structural_pass','field_count':field_count,'parts':len(actual),'unchanged_parts':unchanged,'modified_parts':modified,'added_parts':added,'checked_xml_parts':xml_checked,'checked_new_relationships':relationships,'formula_definitions_preserved':formula_count+embedded_formula_count,'recalculation_requested':fmt=='xlsx' and any(v in NATIVE_TYPES for v in field_types.values()),'layout_warnings':layout}
 
 
+# M1: declared Word formatting and bounded, reviewed text-only derivation.
+# Geometry must be measured by a renderer; OOXML declarations are not page
+# coordinates. Preserve unknowns rather than infer a measured visual result.
+MAIN_WORD='word/document.xml'
+DERIVE_LIMIT=80
+
+
+def word_properties(node):
+    if node is None:return {}
+    out={}
+    for e in elements(node,W)[:80]:
+        attrs={a.localName:a.value[:160] for a in (e.attributes.item(j) for j in range(e.attributes.length)) if a.namespaceURI==W}
+        if e.localName in ('rFonts','sz','szCs','b','bCs','i','iCs','color','spacing','w','rStyle','pStyle','jc','ind','outlineLvl','keepNext','keepLines','pageBreakBefore','numPr','vertAlign','shd','pgSz','pgMar','cols','type','docGrid','tblW','tcW','vAlign','tblLayout'):
+            out[e.localName]=attrs
+        if e.localName in ('pBdr','tblBorders','tcBorders','tabs','numPr'):
+            out[e.localName]=[{'kind':x.localName,**{a.localName:a.value[:160] for a in (x.attributes.item(j) for j in range(x.attributes.length)) if a.namespaceURI==W}} for x in elements(e,W)[:24]]
+    return out
+
+
+def first_child(node,ns,tag):
+    if node is None:return None
+    a=elements(node,ns,tag)
+    return a[0] if len(a)==1 else None
+
+
+def merge_properties(*layers):
+    result={}
+    for layer in layers:
+        for k,v in layer.items():
+            # Font attributes can be inherited by script, other properties
+            # may represent whole values. This is an estimate, not a layout engine.
+            if k=='rFonts' and isinstance(v,dict):
+                prior=dict(result.get(k,{}))
+                for a,value in v.items():
+                    prior[a]=value
+                    pairs={'ascii':'asciiTheme','hAnsi':'hAnsiTheme','eastAsia':'eastAsiaTheme','cs':'cstheme','asciiTheme':'ascii','hAnsiTheme':'hAnsi','eastAsiaTheme':'eastAsia','cstheme':'cs'}
+                    if a in pairs:prior.pop(pairs[a],None)
+                result[k]=prior
+            else:result[k]=v
+    return result
+
+
+def word_styles(z,names):
+    if 'word/styles.xml' not in names:return {},{},{}
+    doc=safe_xml(bounded_part(z,'word/styles.xml'))
+    root=doc.documentElement
+    if root.namespaceURI!=W or root.localName!='styles':return {},{},{}
+    defaults=first_child(root,W,'docDefaults')
+    dp=word_properties(first_child(first_child(defaults,W,'pPrDefault'),W,'pPr'))
+    dr=word_properties(first_child(first_child(defaults,W,'rPrDefault'),W,'rPr'))
+    styles={}
+    for st in elements(root,W,'style')[:1000]:
+        sid=st.getAttributeNS(W,'styleId')
+        if not sid or sid in styles:continue
+        base=first_child(st,W,'basedOn');name=first_child(st,W,'name')
+        styles[sid]={'type':st.getAttributeNS(W,'type'),'default':st.getAttributeNS(W,'default') in ('1','true'),
+            'basedOn':base.getAttributeNS(W,'val') if base else '',
+            'name':name.getAttributeNS(W,'val')[:120] if name else sid[:120],
+            'p':word_properties(first_child(st,W,'pPr')),'r':word_properties(first_child(st,W,'rPr'))}
+    return styles,dp,dr
+
+
+def style_layers(styles,sid,kind):
+    chain=[];seen=set()
+    while sid and sid in styles and len(chain)<24 and sid not in seen:
+        seen.add(sid);st=styles[sid]
+        if st['type']!=kind:break
+        chain.append(st);sid=st['basedOn']
+    return list(reversed(chain)),bool(sid)
+
+
+def theme_font_map(z,names):
+    if 'word/theme/theme1.xml' not in names:return {}
+    doc=safe_xml(bounded_part(z,'word/theme/theme1.xml'));out={}
+    for prefix,tag in (('major','majorFont'),('minor','minorFont')):
+        fonts=doc.getElementsByTagNameNS(A,tag)
+        if len(fonts)!=1:continue
+        for suffix,child in (('Ascii','latin'),('HAnsi','latin'),('EastAsia','ea'),('Bidi','cs')):
+            e=first_child(fonts[0],A,child)
+            if e is not None and e.getAttribute('typeface'):
+                out[prefix+suffix]=e.getAttribute('typeface')[:120]
+    return out
+
+
+def font_names(props,theme):
+    fonts=props.get('rFonts',{});out=set();unknown=False
+    for key in ('ascii','hAnsi','eastAsia','cs'):
+        value=fonts.get(key)
+        if value:out.add(value[:120])
+    for key in ('asciiTheme','hAnsiTheme','eastAsiaTheme','cstheme','csTheme'):
+        if key in fonts:
+            value=theme.get(fonts[key])
+            if value:out.add(value)
+            else:unknown=True
+    return out,unknown
+
+
+def word_protected(z,names):
+    if 'word/settings.xml' not in names:return False
+    doc=safe_xml(bounded_part(z,'word/settings.xml'))
+    return bool(doc.getElementsByTagNameNS(W,'documentProtection') or doc.getElementsByTagNameNS(W,'writeProtection'))
+
+
+def editable_word_paragraph(p):
+    if not word_plain_paragraph(p) or p.getElementsByTagNameNS(W,'sectPr'):return False
+    if any(e.localName.endswith('Change') for e in p.getElementsByTagNameNS(W,'*')):return False
+    parent=p.parentNode
+    if parent.namespaceURI!=W:return False
+    if parent.localName=='tc':
+        cell=parent;row=cell.parentNode;tbl=row.parentNode
+        if row.namespaceURI!=W or row.localName!='tr' or tbl.namespaceURI!=W or tbl.localName!='tbl' or tbl.parentNode.namespaceURI!=W or tbl.parentNode.localName!='body':return False
+        if not simple_word_cell(cell):return False
+    elif parent.localName!='body':return False
+    ts=[t for r in elements(p,W,'r') for t in elements(r,W,'t')]
+    if not ts:return False
+    text=plain(p,W)
+    if not text.strip() or len(text)>10000 or PAT.search(text) or any(ord(c)<32 for c in text):return False
+    # Whole-paragraph replacement must not flatten mixed formatting.
+    # Empty runs remain unchanged; non-empty text runs must agree exactly.
+    run_styles=set()
+    for run in elements(p,W,'r'):
+        if not plain(run,W):continue
+        rp=first_child(run,W,'rPr')
+        run_styles.add(rp.toxml() if rp is not None else '')
+    return len(run_styles)==1
+
+
+def word_region(p,index):
+    text=plain(p,W)
+    return {'location':MAIN_WORD+'#paragraph:'+str(index+1),'sourceSha256':hashlib.sha256(text.encode('utf-8')).hexdigest(),
+            'text':text[:240],'text_length':len(text),'preview_truncated':len(text)>240}
+
+
+def word_derive_candidates(z,names,doc):
+    if word_protected(z,names):return [],False
+    out=[];limited=False
+    for i,p in enumerate(doc.getElementsByTagNameNS(W,'p')):
+        if not editable_word_paragraph(p):continue
+        if len(out)>=DERIVE_LIMIT:limited=True;break
+        out.append(word_region(p,i))
+    return out,limited
+
+
+def points(value,scale=20):
+    try:
+        n=int(value)
+        return n/scale if abs(n)<=10000000 else None
+    except (ValueError,TypeError):return None
+
+
+def word_style_profile(z,names):
+    styles,dp,dr=word_styles(z,names);theme=theme_font_map(z,names)
+    default_p=next((k for k,v in styles.items() if v['type']=='paragraph' and v['default']),'')
+    default_r=next((k for k,v in styles.items() if v['type']=='character' and v['default']),'')
+    profile={'schema':1,'format':'docx','coordinates':'not_measured','units':'pt','style_resolution':'limited_inheritance_estimate','sections':[],'blocks':[],'tables':[],'fonts':[],'truncated':False,'unresolved_fonts':False,'warnings':['OOXML declarations and limited style inheritance only; theme script fallback, style toggles, table conditional styles and actual rendering may differ.']}
+    required=set();font_scan=0;main=None
+    for name in sorted(n for n in names if re.fullmatch(r'word/(document|header\d+|footer\d+)\.xml',n)):
+        doc=safe_xml(bounded_part(z,name))
+        if name==MAIN_WORD:
+            main=doc
+            for sec in doc.getElementsByTagNameNS(W,'sectPr'):
+                if len(profile['sections'])>=32:profile['truncated']=True;break
+                attrs=word_properties(sec);size=attrs.get('pgSz',{});margins=attrs.get('pgMar',{})
+                profile['sections'].append({'widthPt':points(size.get('w')),'heightPt':points(size.get('h')),'orientation':size.get('orient'),
+                  'marginsPt':{k:points(margins.get(k)) for k in ('top','bottom','left','right','header','footer','gutter')},'declared':attrs})
+        for i,p in enumerate(doc.getElementsByTagNameNS(W,'p')):
+            pp=word_properties(first_child(p,W,'pPr'))
+            sid=pp.get('pStyle',{}).get('val',default_p)
+            chain,unknown=style_layers(styles,sid,'paragraph')
+            inherited_p=merge_properties(dp,*(st['p'] for st in chain))
+            inherited_r=merge_properties(dr,*(st['r'] for st in chain),word_properties(first_child(first_child(p,W,'pPr'),W,'rPr')))
+            rlist=[]
+            for run in elements(p,W,'r'):
+                if not plain(run,W):continue
+                rp=word_properties(first_child(run,W,'rPr'))
+                rc,ru=style_layers(styles,rp.get('rStyle',{}).get('val',default_r),'character')
+                resolved=merge_properties(inherited_r,*(st['r'] for st in rc),rp)
+                font_scan+=1
+                if font_scan<=10000:
+                    fonts,unknown_font=font_names(resolved,theme)
+                    required.update(fonts)
+                    if unknown_font or unknown or ru or not fonts:profile['unresolved_fonts']=True
+                else:profile['truncated']=True;profile['unresolved_fonts']=True
+                if len(rlist)<8:rlist.append({'declared':rp,'estimated':resolved,'sizePt':points(resolved.get('sz',{}).get('val'),2),'text_length':len(plain(run,W))})
+                else:profile['truncated']=True
+            if not plain(p,W).strip():continue
+            if len(profile['blocks'])<80:
+                profile['blocks'].append({'location':name+'#paragraph:'+str(i+1),'kind':'paragraph','styleId':sid[:120],'styleName':styles.get(sid,{}).get('name',sid)[:120],
+                    'declared':pp,'estimated':merge_properties(inherited_p,pp),'runs':rlist,'geometry':None})
+            else:profile['truncated']=True
+        for i,tbl in enumerate(doc.getElementsByTagNameNS(W,'tbl')):
+            if len(profile['tables'])>=24:profile['truncated']=True;break
+            profile['tables'].append({'location':name+'#table:'+str(i+1),'declared':word_properties(first_child(tbl,W,'tblPr')),
+              'rows':len(elements(tbl,W,'tr')),'gridWidthsPt':[points(e.getAttributeNS(W,'w')) for e in elements(first_child(tbl,W,'tblGrid'),W,'gridCol')[:24]] if first_child(tbl,W,'tblGrid') is not None else []})
+    if len(required)>100:profile['truncated']=True;profile['unresolved_fonts']=True
+    profile['fonts']=sorted(required)[:100]
+    # Bound preview independently of the registry. Never store full profiles
+    # in version metadata. Keep sections and font summary before block details.
+    while len(json.dumps(profile,ensure_ascii=False,separators=(',',':')).encode('utf-8'))>64*1024:
+        profile['truncated']=True
+        if profile['blocks']:profile['blocks'].pop()
+        elif profile['tables']:profile['tables'].pop()
+        elif len(profile['sections'])>1:profile['sections'].pop()
+        else:raise ValueError('Word style profile exceeds limit')
+    regions,limited=word_derive_candidates(z,names,main) if main is not None else ([],False)
+    return profile,regions,limited
+
+
+def derive_docx(data,edits):
+    if not isinstance(edits,list) or not 1<=len(edits)<=DERIVE_LIMIT:raise ValueError('Derive requires 1-80 reviewed regions')
+    if process('docx',data):raise ValueError('Derive cannot bypass existing placeholder fields')
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names=z.namelist()
+        if word_protected(z,names):raise ValueError('Protected Word document cannot be derived')
+        raw=bounded_part(z,MAIN_WORD);doc=safe_xml(raw)
+        paragraphs=list(doc.getElementsByTagNameNS(W,'p'))
+        candidates,limited=word_derive_candidates(z,names,doc)
+        allowed={c['location']:c for c in candidates};used=set();expected={};same=0
+        for edit in edits:
+            if not isinstance(edit,dict) or set(edit)!= {'location','sourceSha256','text'}:raise ValueError('Invalid derive edit')
+            loc=edit['location'];value=edit['text']
+            if not isinstance(loc,str) or loc not in allowed or loc in used or edit['sourceSha256']!=allowed[loc]['sourceSha256']:raise ValueError('Derive location or source text changed')
+            if not isinstance(value,str) or not value.strip() or len(value)>10000 or any(ord(c)<32 for c in value) or PAT.search(value):raise ValueError('Derive replacement requires nonempty plain paragraph text, without control characters or template markers')
+            if sum(len(v) for v in expected.values())+len(value)>200000:raise ValueError('Derive text exceeds limit')
+            idx=int(loc.rsplit(':',1)[1])-1;p=paragraphs[idx];old=plain(p,W)
+            if old==value:same+=1
+            ts=[t for r in elements(p,W,'r') for t in elements(r,W,'t')]
+            first=next(t for t in ts if text_value(t))
+            for t in ts:
+                if t is first:set_text(doc,t,value)
+                elif text_value(t):set_text(doc,t,'')
+            expected[idx]=value;used.add(loc)
+        rendered=doc.toxml(encoding='UTF-8')
+        if len(rendered)>10*1024*1024:raise ValueError('Derived XML exceeds limit')
+        # Independent readback, compare all markup except the text and
+        # xml:space attributes of the approved text nodes. No section,
+        # paragraph/run properties, relationships, or non-target nodes change.
+        original=safe_xml(raw);after=safe_xml(rendered)
+        before_ps=list(original.getElementsByTagNameNS(W,'p'));after_ps=list(after.getElementsByTagNameNS(W,'p'))
+        if len(before_ps)!=len(after_ps):raise ValueError('Derive paragraph count changed')
+        for idx,value in expected.items():
+            if plain(after_ps[idx],W)!=value:raise ValueError('Derive text readback failed')
+            for p in (before_ps[idx],after_ps[idx]):
+                for t in [t for r in elements(p,W,'r') for t in elements(r,W,'t')]:
+                    while t.firstChild:t.removeChild(t.firstChild)
+                    if t.hasAttributeNS(XML,'space'):t.removeAttributeNS(XML,'space')
+        if original.toxml()!=after.toxml():raise ValueError('Derive changed protected Word markup')
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,'w') as dest:
+            dest.comment=z.comment
+            for info in z.infolist():dest.writestr(copy.copy(info),rendered if info.filename==MAIN_WORD else z.read(info))
+        result=out.getvalue()
+        if len(result)>25*1024*1024:raise ValueError('Derived package exceeds limit')
+        report=verify_rendered_archive(z,result,'docx',{MAIN_WORD:rendered},{},{},len(expected))
+        report.update({'derive':True,'protected_markup_preserved':True,'approved_regions':len(expected),'retained_source_regions':same})
+        return result,report
+
+
 def process(fmt, data, values=None, analysis=False, bindings=None, field_types=None, quality=False):
     if quality and (values is None or analysis):raise ValueError('Quality report requires fill mode')
     field_types={} if field_types is None else field_types
@@ -1016,7 +1274,11 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         if set(bindings)!=used or not set(bindings).issubset(c['id'] for c in candidates) or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
         if analysis:
             if len(found)>200: raise ValueError('Too many template fields (maximum 200)')
-            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'slideFields':slide_fields,'mediaFields':markers,'layoutWarnings':layout_warnings,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
+            result={'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'slideFields':slide_fields,'mediaFields':markers,'layoutWarnings':layout_warnings,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
+            if fmt=='docx':
+                profile,regions,limited=word_style_profile(z,names)
+                result.update({'styleProfile':profile,'deriveCandidates':regions if not found else [],'derive_preview_limited':limited,'derive_protected':word_protected(z,names)})
+            return result
         if values is None:
             return sorted(found)
         if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>(1400000 if field_types.get(k)=='pptx_image' else 100000) for k,v in values.items()):
@@ -1036,7 +1298,10 @@ def main():
     req=json.loads(sys.stdin.buffer.readline(5*1024*1024))
     data=sys.stdin.buffer.read(25*1024*1024+1)
     if len(data)>25*1024*1024: raise ValueError('Input too large')
-    result=process(req['format'],data,req.get('values'),req.get('analysis',False),req.get('bindings'),req.get('fieldTypes'),req.get('quality',False))
+    if 'edits' in req:
+        if req['format']!='docx' or any(k in req for k in ('values','bindings','fieldTypes','analysis')) or req.get('quality') is not True:raise ValueError('Invalid derive request')
+        result=derive_docx(data,req['edits'])
+    else:result=process(req['format'],data,req.get('values'),req.get('analysis',False),req.get('bindings'),req.get('fieldTypes'),req.get('quality',False))
     if isinstance(result,tuple):
         payload,report=result;header=json.dumps(report,separators=(',',':')).encode('utf-8')
         if len(header)>128*1024:raise ValueError('Quality report exceeds limit')

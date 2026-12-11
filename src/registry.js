@@ -2,6 +2,7 @@ import {mkdir,realpath,lstat,readFile,writeFile,rename,rm} from 'node:fs/promise
 import {join,extname,basename} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {normalizeDefinitions} from './analysis.js';
+import {normalizeDerivePolicy} from './derive.js';
 export const digest=b=>createHash('sha256').update(b).digest('hex');
 const formats=new Set(['docx','xlsx','pptx','pdf','md','txt']);
 const limit=25*1024*1024;
@@ -21,10 +22,11 @@ async function mutate(source,fn){const dir=await state(source),lock=join(dir,'wr
 function record(r,id,{deleted=false}={}){if(typeof id!=='string'||!idPattern.test(id))throw Error('注册模板ID无效');const x=(deleted?r.trash:r.records).find(x=>x.id===id);if(!x)throw Error(deleted?'回收站模板不存在':'注册模板不存在或已删除');return x;}
 function latest(x){return x.versions.at(-1);}
 function item(x,v=latest(x)){return {id:x.id,...v.meta,relativePath:v.meta.category+'/'+v.meta.name,size:v.size,sha256:v.sha256,version:v.version,registered:true,publishedAt:v.publishedAt};}
+function listedItem(x,v=latest(x)){const {derivePolicy,...rest}=item(x,v);return {...rest,...(derivePolicy?.regions?.length?{deriveRegionCount:derivePolicy.regions.length}:{})};}
 function version(x,meta,sha256,size,note){if(x.versions.length>=100)throw Error('版本数达到100，请管理员归档');const v={version:x.versions.length+1,meta,sha256,size,publishedAt:new Date().toISOString(),note:text(note??'',300)};x.versions.push(v);return item(x,v);}
-export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>item(x));}
+export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>listedItem(x));}
 export const registrationKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
-export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDefinitions,uniqueNew=false}){
+export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDefinitions,derivePolicy,uniqueNew=false}){
  const m=metadata(meta);if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>limit)throw Error('上传大小须为1字节至25MiB');
  return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');if(uniqueNew&&r.records.some(row=>{const old=latest(row).meta;return registrationKey(old.category,old.name)===registrationKey(m.category,m.name);}))throw Error('同分类下已有同名注册模板，请改名、调整分类或使用批量替换');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
  const sha=digest(bytes);
@@ -33,10 +35,19 @@ export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDe
    if(latest(x).sha256!==sha)throw Error('已配置字段的模板必须在插件详情页重新解析并确认后更新');
    m.fieldDefinitions=latest(x).meta.fieldDefinitions;
  }
+ if(derivePolicy!==undefined){
+   const policy=normalizeDerivePolicy(derivePolicy,sha);
+   if(m.format!=='docx'||policy.regions.length&&(m.fieldDefinitions??[]).length)throw Error('派生策略与模板格式或填充字段冲突');
+   if(policy.regions.length)m.derivePolicy=policy;
+ }else if(id&&latest(x).meta.derivePolicy){
+   if(latest(x).sha256!==sha)throw Error('已审核派生区域的模板替换文件必须重新审核');
+   if((m.fieldDefinitions??[]).length)throw Error('派生策略与填充字段冲突，请重新审核');
+   m.derivePolicy=normalizeDerivePolicy(latest(x).meta.derivePolicy,sha);
+ }
  const objects=await checkedDir(join(dir,'objects')),p=join(objects,sha);try{await object(dir,{sha256:sha,size:bytes.length});}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(objects,'tmp-'+randomUUID());try{await writeFile(tmp,bytes,{flag:'wx',mode:0o600});await rename(tmp,p);}finally{await rm(tmp,{force:true});}}
  return version(x,m,sha,bytes.length,note);});
 }
-export async function history(source,id){const dir=await state(source),x=record(await readState(dir),id);return x.versions.map(v=>({...item(x,v),note:v.note})).reverse();}
+export async function history(source,id){const dir=await state(source),x=record(await readState(dir),id);return x.versions.map(v=>({...listedItem(x,v),note:v.note})).reverse();}
 async function object(dir,v){if(!hex.test(v.sha256)||v.size>limit)throw Error('资源标识异常');const p=join(dir,'objects',v.sha256),s=await lstat(p);if(!s.isFile()||s.size!==v.size||s.size>limit||await realpath(p)!==p)throw Error('资源文件异常');const bytes=await readFile(p);if(digest(bytes)!==v.sha256)throw Error('资源校验失败');return bytes;}
 export async function registeredLoad(source,id){const dir=await state(source),x=record(await readState(dir),id),v=latest(x);return {item:item(x,v),bytes:await object(dir,v),sha256:v.sha256};}
 export async function rollback(source,{id,targetVersion,expectedVersion}){return mutate(source,async(r,dir)=>{const x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');const v=x.versions.find(v=>v.version===targetVersion);if(!v)throw Error('历史版本不存在');await object(dir,v);return version(x,v.meta,v.sha256,v.size,'回滚至版本 '+targetVersion);});}
