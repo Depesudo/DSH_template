@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -46,10 +47,27 @@ def tag_sha():
     return refs.get(f"refs/tags/{TAG}^{{}}", refs.get(f"refs/tags/{TAG}"))
 
 def matching_release():
-    rows = api(f"{ENDPOINT}/releases?per_page=100")
-    found = [x for x in rows if x["tag_name"] == TAG]
+    # Drafts are not reliably visible through the tag endpoint. Match the
+    # exact tag in the authenticated release collection, across all pages.
+    rows = json.loads(subprocess.check_output(
+        ["gh", "api", "--paginate", "--slurp", f"{ENDPOINT}/releases?per_page=100"], text=True))
+    found = [x for page in rows for x in page if x["tag_name"] == TAG]
     require(len(found) <= 1, "Ambiguous existing release")
     return found[0] if found else None
+
+def await_release(release_id):
+    # The create response is authoritative for the ID; subsequent reads
+    # may briefly lag. Never create another draft on a read failure.
+    for attempt in range(6):
+        try:
+            rel = api(f"{ENDPOINT}/releases/{release_id}")
+            if rel["tag_name"] == TAG and rel["prerelease"]:
+                return rel
+        except subprocess.CalledProcessError:
+            pass
+        if attempt < 5:
+            time.sleep(2 ** attempt)
+    raise RuntimeError("Release ID not visible in expected prerelease state")
 
 def verify_assets(rel, local, scratch, allow_missing=False):
     assets = api(f"{ENDPOINT}/releases/{rel['id']}/assets?per_page=100")
@@ -138,21 +156,29 @@ def main():
         require(tag_sha() == SOURCE, "Tag verification failed")
         print("TAG VERIFIED", TAG, SOURCE, flush=True)
 
-        rel = matching_release()
-        if rel is None:
-            gh("release", "create", TAG, "--repo", REPO, "--verify-tag", "--draft",
-               "--prerelease", "--title", f"DSH Template Center {M['version']}",
-               "--notes-file", str(RELEASE / "RELEASE-NOTES.md"))
-            rel = matching_release()
-        require(rel is not None and rel["prerelease"], "Unexpected release state")
+        # Recover the already-created M1 draft by verified ID. No duplicate
+        # release creation is needed for this version-specific publisher.
+        rel = await_release(477875374)
+        require(rel["id"] == 477875374 and rel["tag_name"] == TAG and rel["prerelease"],
+                "Unexpected release identity or state")
+        require(rel["name"] == f"DSH Template Center {M['version']}", "Unexpected release title")
+        listed = matching_release()
+        require(listed is None or listed["id"] == rel["id"], "Conflicting release ID")
         # Resuming a draft is safe; never overwrite a differing existing asset.
         missing = verify_assets(rel, local, scratch, allow_missing=rel["draft"])
         if rel["draft"]:
             if missing:
-                gh("release", "upload", TAG, *[str(local[name]) for name in sorted(missing)],
-                   "--repo", REPO)
+                # Upload by the verified draft ID, not a tag-based CLI lookup.
+                upload_url = rel["upload_url"].split("{", 1)[0]
+                require(upload_url == f"https://uploads.github.com/{ENDPOINT}/releases/{rel['id']}/assets",
+                        "Unexpected upload endpoint")
+                from urllib.parse import quote
+                for name in sorted(missing):
+                    gh("api", "--method", "POST", "-H", "Content-Type: application/octet-stream",
+                       "--input", str(local[name]), upload_url + "?name=" + quote(name, safe=""))
             verify_assets(rel, local, scratch)
-            gh("release", "edit", TAG, "--repo", REPO, "--draft=false", "--prerelease=true")
+            gh("api", "--method", "PATCH", f"{ENDPOINT}/releases/{rel['id']}",
+               "-F", "draft=false", "-F", "prerelease=true")
         final = api(f"{ENDPOINT}/releases/{rel['id']}")
         require(not final["draft"] and final["prerelease"] and final["tag_name"] == TAG, "Release not published")
         verify_assets(final, local, scratch)
