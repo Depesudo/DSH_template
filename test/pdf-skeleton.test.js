@@ -5,7 +5,7 @@ import {resolvePython} from '../src/runtime.js';
 import {fileURLToPath} from 'node:url';
 
 test('M2 bounded PDF preview, reviewed skeleton and rejection contracts', async()=>{
- const runtime=await resolvePython({});
+ const runtime=await resolvePython({pythonPath:process.env.TEST_PYTHON_PATH??''});
  assert(runtime.ready, runtime.reason);
  const path=fileURLToPath(new URL('../src/pdf_skeleton.py',import.meta.url));
  const source=String.raw`
