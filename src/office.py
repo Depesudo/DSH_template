@@ -1,5 +1,5 @@
 """Restricted OOXML text replacement, Python standard library only."""
-import datetime, decimal, io, json, posixpath, re, sys, zipfile
+import base64, datetime, decimal, hashlib, io, json, posixpath, re, struct, sys, unicodedata, zipfile, zlib
 from collections import Counter
 from xml.dom import minidom, Node
 
@@ -286,7 +286,8 @@ def describe_part(name, data, spec, shared, bindings, display_name=''):
 # Explicit advanced definitions are opt-in. Old number/date fields continue
 # to use strings; the source document is never converted in place.
 NATIVE_TYPES={'xlsx_number','xlsx_date','xlsx_boolean'}
-ADVANCED_TYPES=NATIVE_TYPES|{'rows'}
+ADVANCED_TYPES=NATIVE_TYPES|{'rows','slides','pptx_image','pptx_chart'}
+PPT_TYPES={'slides','pptx_image','pptx_chart'}
 KEY=re.compile(r'[A-Za-z_][A-Za-z_0-9]{0,63}')
 
 
@@ -486,18 +487,378 @@ def recalc_book(data):
     return doc.toxml(encoding='UTF-8')
 
 
+# P3: relationship-aware, explicitly marked PPT operations.
+P='http://schemas.openxmlformats.org/presentationml/2006/main'
+R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+PR='http://schemas.openxmlformats.org/package/2006/relationships'
+CT='http://schemas.openxmlformats.org/package/2006/content-types'
+C='http://schemas.openxmlformats.org/drawingml/2006/chart'
+
+
+def bounded_part(z,name,limit=10*1024*1024):
+    if z.getinfo(name).file_size>limit:raise ValueError('OOXML part exceeds limit')
+    return z.read(name)
+
+
+def rels_path(part):
+    return posixpath.join(posixpath.dirname(part),'_rels',posixpath.basename(part)+'.rels')
+
+
+def resolve_part(part,target):
+    if not target or any(ch in target for ch in ('\\','?','#','%')) or re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:',target):return None
+    name=posixpath.normpath(target.lstrip('/') if target.startswith('/') else posixpath.join(posixpath.dirname(part),target))
+    return name if not name.startswith('../') and name not in ('.','..') else None
+
+
+def read_rels(z,part,names):
+    path=rels_path(part)
+    if path not in names:return None,{}
+    doc=safe_xml(bounded_part(z,path));out={}
+    if doc.documentElement.namespaceURI!=PR:raise ValueError('Invalid OOXML relationships')
+    for rel in elements(doc.documentElement,PR,'Relationship'):
+        rid=rel.getAttribute('Id')
+        if not rid or rid in out:raise ValueError('Duplicate OOXML relationship')
+        target=resolve_part(part,rel.getAttribute('Target')) if rel.getAttribute('TargetMode').lower()!='external' else None
+        out[rid]=(rel,rel.getAttribute('Type'),target if target in names else None)
+    return doc,out
+
+
+def allocate_rid(rels):
+    i=1
+    while 'rId'+str(i) in rels:i+=1
+    return 'rId'+str(i)
+
+
+def add_relationship(doc,rels,kind,target):
+    rid=allocate_rid(rels);rel=child_element(doc,doc.documentElement,PR,'Relationship')
+    for k,v in {'Id':rid,'Type':R+'/'+kind,'Target':target}.items():rel.setAttribute(k,v)
+    doc.documentElement.appendChild(rel);rels[rid]=(rel,R+'/'+kind,None)
+    return rid
+
+
+def ppt_presentation(z,names):
+    part='ppt/presentation.xml'
+    if rels_path(part) not in names:return None
+    doc=safe_xml(bounded_part(z,part));root=doc.documentElement
+    if root.namespaceURI!=P or root.localName!='presentation':return None
+    if elements(root,P,'custShowLst') or elements(root,P,'extLst'):return None
+    lists=elements(root,P,'sldIdLst')
+    if len(lists)!=1:return None
+    rel_doc,rels=read_rels(z,part,names)
+    slides={}
+    ids=set()
+    for item in elements(lists[0],P,'sldId'):
+        rid=item.getAttributeNS(R,'id');sid=item.getAttribute('id')
+        rel=rels.get(rid)
+        if not sid.isdigit() or int(sid)<256 or int(sid)>=2**31 or sid in ids or not rel or not rel[1].endswith('/slide') or not rel[2] or not re.fullmatch(r'ppt/slides/slide\d+\.xml',rel[2]) or rel[2] in slides:return None
+        ids.add(sid);slides[rel[2]]=item
+    return doc,rel_doc,rels,slides,ids
+
+
+def simple_repeat_slide(z,name,names,doc):
+    rel_doc,rels=read_rels(z,name,names)
+    if not rel_doc or sum(kind.endswith('/slideLayout') for _,kind,_ in rels.values())!=1:return False
+    for _,kind,target in rels.values():
+        if target is None or not (kind.endswith('/slideLayout') and target.startswith('ppt/slideLayouts/') or kind.endswith('/image') and target.startswith('ppt/media/')):return False
+    if any(doc.getElementsByTagNameNS(P,k) for k in ('timing','oleObj','control','extLst')):return False
+    if doc.getElementsByTagNameNS(C,'chart'):return False
+    return not any(e.getAttribute('descr').startswith(('template-image:','template-chart:')) for e in doc.getElementsByTagNameNS(P,'cNvPr'))
+
+
+def marked_shapes(doc):
+    for shape in doc.getElementsByTagNameNS(P,'pic'):
+        props=elements(shape,P,'nvPicPr')
+        nv=elements(props[0],P,'cNvPr') if len(props)==1 else []
+        if len(nv)==1:
+            m=re.fullmatch(r'template-image:([A-Za-z_][A-Za-z_0-9]{0,63})',nv[0].getAttribute('descr'))
+            if m:
+                blips=shape.getElementsByTagNameNS(A,'blip')
+                if len(blips)!=1 or blips[0].hasAttributeNS(R,'link') or not blips[0].getAttributeNS(R,'embed'):raise ValueError('Image marker must target an embedded picture')
+                yield m[1],'pptx_image',nv[0],blips[0],'embed'
+    for shape in doc.getElementsByTagNameNS(P,'graphicFrame'):
+        props=elements(shape,P,'nvGraphicFramePr')
+        nv=elements(props[0],P,'cNvPr') if len(props)==1 else []
+        if len(nv)==1:
+            m=re.fullmatch(r'template-chart:([A-Za-z_][A-Za-z_0-9]{0,63})',nv[0].getAttribute('descr'))
+            if m:
+                charts=shape.getElementsByTagNameNS(C,'chart')
+                if len(charts)!=1 or not charts[0].getAttributeNS(R,'id'):raise ValueError('Chart marker must target an embedded chart')
+                yield m[1],'pptx_chart',nv[0],charts[0],'id'
+
+
+def inspect_ppt(z,names):
+    presentation=ppt_presentation(z,names)
+    markers={};slide_fields=[]
+    for name in sorted(n for n in names if re.fullmatch(r'ppt/slides/slide\d+\.xml',n)):
+        doc=safe_xml(bounded_part(z,name))
+        marks=list(marked_shapes(doc))
+        if marks:
+            _,rels=read_rels(z,name,names)
+            for key,kind,_,node,attr in marks:
+                target=rels.get(node.getAttributeNS(R,attr))
+                if key in markers or not target or not target[2]:raise ValueError('Duplicate or unresolved PPT media marker')
+                if kind=='pptx_image' and not (target[1].endswith('/image') and re.fullmatch(r'ppt/media/[^/]+\.(?:png|jpe?g)',target[2],re.I)):raise ValueError('Only embedded PNG/JPEG image targets are supported')
+                if kind=='pptx_chart' and not (target[1].endswith('/chart') and re.fullmatch(r'ppt/charts/chart\d+\.xml',target[2])):raise ValueError('Only embedded chart targets are supported')
+                markers[key]={'type':kind,'location':name,'target':target[2]}
+        if presentation and name in presentation[3] and simple_repeat_slide(z,name,names,doc):
+            for p in doc.getElementsByTagNameNS(A,'p'):
+                ts=p.getElementsByTagNameNS(A,'t')
+                if len(ts)!=1:continue
+                m=PAT.fullmatch(text_value(ts[0]))
+                if m and sum(plain(n,A).count(m[0]) for n in doc.getElementsByTagNameNS(A,'p'))==1:
+                    slide_fields.append({'key':m[1],'location':name})
+    return markers,slide_fields[:40]
+
+
+def slide_values(value):
+    try:values=json.loads(value)
+    except (ValueError,TypeError):raise ValueError('Slide repeat field must be a JSON string array') from None
+    if not isinstance(values,list) or not 1<=len(values)<=30 or any(not isinstance(v,str) or len(v)>10000 for v in values):raise ValueError('Slide repeat requires 1-30 text entries')
+    return values
+
+
+def duplicate_slide(z,names,source,key,values,items,replacements,extras):
+    presentation=ppt_presentation(z,names)
+    if not presentation or source not in presentation[3]:raise ValueError('Unsupported presentation slide list')
+    doc,rel_doc,rels,slides,ids=presentation
+    source_doc=safe_xml(bounded_part(z,source))
+    if not simple_repeat_slide(z,source,names,source_doc):raise ValueError('Slide contains unsupported relationships or media markers')
+    ct=safe_xml(bounded_part(z,'[Content_Types].xml'))
+    source_override=[e for e in elements(ct.documentElement,CT,'Override') if e.getAttribute('PartName')=='/'+source]
+    if len(source_override)!=1:raise ValueError('Missing slide content type')
+    item=slides[source];parent=item.parentNode;anchor=item
+    next_id=max(map(int,ids),default=255)+1
+    max_part=max(int(re.fullmatch(r'ppt/slides/slide(\d+)\.xml',n)[1]) for n in names if re.fullmatch(r'ppt/slides/slide\d+\.xml',n))
+    for n,value in enumerate(items):
+        v={**values,key:value}
+        _,rendered=xml_process(bounded_part(z,source),(A,'p','t'),v)
+        if n==0:replacements[source]=rendered;continue
+        max_part+=1;part='ppt/slides/slide'+str(max_part)+'.xml'
+        if part in names or part in extras or rels_path(part) in names or next_id>=2**31:raise ValueError('Slide identifier collision or limit')
+        extras[part]=rendered;extras[rels_path(part)]=bounded_part(z,rels_path(source))
+        rid=add_relationship(rel_doc,rels,'slide',posixpath.relpath(part,'ppt'))
+        entry=item.cloneNode(True);entry.setAttribute('id',str(next_id));next_id+=1
+        # Namespace prefix is inherited from the original slide ID.
+        old=item.getAttributeNodeNS(R,'id')
+        entry.setAttributeNS(R,old.name,rid)
+        parent.insertBefore(entry,anchor.nextSibling);anchor=entry
+        override=source_override[0].cloneNode(True);override.setAttribute('PartName','/'+part);ct.documentElement.appendChild(override)
+    if len(items)>1:
+        replacements['ppt/presentation.xml']=doc.toxml(encoding='UTF-8')
+        replacements[rels_path('ppt/presentation.xml')]=rel_doc.toxml(encoding='UTF-8')
+        replacements['[Content_Types].xml']=ct.toxml(encoding='UTF-8')
+
+
+def image_bytes(value,ext):
+    try:data=base64.b64decode(value,validate=True)
+    except (ValueError,TypeError):raise ValueError('Image must be base64 PNG/JPEG bytes') from None
+    if not 16<=len(data)<=1024*1024:raise ValueError('Image size exceeds 1MiB')
+    if ext=='png':
+        if data[:8]!=b'\x89PNG\r\n\x1a\n':raise ValueError('Image format mismatch')
+        p=8;size=None;ended=False
+        while p+12<=len(data):
+            n=struct.unpack('>I',data[p:p+4])[0];kind=data[p+4:p+8];end=p+12+n
+            if end>len(data) or zlib.crc32(data[p+4:end-4])&0xffffffff!=struct.unpack('>I',data[end-4:end])[0]:raise ValueError('Invalid PNG chunk')
+            if p==8:
+                if kind!=b'IHDR' or n!=13:raise ValueError('Invalid PNG header')
+                size=struct.unpack('>II',data[p+8:p+16])
+            if kind==b'IEND':
+                ended=n==0 and end==len(data);break
+            p=end
+        if not ended or not size:raise ValueError('Incomplete PNG')
+    else:
+        if data[:2]!=b'\xff\xd8' or data[-2:]!=b'\xff\xd9':raise ValueError('Image format mismatch')
+        p=2;size=None
+        while p+4<=len(data):
+            if data[p]!=255:break
+            while p<len(data) and data[p]==255:p+=1
+            if p>=len(data):break
+            marker=data[p];p+=1
+            if marker==0xda:break
+            if marker in (0xd8,0xd9,0x01) or 0xd0<=marker<=0xd7:continue
+            if p+2>len(data):break
+            n=struct.unpack('>H',data[p:p+2])[0]
+            if n<2 or p+n>len(data):break
+            if marker in (0xc0,0xc1,0xc2) and n>=8:
+                h,w=struct.unpack('>HH',data[p+3:p+7]);size=(w,h)
+            p+=n
+        if not size:raise ValueError('Unsupported JPEG header')
+    if not all(1<=v<=4096 for v in size):raise ValueError('Image dimensions exceed 4096 pixels')
+    return data
+
+
+def rel_use_counts(z,names):
+    counts=Counter()
+    for name in names:
+        if not name.endswith('.rels') or '/_rels/' not in name:continue
+        prefix,tail=name.rsplit('/_rels/',1);part=prefix+'/'+tail[:-5]
+        _,rels=read_rels(z,part,names)
+        counts.update(target for _,_,target in rels.values() if target)
+    return counts
+
+
+def col_name(x):
+    out=''
+    while x:x,n=divmod(x-1,26);out=chr(65+n)+out
+    return out
+
+
+def chart_range(text):
+    m=re.fullmatch(r"(?:'((?:[^']|'')+)'|([A-Za-z0-9_. -]+))!\$([A-Z]{1,3})\$([1-9][0-9]{0,6})(?::\$([A-Z]{1,3})\$([1-9][0-9]{0,6}))?",text)
+    if not m:raise ValueError('Unsupported chart cell reference')
+    sheet=(m[1].replace("''","'") if m[1] is not None else m[2]);a=cell_coord(m[3]+m[4]);b=cell_coord((m[5] or m[3])+(m[6] or m[4]))
+    if not a or not b or a[0]>b[0] or a[1]>b[1] or a[0]!=b[0] and a[1]!=b[1] or (b[0]-a[0]+1)*(b[1]-a[1]+1)>200:raise ValueError('Unsupported chart range size')
+    return [(sheet,col_name(c)+str(r)) for r in range(a[1],b[1]+1) for c in range(a[0],b[0]+1)]
+
+
+def one(node,ns,tag):
+    children=elements(node,ns,tag)
+    if len(children)!=1:raise ValueError('Unsupported chart structure: '+tag)
+    return children[0]
+
+
+def chart_series_data(doc,payload):
+    try:data=json.loads(payload,parse_int=decimal.Decimal,parse_float=decimal.Decimal)
+    except (ValueError,TypeError):raise ValueError('Chart data must be JSON') from None
+    if not isinstance(data,dict) or set(data)!= {'categories','series'} or not isinstance(data['categories'],list) or not 1<=len(data['categories'])<=200 or any(not isinstance(v,str) or len(v)>500 for v in data['categories']) or not isinstance(data['series'],list) or not 1<=len(data['series'])<=12:raise ValueError('Invalid chart categories/series')
+    plot=one(one(doc.documentElement,C,'chart'),C,'plotArea')
+    charts=[e for e in elements(plot,C) if e.localName.endswith('Chart')]
+    if len(charts)!=1 or charts[0].localName not in ('barChart','lineChart','pieChart'):raise ValueError('Only simple bar/line/pie charts are supported')
+    series=elements(charts[0],C,'ser')
+    if len(series)!=len(data['series']):raise ValueError('Chart series count must match template')
+    assignments={}
+    def update(ref,kind,values):
+        refs=chart_range(text_value(one(ref,C,'f')))
+        cache=one(ref,C,'numCache' if kind=='n' else 'strCache')
+        pts=elements(cache,C,'pt');count=one(cache,C,'ptCount').getAttribute('val')
+        if not count.isdigit() or int(count)!=len(values) or len(refs)!=len(values) or len(pts)!=len(values) or {pt.getAttribute('idx') for pt in pts}!={str(i) for i in range(len(values))}:raise ValueError('Chart point count must match template')
+        for pt in pts:
+            i=int(pt.getAttribute('idx'));v=values[i]
+            set_text(doc,one(pt,C,'v'),v)
+            assignment=(kind,v)
+            if refs[i] in assignments and assignments[refs[i]]!=assignment:raise ValueError('Conflicting chart cell ranges')
+            assignments[refs[i]]=assignment
+    for ser,item in zip(series,data['series']):
+        if not isinstance(item,dict) or set(item)!= {'name','values'} or not isinstance(item['name'],str) or len(item['name'])>500 or not isinstance(item['values'],list) or len(item['values'])!=len(data['categories']) or any(not isinstance(v,decimal.Decimal) or not v.is_finite() for v in item['values']):raise ValueError('Invalid chart series values')
+        vals=[]
+        for v in item['values']:
+            if v and not -307<=v.adjusted()<=307:raise ValueError('Chart number outside supported range')
+            _,num=native_value('xlsx_number',format(v,'f'));vals.append(num)
+        update(one(one(ser,C,'tx'),C,'strRef'),'s',[item['name']])
+        update(one(one(ser,C,'cat'),C,'strRef'),'s',data['categories'])
+        update(one(one(ser,C,'val'),C,'numRef'),'n',vals)
+    return assignments
+
+
+def update_embedded_workbook(data,assignments):
+    out=io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        infos=z.infolist();names=[i.filename for i in infos]
+        if len(infos)>1000 or len(set(names))!=len(names) or sum(i.file_size for i in infos)>30*1024*1024 or any(i.flag_bits&1 or 'vbaproject' in i.filename.lower() or '_xmlsignatures/' in i.filename.lower() or i.filename.startswith('/') or '\\' in i.filename or '..' in i.filename.split('/') for i in infos):raise ValueError('Unsafe chart workbook')
+        labels=sheet_names(z,names);updated=set();replacements={}
+        for part,sheet in labels.items():
+            targets={ref:(kind,value) for (sh,ref),(kind,value) in assignments.items() if sh==sheet}
+            if not targets:continue
+            doc=safe_xml(bounded_part(z,part));ranges=merged_ranges(doc)
+            if ranges is None:raise ValueError('Invalid chart workbook merge map')
+            for cell in doc.getElementsByTagNameNS(S,'c'):
+                ref=cell.getAttribute('r')
+                if ref not in targets:continue
+                coord=cell_coord(ref)
+                if not coord or any(c1<=coord[0]<=c2 and r1<=coord[1]<=r2 for c1,r1,c2,r2 in ranges) or cell.getElementsByTagNameNS(S,'f') or not only_elements(cell,S,{'v','is'}):raise ValueError('Unsafe chart workbook cell')
+                kind,value=targets[ref]
+                if (sheet,ref) in updated:raise ValueError('Duplicate chart workbook cell')
+                updated.add((sheet,ref))
+                for ch in list(cell.childNodes):
+                    if ch.nodeType==Node.ELEMENT_NODE:cell.removeChild(ch)
+                if kind=='n':
+                    cell.setAttribute('t','n');v=child_element(doc,cell,S,'v');v.appendChild(doc.createTextNode(value));cell.appendChild(v)
+                else:
+                    cell.setAttribute('t','inlineStr');inline=child_element(doc,cell,S,'is');t=child_element(doc,inline,S,'t');inline.appendChild(t);cell.appendChild(inline);set_text(doc,t,value)
+            replacements[part]=doc.toxml(encoding='UTF-8')
+        if updated!=set(assignments):raise ValueError('Chart workbook cell references are incomplete')
+        with zipfile.ZipFile(out,'w') as dest:
+            for i in infos:dest.writestr(i,replacements.get(i.filename,z.read(i)))
+    if len(out.getvalue())>10*1024*1024:raise ValueError('Chart workbook exceeds limit')
+    return out.getvalue()
+
+
+def update_chart(z,names,target,value,counts,replacements):
+    if counts[target]!=1 or target in replacements:raise ValueError('Chart resource is shared or already edited')
+    doc=safe_xml(bounded_part(z,target))
+    external=one(doc.documentElement,C,'externalData')
+    _,rels=read_rels(z,target,names)
+    rel=rels.get(external.getAttributeNS(R,'id'))
+    if not rel or not rel[1].endswith('/package') or not rel[2] or not re.fullmatch(r'ppt/embeddings/[^/]+\.xlsx',rel[2]) or counts[rel[2]]!=1:raise ValueError('Chart must have a unique embedded XLSX workbook')
+    assignments=chart_series_data(doc,value)
+    replacements[rel[2]]=update_embedded_workbook(bounded_part(z,rel[2]),assignments)
+    replacements[target]=doc.toxml(encoding='UTF-8')
+
+
+def update_ppt_media(z,names,markers,values,replacements,extras):
+    if not markers:return
+    counts=rel_use_counts(z,names) if any(m['type']=='pptx_chart' for m in markers.values()) else Counter()
+    for part in sorted(set(m['location'] for m in markers.values())):
+        doc=safe_xml(replacements.get(part,bounded_part(z,part)))
+        rel_doc,rels=read_rels(z,part,names)
+        for key,kind,nv,node,attr in marked_shapes(doc):
+            target=rels[node.getAttributeNS(R,attr)][2]
+            if kind=='pptx_image':
+                ext=target.rsplit('.',1)[1].lower();data=image_bytes(values[key],ext)
+                # Copy-on-write: never change a media object shared by other slides.
+                new='ppt/media/template-'+hashlib.sha256(data).hexdigest()+'.'+ext
+                if new in names:
+                    if bounded_part(z,new,1024*1024)!=data:raise ValueError('Image name collision')
+                else:extras[new]=data
+                rid=add_relationship(rel_doc,rels,'image',posixpath.relpath(new,'ppt/slides'))
+                node.setAttributeNS(R,node.getAttributeNodeNS(R,attr).name,rid)
+            else:
+                if sum(1 for e in doc.getElementsByTagNameNS(C,'chart') if e.getAttributeNS(R,'id')==node.getAttributeNS(R,'id'))!=1:raise ValueError('Chart relationship is reused')
+                update_chart(z,names,target,values[key],counts,replacements)
+            nv.setAttribute('descr','Template '+('image' if kind=='pptx_image' else 'chart')+' '+key)
+        replacements[part]=doc.toxml(encoding='UTF-8')
+        replacements[rels_path(part)]=rel_doc.toxml(encoding='UTF-8')
+
+
+def ppt_layout_warnings(data,name):
+    doc=safe_xml(data);warnings=[]
+    for i,sp in enumerate(doc.getElementsByTagNameNS(P,'sp')):
+        body=elements(sp,P,'txBody')
+        if not body:continue
+        text=plain(body[0],A)
+        if not text.strip():continue
+        props=elements(sp,P,'spPr');xf=elements(props[0],A,'xfrm') if props else [];ext=elements(xf[0],A,'ext') if xf else []
+        if not ext:
+            if len(text)>250:warnings.append({'location':name+'#shape:'+str(i+1),'code':'layout_unknown'})
+            continue
+        try:width=int(ext[0].getAttribute('cx'))/12700;height=int(ext[0].getAttribute('cy'))/12700
+        except ValueError:continue
+        if width<=0 or height<=0:continue
+        sizes=[int(e.getAttribute('sz'))/100 for e in sp.getElementsByTagNameNS(A,'rPr') if e.getAttribute('sz').isdigit() and int(e.getAttribute('sz'))>0]
+        size=max(sizes,default=18)
+        usable=max(1,width-14);needed=0
+        for para in body[0].getElementsByTagNameNS(A,'p'):
+            t=plain(para,A)
+            units=sum(1 if unicodedata.east_asian_width(c) in ('W','F') else .55 for c in t)
+            needed+=max(1,int((units*size+usable-1)//usable))
+        if needed*size*1.2>max(1,height-8)*1.15:warnings.append({'location':name+'#shape:'+str(i+1),'code':'possible_text_overflow'})
+    return warnings[:40]
+
+
 def process(fmt, data, values=None, analysis=False, bindings=None, field_types=None):
     field_types={} if field_types is None else field_types
     if not isinstance(field_types,dict) or any(not isinstance(k,str) or not KEY.fullmatch(k) or v not in ADVANCED_TYPES for k,v in field_types.items()) or (field_types and (values is None or not set(field_types)<=set(values))):raise ValueError('Invalid advanced fields')
-    if any(v in NATIVE_TYPES and fmt!='xlsx' or v=='rows' and fmt not in ('docx','xlsx') for v in field_types.values()):raise ValueError('Advanced field is not supported for this format')
+    if any(v in NATIVE_TYPES and fmt!='xlsx' or v=='rows' and fmt not in ('docx','xlsx') or v in PPT_TYPES and fmt!='pptx' for v in field_types.values()):raise ValueError('Advanced field is not supported for this format')
     native={k:v for k,v in field_types.items() if v in NATIVE_TYPES}
     repeat={k:v for k,v in field_types.items() if v=='rows'}
-    render_values=None if values is None else {k:('{{'+k+'}}') if k in repeat else v for k,v in values.items()}
+    slide_types={k:v for k,v in field_types.items() if v=='slides'}
+    if len(slide_types)>1:raise ValueError('Only one repeat slide field per template is supported')
+    render_values=None if values is None else {k:('{{'+k+'}}') if k in repeat or k in slide_types else v for k,v in values.items() if field_types.get(k) not in ('pptx_image','pptx_chart')}
     bindings={} if bindings is None else bindings
     if not isinstance(bindings,dict) or len(bindings)>80 or any(not isinstance(k,str) or len(k)>180 or not isinstance(v,str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}',v) for k,v in bindings.items()) or len(set(bindings.values()))!=len(bindings):
         raise ValueError('Invalid template field bindings')
     if analysis and (values is not None or bindings): raise ValueError('Analysis is read-only')
-    if values is not None and (not isinstance(values,dict) or any(not isinstance(v,str) or len(v)>100000 for v in values.values())):
+    if values is not None and (not isinstance(values,dict) or any(not isinstance(v,str) or len(v)>(1400000 if field_types.get(k)=='pptx_image' else 100000) for k,v in values.items())):
         raise ValueError('Invalid template fields')
     required = {'docx':'word/document.xml','xlsx':'xl/workbook.xml','pptx':'ppt/presentation.xml'}[fmt]
     out = io.BytesIO()
@@ -512,7 +873,9 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         shared=shared_values(z.read('xl/sharedStrings.xml')) if (analysis or bindings or native) and fmt=='xlsx' and 'xl/sharedStrings.xml' in names else []
         shared_map=shared_key_map(shared,native) if native else {}
         allow_xlsx=repeat_allowed_xlsx(z,names) if fmt=='xlsx' and (analysis or repeat) else False
-        converted=set();expanded=set();repeat_fields=[];native_good=set();native_bad=set()
+        converted=set();expanded=set();repeat_fields=[];native_good=set();native_bad=set();extras={}
+        markers,slide_fields=inspect_ppt(z,names) if fmt=='pptx' and (analysis or values is not None) else ({},[])
+        slide_source=None
         if analysis and fmt=='xlsx':
             for text in shared:
                 if not PAT.fullmatch(text):native_bad.update(PAT.findall(text))
@@ -529,6 +892,10 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
                     candidates.extend(cc[:max(0,80-len(candidates))]);extended.extend(ee[:max(0,80-len(extended))]);structure.extend(st[:max(0,80-len(structure))]);used.update(uu)
                 f0,_=xml_process(raw,spec,None)
                 found.update(f0)
+                if slide_types and set(f0)&set(slide_types):
+                    key=next(iter(slide_types))
+                    if slide_source is not None or sum(x['key']==key and x['location']==i.filename for x in slide_fields)!=1 or raw.count(('{{'+key+'}}').encode())!=1:raise ValueError('Repeat slide marker must occur once on a supported slide')
+                    slide_source=i.filename
                 if analysis and fmt=='xlsx' and i.filename.startswith('xl/worksheets/'):
                     good,bad=native_eligibility(raw,shared);native_good.update(good);native_bad.update(bad);native_bad.update(f0-good)
                 if analysis and (fmt=='docx' or allow_xlsx):
@@ -547,6 +914,15 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
                 if values is not None and (f0 or (native and i.filename.startswith('xl/worksheets/') and raw!=z.read(i))):
                     replacements[i.filename]=b
                     if sum(len(v) for v in replacements.values())>LIMIT: raise ValueError('Rendered XML exceeds limit')
+        if set(markers)&found:raise ValueError('PPT media marker collides with text field')
+        found.update(markers)
+        if values is not None and any(field_types.get(k)!=m['type'] for k,m in markers.items()):raise ValueError('PPT media markers require explicit reviewed field types')
+        if values is not None and any(v in ('pptx_image','pptx_chart') and k not in markers for k,v in field_types.items()):raise ValueError('Unknown PPT media marker')
+        if values is not None and slide_types:
+            key=next(iter(slide_types))
+            if not slide_source:raise ValueError('Repeat slide marker missing')
+            duplicate_slide(z,names,slide_source,key,render_values,slide_values(values[key]),replacements,extras)
+        if values is not None and markers:update_ppt_media(z,names,markers,values,replacements,extras)
         if native and converted!=set(native):raise ValueError('Native Excel field has no supported cell')
         if repeat and expanded!=set(repeat):raise ValueError('Repeat marker has no supported row')
         if native:replacements['xl/workbook.xml']=recalc_book(z.read('xl/workbook.xml'))
@@ -555,15 +931,17 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         if set(bindings)!=used or not set(bindings).issubset(c['id'] for c in candidates) or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
         if analysis:
             if len(found)>200: raise ValueError('Too many template fields (maximum 200)')
-            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
+            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'nativeFields':sorted(native_good-native_bad),'slideFields':slide_fields,'mediaFields':markers,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
         if values is None:
             return sorted(found)
         if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>100000 for v in values.values()):
             raise ValueError('Missing, unknown or invalid template fields')
+        if sum(len(v) for v in replacements.values())+sum(len(v) for v in extras.values())>LIMIT or len(infos)+len(extras)>3000:raise ValueError('Rendered package exceeds expanded limits')
         with zipfile.ZipFile(out,'w') as dest:
             dest.comment=z.comment
             for i in infos:
                 dest.writestr(i,replacements.get(i.filename) if i.filename in replacements else z.read(i))
+            for name,data in extras.items():dest.writestr(name,data,compress_type=zipfile.ZIP_DEFLATED)
         if len(out.getvalue())>25*1024*1024: raise ValueError('Rendered package too large')
         return out.getvalue()
 

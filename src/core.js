@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import {registered,registeredLoad} from './registry.js';
 import {defaultPaths} from './paths.js';
 import {office,officeFormats} from './office.js';
+import {fillPdf} from './pdf.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor,advancedTypes} from './analysis.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
@@ -73,7 +74,7 @@ export async function generate(config,args) {
   if(args.values!==undefined){
     let values=args.values,bindings,fieldTypes;
     if(item.fieldDefinitions!==undefined){const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');values=valuesFor(defs,values);bindings=bindingsFor(defs);fieldTypes=Object.fromEntries(defs.filter(d=>advancedTypes.has(d.type)).map(d=>[d.key,d.type]));}
-    if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,values,{bindings,fieldTypes});else throw Error('PDF 仅支持原样复制');
+    if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,values,{bindings,fieldTypes});else if(item.format==='pdf')result=await fillPdf(config,bytes,values,bindings);else throw Error('不支持的文档格式');
   }
   const dir=await mkdtemp(join(output,'task-')); const path=join(dir,item.name); await writeFile(path,result,{flag:'wx'});
   return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};
@@ -82,7 +83,7 @@ export async function generate(config,args) {
 export async function analyzeTemplate(config,id){const {item,bytes}=await load((await roots(config)).source,id);const report=await analyzeBytes(config,item.format,bytes);const definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);return {...report,id:item.id,version:item.version??null,fieldDefinitions:definitions};}
 export async function detail(config,id){
  const {item,bytes,sha256}=await load((await roots(config)).source,id);let keys=[],modes=['copy'],warning,definitions=[];
- try{const report=await analyzeBytes(config,item.format,bytes);definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);keys=definitions.map(d=>d.key);if(keys.length)modes.push('fill');}
+ try{const report=await analyzeBytes(config,item.format,bytes);definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);keys=definitions.map(d=>d.key);if(keys.length&&!(item.fieldDefinitions===undefined&&Object.keys(report.mediaFields??{}).length))modes.push('fill');else if(keys.length)warning='PPT 图片或图表标记须先审核发布';}
  catch(e){warning=e.message;}
  return {...item,sha256,fields:keys,fieldDefinitions:definitions,modes,...(warning?{warning}:{})};
 }

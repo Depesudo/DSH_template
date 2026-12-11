@@ -1,6 +1,6 @@
 {
   "name": "dsh-template-center",
-  "version": "0.3.0-alpha.2",
+  "version": "0.3.0-alpha.3",
   "description": "企业模板中心：在 DSH 中统一管理、批量导入、解析和更新本地模板，并通过通用 Skill 生成标准文档。",
   "type": "module",
   "main": "./index.js",
@@ -43,7 +43,9 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/schemastery": "3.19.0",
+    "pdf-lib": "1.17.1",
+    "@pdf-lib/fontkit": "1.1.1"
   },
   "scripts": {
     "test": "node --test",
@@ -53,6 +55,8 @@
     "doctor": "node tools/doctor.mjs"
   },
   "bundleDependencies": [
-    "@deepseek-ai/schemastery"
+    "@deepseek-ai/schemastery",
+    "pdf-lib",
+    "@pdf-lib/fontkit"
   ]
 }
