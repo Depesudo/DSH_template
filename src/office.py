@@ -1,5 +1,5 @@
 """Restricted OOXML text replacement, Python standard library only."""
-import base64, datetime, decimal, hashlib, io, json, posixpath, re, struct, sys, unicodedata, zipfile, zlib
+import base64, copy, datetime, decimal, hashlib, io, json, posixpath, re, struct, sys, unicodedata, zipfile, zlib
 from collections import Counter
 from xml.dom import minidom, Node
 
@@ -779,7 +779,7 @@ def update_embedded_workbook(data,assignments):
             replacements[part]=doc.toxml(encoding='UTF-8')
         if updated!=set(assignments):raise ValueError('Chart workbook cell references are incomplete')
         with zipfile.ZipFile(out,'w') as dest:
-            for i in infos:dest.writestr(i,replacements.get(i.filename,z.read(i)))
+            for i in infos:dest.writestr(copy.copy(i),replacements.get(i.filename,z.read(i)))
     if len(out.getvalue())>10*1024*1024:raise ValueError('Chart workbook exceeds limit')
     return out.getvalue()
 
@@ -1025,7 +1025,7 @@ def process(fmt, data, values=None, analysis=False, bindings=None, field_types=N
         with zipfile.ZipFile(out,'w') as dest:
             dest.comment=z.comment
             for i in infos:
-                dest.writestr(i,replacements.get(i.filename) if i.filename in replacements else z.read(i))
+                dest.writestr(copy.copy(i),replacements.get(i.filename) if i.filename in replacements else z.read(i))
             for name,data in extras.items():dest.writestr(name,data,compress_type=zipfile.ZIP_DEFLATED)
         if len(out.getvalue())>25*1024*1024: raise ValueError('Rendered package too large')
         output=out.getvalue()
