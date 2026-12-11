@@ -7,6 +7,7 @@ import {roots,scan,load,analyzeTemplate} from './core.js';
 import {publish,history,rollback,registeredLoad,registered,deletedTemplates,deleteTemplate,restoreTemplate} from './registry.js';
 import {health} from './health.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './analysis.js';
+import {pdfSkeleton} from './pdf-skeleton.js';
 import {validateDerivePolicy} from './derive.js';
 
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
@@ -116,6 +117,17 @@ export function createManagementHandler(config){
       // Never apply a stale page's write to a newly selected library.
       if(b.library!==library)throw Error('模板目录已变化，请刷新模板列表后重试');
       switch(b.action){
+        case 'pdf-skeleton-preview':
+        case 'pdf-skeleton-generate':{
+          const generating=b.action==='pdf-skeleton-generate';
+          record(b,generating?['action','library','data','review']:['action','library','data']);
+          if(generating&&(!b.review||b.review.confirm!==true))throw Error('请管理员明确审核 PDF 区域');
+          const result=await pdfSkeleton(config,fileBytes(b.data),generating?b.review:undefined);
+          request.signal.throwIfAborted();
+          if(!generating)return json(result);
+          const report=await analyzeBytes(config,'docx',result);
+          return json({name:'pdf-skeleton.docx',data:result.toString('base64'),sha256:report.sha256,fields:report.fields,visual_review_required:true,registered:false});
+        }
         case 'analyze-upload':{
           record(b,['action','library','name','data']);
           const name=validateText(b.name,180,true),format=name.split('.').at(-1).toLowerCase();
