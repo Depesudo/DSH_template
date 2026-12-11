@@ -35,6 +35,11 @@ for bad in [{'confirm':False},{'source_sha256':'b'*64},{'report_sha256':'b'*64},
  reject(lambda:m['docx_skeleton'](p,{**review,**bad}))
 reject(lambda:m['parse_bbox'](b'<!DOCTYPE html [<!ENTITY x "bad">]>'+xml))
 reject(lambda:m['parse_bbox'](xml.replace(b'xMin="40"',b'xMin="NaN"')))
+svg=b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842"><defs><path d="M 1 1 L 99 1" stroke="red"/></defs><path d="M 10 20 L 100 20" style="stroke:rgb(100%,0%,0%);fill:none"/><g transform="scale(2)"><path d="M 1 1 L 99 1" stroke="red"/></g></svg>'
+evidence=m['parse_svg_lines'](svg)
+assert len(evidence['segments'])==1 and evidence['segments'][0]['endpoints']==[10,20,100,20]
+assert evidence['unsupported_objects']==1 and evidence['auto_reproduce'] is False
+reject(lambda:m['parse_svg_lines'](b'<!DOCTYPE svg [<!ENTITY x "bad">]>'+svg))
 empty=m['parse_bbox'](b'<html><page width="595" height="842"/></html>')
 assert empty['status']=='no_text_layer'
 reject(lambda:m['docx_skeleton'](empty,review))
