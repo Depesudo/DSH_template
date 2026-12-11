@@ -88,8 +88,10 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  const fmtOf=name=>name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  const registryKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
 
+ const initialBrowse={view:'categories',category:'',query:'',format:'',sourceType:''};
  function Library(){
-   const [query,Q]=useState(''),[format,F]=useState('');
+   const [query,Q]=useState(''),[format,F]=useState(''),[sourceType,setSourceType]=useState('');
+   const [applied,setApplied]=useState(initialBrowse);
    const [list,L]=useState(null),[selected,S]=useState(null),[versions,V]=useState([]);
    const [category,C]=useState('未分类'),[aliases,A]=useState(''),[description,D]=useState(''),[note,N]=useState('');
    const [file,U]=useState(null),[status,T]=useState(''),[busy,B]=useState(false),[ready,R]=useState(null);
@@ -97,7 +99,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [trash,setTrash]=useState(null);
    const active=useRef(null),fileInput=useRef(null);
    function clearFile(){U(null);setPreview(null);setDefinitions([]);if(fileInput.current)fileInput.current.value='';}
-   function reset(){S(null);V([]);C('未分类');A('');D('');N('');clearFile();}
+   function reset(nextCategory=applied.category){S(null);V([]);C(nextCategory||'未分类');A('');D('');N('');clearFile();}
    async function run(fn){
      if(active.current)return;
      const controller=new AbortController();active.current=controller;B(true);
@@ -105,9 +107,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      catch(error){if(!controller.signal.aborted)T(String(error?.message??error));}
      finally{if(active.current===controller){active.current=null;B(false);}}
    }
-   async function refresh(signal,offset=0){
-     const data=await api({action:'list',query,format,offset},signal);
-     signal.throwIfAborted();L(data);T('已加载 '+data.total+' 个模板');
+   async function refresh(signal,offset=0,filters=applied){
+     const data=await api({action:'list',...filters,offset},signal);
+     signal.throwIfAborted();
+     if(list&&list.library!==data.library){reset(filters.category);setTrash(null);}
+     L(data);setApplied(filters);Q(filters.query);F(filters.format);setSourceType(filters.sourceType);
+     T('已加载 '+data.total+' 个模板');
      return data;
    }
    async function choose(item,library,signal){
@@ -119,7 +124,19 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      void run(signal=>refresh(signal));
      return()=>{const controller=active.current;active.current=null;controller?.abort();};
    },[]);
-   const reload=(offset=0)=>run(async signal=>{reset();await refresh(signal,offset);});
+   const reload=(offset=0,filters=applied)=>run(async signal=>{await refresh(signal,offset,filters);reset(filters.category);});
+   const searchLibrary=()=>reload(0,{...applied,query:query.trim(),format,sourceType,view:query.trim()||applied.category||applied.view==='items'?'items':'categories'});
+   const openCategory=name=>reload(0,{...applied,view:'items',category:name});
+   const showCategories=()=>reload(0,{...applied,view:'categories',category:''});
+   const showAll=()=>reload(0,{...applied,view:'items',category:''});
+   const clearFilters=()=>reload(0,initialBrowse);
+   async function showPublished(item,signal){
+     // A publish/rollback may move a template to another category. Keep the
+     // newly published item accessible rather than retaining a stale filter.
+     const next=await refresh(signal,0,{...initialBrowse,view:'items',category:item.category});
+     if(next.library!==list.library)throw Error('操作已提交，但模板目录已变化，请刷新后核对');
+     await choose(item,next.library,signal);
+   }
    async function analyze(signal){
      if(!list||(!selected&&!file))throw Error('请先选择模板文件或注册模板');
      const report=file?await api({action:'analyze-upload',library:list.library,name:file.name,data:await encodeFile(file)},signal):await api({action:'analyze-existing',library:list.library,id:selected.id,expectedVersion:selected.version},signal);
@@ -141,29 +158,29 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        ...(selected?{id:selected.id,expectedVersion:selected.version}:{}),
        meta:{name:file?.name??selected.name,category:category.trim(),aliases:aliases.split(/[,，]/).map(x=>x.trim()).filter(Boolean),description:description.trim()},
        note:note.trim(),...(data===undefined?{}:{data}),...(preview?{analysisSha:preview.sha256,fieldDefinitions:definitions,confirmFieldChange:true}:{})},signal);
-     const next=await refresh(signal);await choose(item,next.library,signal);T('已发布 '+item.name+' · 版本 '+item.version);
+     await showPublished(item,signal);T('已发布 '+item.name+' · 版本 '+item.version);
    }
    const revert=v=>run(async signal=>{
      if(!list||!selected)return;
      if(!globalThis.confirm('确认恢复版本 '+v.version+'？将创建一个新版本，当前版本不会丢失。'))return;
      const item=await api({action:'rollback',library:list.library,id:selected.id,targetVersion:v.version,expectedVersion:selected.version},signal);
-     const next=await refresh(signal);await choose(item,next.library,signal);T('已回退并生成版本 '+item.version);
+     await showPublished(item,signal);T('已回退并生成版本 '+item.version);
    });
    const download=item=>run(async signal=>{
      const result=await api({action:'download',library:list.library,id:item.id,...(item.registered?{expectedVersion:item.version}:{})},signal);
      signal.throwIfAborted();downloadFile(result);T('已请求下载 '+result.name);
    });
-   const loadTrash=async signal=>{
-     if(!list)throw Error('请先刷新模板库');
-     const result=await api({action:'trash',library:list.library},signal);
+   const loadTrash=async (signal,library=list?.library)=>{
+     if(!library)throw Error('请先刷新模板库');
+     const result=await api({action:'trash',library},signal);
      signal.throwIfAborted();setTrash(result.items);
    };
    const remove=item=>run(async signal=>{
      if(!globalThis.confirm('确认删除模板「'+item.name+'」（'+item.category+'，版本 '+item.version+'）？将移入回收站，保留历史版本；不会删除原始文件或已生成文件。'))return;
      try{
        await api({action:'delete',library:list.library,id:item.id,expectedVersion:item.version,confirm:true},signal);
-       signal.throwIfAborted();reset();await refresh(signal,0);
-       if(trash!==null)await loadTrash(signal);
+       signal.throwIfAborted();reset();const next=await refresh(signal,0);
+       if(trash!==null&&next.library===list.library)await loadTrash(signal,next.library);
        T('已移入回收站 '+item.name);
      }catch(error){if(!signal.aborted)T('删除未确认，请刷新模板库和回收站后核对：'+String(error?.message??error));}
    });
@@ -171,15 +188,15 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      if(!globalThis.confirm('确认恢复「'+item.name+'」？保留全部历史版本，恢复后使用新的模板标识。'))return;
      try{
        await api({action:'restore-deleted',library:list.library,id:item.id,expectedVersion:item.version,confirm:true},signal);
-       signal.throwIfAborted();reset();await refresh(signal,0);await loadTrash(signal);T('已恢复 '+item.name);
+       signal.throwIfAborted();reset();const next=await refresh(signal,0);if(next.library===list.library)await loadTrash(signal,next.library);T('已恢复 '+item.name);
      }catch(error){if(!signal.aborted)T('恢复未确认，请刷新模板库和回收站后核对：'+String(error?.message??error));}
    });
    return h('div',{'data-template-manager':''},
      h('h4',null,'模板管理'),
-     h('p',{className:'tc-muted'},'搜索、上传、维护版本、下载及删除已注册模板。文件夹直读模板保持只读。'),
+     h('p',{className:'tc-muted'},'按分类浏览，或按名称、别名、用途及文件格式检索。支持上传、版本维护及删除；文件夹直读模板保持只读。'),
      h('div',{style:group},
-       button('刷新模板库',()=>reload(),busy),
-       button('新建模板',reset,busy||!list,{className:'tc-primary'}),
+       button('刷新模板库',()=>reload(list?.offset??0),busy),
+       button('新建模板',()=>reset(),busy||!list,{className:'tc-primary'}),
        button(trash===null?'模板回收站':'刷新回收站',()=>run(loadTrash),busy||!list),
        button('健康检查',()=>run(async signal=>{const result=await api({action:'health'},signal);signal.throwIfAborted();R(result);T('健康检查已完成');}),busy)),
      h('div',{role:'status','aria-live':'polite',className:'tc-status'},busy?'处理中… '+status:status),
@@ -192,23 +209,38 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        button('关闭检测结果',()=>R(null))):null,
      h('section',{style:panel,className:'tc-card','aria-label':'模板库'},
        h('h4',null,'模板库'),
-       h('form',{onSubmit:e=>{e.preventDefault();void reload();},style:{...group,marginBottom:10}},
-         field(query,Q,{'aria-label':'搜索模板',placeholder:'名称、分类、别名或用途',disabled:busy,style:{...inputStyle,flex:'1 1 160px',width:'auto'}}),
-         h('select',{value:format,onChange:e=>F(e.target.value),disabled:busy,'aria-label':'格式筛选',style:btnStyle},...['','docx','xlsx','pptx','pdf','md','txt'].map(x=>h('option',{key:x,value:x},x?x.toUpperCase():'全部格式'))),
-         h('button',{type:'submit',disabled:busy,style:btnStyle},'搜索')),
+       h('form',{onSubmit:e=>{e.preventDefault();void searchLibrary();},style:{display:'grid',gap:8,marginBottom:10}},
+         h('div',{style:group},field(query,Q,{'aria-label':'搜索模板',placeholder:applied.category?'在当前分类中搜索名称、别名或用途':'搜索名称、分类、别名或用途',disabled:busy,maxLength:500,style:{...inputStyle,flex:'1 1 160px',width:'auto'}}),
+           h('button',{type:'submit',disabled:busy||!list,style:btnStyle,className:'tc-primary'},'搜索')),
+         h('div',{style:group},
+           h('select',{value:format,onChange:e=>F(e.target.value),disabled:busy,'aria-label':'格式筛选',style:{...btnStyle,maxWidth:'100%'}},...['','docx','xlsx','pptx','pdf','md','txt'].map(x=>h('option',{key:x,value:x},x?x.toUpperCase():'全部格式'))),
+           h('select',{value:sourceType,onChange:e=>setSourceType(e.target.value),disabled:busy,'aria-label':'来源筛选',style:{...btnStyle,maxWidth:'100%'}},...Object.entries({'':'全部来源',registered:'已注册模板',folder:'文件夹直读'}).map(([value,title])=>h('option',{key:value,value},title))),
+           button('清除筛选',clearFilters,busy||!list)),
+         h('p',{className:'tc-muted'},'可组合搜索词、格式及来源，点击搜索应用。')),
+       list?h('div',{className:'tc-toolbar','data-template-browse-nav':''},
+         list.view==='items'?button('返回分类',showCategories,busy):null,
+         list.view==='categories'||applied.category?button('查看全部模板',showAll,busy):null,
+         h('span',{className:'tc-pill'},list.view==='categories'?'按分类浏览':applied.category?'当前分类：'+applied.category:'全部分类'),
+         h('span',{className:'tc-muted'},'匹配 '+list.total+' / '+list.library_total+' 个模板')):null,
+       list&&(applied.query||applied.format||applied.sourceType)?h('p',{className:'tc-muted','data-template-applied-filters':''},'已应用：'+[applied.query&&'关键词 '+applied.query,applied.format&&applied.format.toUpperCase(),applied.sourceType&&(applied.sourceType==='registered'?'已注册模板':'文件夹直读')].filter(Boolean).join(' · ')):null,
        !list?h('p',null,'尚未读取模板库。若界面不可用，请刷新或查看上方提示。'):
-       list.items.length===0?h('p',null,'暂无匹配模板，请上传新模板。'):
-       h('div',null,...list.items.map(item=>h('article',{key:item.id,className:'tc-item','data-selected':selected?.id===item.id},
+       list.view==='categories'?h('div',{'data-template-categories':''},
+         h('p',{className:'tc-muted'},'共 '+list.category_total+' 个分类，选择分类后查看模板。'),
+         list.categories.length?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:8,marginTop:8}},...list.categories.map(entry=>
+           h('button',{key:entry.category,type:'button',disabled:busy,onClick:()=>openCategory(entry.category),'aria-label':'打开分类 '+entry.category,className:'tc-card',style:{...btnStyle,padding:12,textAlign:'left',minWidth:0,overflowWrap:'anywhere',display:'grid',gap:6}},
+             h('strong',null,'▸ '+entry.category),h('span',null,entry.count+' 个模板'),h('span',{className:'tc-muted'},'注册 '+entry.registered+' · 直读 '+entry.folder))))):
+           h('p',null,'暂无匹配分类。可清除筛选或上传新模板。')):
+       h('div',{'data-template-results':''},list.items.length===0?h('p',null,'当前条件下没有匹配模板，可返回分类或清除筛选。'):null,...list.items.map(item=>h('article',{key:item.id,className:'tc-item','data-selected':selected?.id===item.id},
          h('strong',null,item.name),h('div',{className:'tc-meta'},item.category+' · '+item.format.toUpperCase()+' · '+(item.registered?'版本 '+item.version:'文件夹直读')),
          item.description?h('p',{style:{margin:'5px 0',fontSize:13}},item.description):null,
          h('div',{style:group},
            item.registered?button('编辑 / 历史',()=>run(signal=>choose(item,list.library,signal)),busy,{'aria-label':'编辑 '+item.name}):null,
            button('下载',()=>download(item),busy,{'aria-label':'下载 '+item.name}),
            item.registered?button('删除',()=>remove(item),busy,{'aria-label':'删除模板 '+item.name,style:{...btnStyle,color:'#b42318',borderColor:'currentColor'}}):null)))),
-       list?h('div',{style:group},
+       list?(()=>{const total=list.view==='categories'?list.category_total:list.total;return h('div',{style:{...group,marginTop:12},'data-template-pagination':''},
          button('上一页',()=>reload(Math.max(0,list.offset-list.page_size)),busy||list.offset===0),
-         h('span',null,(list.total?list.offset+1:0)+'–'+Math.min(list.offset+list.page_size,list.total)+' / '+list.total),
-         button('下一页',()=>reload(list.offset+list.page_size),busy||list.offset+list.page_size>=list.total)):null),
+         h('span',null,(total?list.offset+1:0)+'–'+Math.min(list.offset+list.page_size,total)+' / '+total+(list.view==='categories'?' 个分类':' 个模板')),
+         button('下一页',()=>reload(list.offset+list.page_size),busy||list.offset+list.page_size>=total));})():null),
      h('section',{style:panel,className:'tc-card','aria-label':'模板编辑'},
        h('h4',null,selected?'编辑：'+selected.name:'上传新模板'),
        h('form',{onSubmit:e=>{e.preventDefault();void run(save);}},
@@ -219,7 +251,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          label('别名（逗号分隔）',field(aliases,A,{disabled:busy,maxLength:1600})),
          label('用途说明',h('textarea',{value:description,onChange:e=>D(e.target.value),disabled:busy,maxLength:500,style:inputStyle})),
          label('更新说明',field(note,N,{disabled:busy,maxLength:300})),
-         h('div',{style:group},h('button',{type:'submit',disabled:busy||!list||(!selected&&!file),style:btnStyle,className:'tc-primary'},selected?'发布新版本':'发布模板'),button('取消 / 新建',reset,busy)))),
+         h('div',{style:group},h('button',{type:'submit',disabled:busy||!list||(!selected&&!file),style:btnStyle,className:'tc-primary'},selected?'发布新版本':'发布模板'),button('取消 / 新建',()=>reset(),busy)))),
      h('section',{style:panel,className:'tc-card','aria-label':'历史版本'},
        h('h4',null,'历史版本'),
        selected?h('div',null,...versions.map(v=>h('article',{key:v.version,className:'tc-item'},

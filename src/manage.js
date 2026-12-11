@@ -11,7 +11,9 @@ import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './an
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
 const FILE_LIMIT=25*1024*1024;
 const BODY_LIMIT=36*1024*1024;
-const PAGE_SIZE=50;
+const PAGE_SIZE=50; // Legacy list clients retain their existing pagination.
+const CATEGORY_PAGE_SIZE=12;
+const BROWSE_PAGE_SIZE=20;
 const formats=new Set(['docx','xlsx','pptx','pdf','md','txt']);
 const validId=id=>typeof id==='string'&&(/^[a-f0-9]{64}$/.test(id)||/^managed-[a-f0-9-]{36}$/.test(id));
 const managedId=id=>validId(id)&&id.startsWith('managed-');
@@ -73,14 +75,42 @@ export function createManagementHandler(config){
         return json({library,items});
       }
       if(b.action==='list'){
-        record(b,['action','query','format','offset']);
+        record(b,['action','query','format','offset','view','category','sourceType']);
         const q=validateText(b.query??'',500).trim().toLowerCase().split(/\s+/).filter(Boolean);
-        const format=b.format??'';
+        const format=b.format??'',category=validateText(b.category??'',1024),sourceType=b.sourceType??'';
         if(format!==''&&!formats.has(format))throw Error('格式筛选无效');
+        if(!['','registered','folder'].includes(sourceType))throw Error('模板来源筛选无效');
+        const view=own(b,'view')?b.view:undefined;
+        if(view!==undefined&&!['categories','items'].includes(view))throw Error('模板浏览方式无效');
+        if(view==='categories'&&category!=='')throw Error('分类概览不能指定单个分类');
         const offset=b.offset??0;
         if(!Number.isSafeInteger(offset)||offset<0||offset>6000)throw Error('分页参数无效');
-        const rows=(await scan(source)).filter(t=>(!format||t.format===format)&&q.every(word=>[t.name,t.category,t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(word)));
-        return json({library,template_dir:source,output_dir:dirs.output,total:rows.length,offset,page_size:PAGE_SIZE,items:rows.slice(offset,offset+PAGE_SIZE)});
+        // Group and filter across the ENTIRE current library, never a single
+        // page. All metadata comes from the configured root, not client paths.
+        const snapshot=await scan(source);
+        request.signal.throwIfAborted();
+        const rows=snapshot.filter(t=>(!category||t.category===category)&&(!format||t.format===format)&&
+          (!sourceType||(sourceType==='registered'?t.registered===true:t.registered!==true))&&
+          q.every(word=>[t.name,t.category,t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(word)));
+        const common={library,template_dir:source,output_dir:dirs.output,total:rows.length};
+        const pageOffset=(n,size)=>Math.min(offset,Math.max(0,Math.floor((n-1)/size)*size));
+        if(view==='categories'){
+          const grouped=new Map();
+          for(const t of rows){
+            let group=grouped.get(t.category);
+            if(!group){group={category:t.category,count:0,registered:0,folder:0};grouped.set(t.category,group);}
+            group.count++;group[t.registered?'registered':'folder']++;
+          }
+          const categories=[...grouped.values()].sort((a,b)=>a.category.localeCompare(b.category)||(a.category<b.category?-1:a.category>b.category?1:0));
+          const start=pageOffset(categories.length,CATEGORY_PAGE_SIZE);
+          // Summary only: no template rows or full template data until opened.
+          return json({...common,view,category_total:categories.length,library_total:snapshot.length,offset:start,page_size:CATEGORY_PAGE_SIZE,categories:categories.slice(start,start+CATEGORY_PAGE_SIZE),items:[]});
+        }
+        if(view==='items'){
+          const start=pageOffset(rows.length,BROWSE_PAGE_SIZE);
+          return json({...common,view,category,library_total:snapshot.length,offset:start,page_size:BROWSE_PAGE_SIZE,items:rows.slice(start,start+BROWSE_PAGE_SIZE)});
+        }
+        return json({...common,offset,page_size:PAGE_SIZE,items:rows.slice(offset,offset+PAGE_SIZE)});
       }
       // Never apply a stale page's write to a newly selected library.
       if(b.library!==library)throw Error('模板目录已变化，请刷新模板列表后重试');
