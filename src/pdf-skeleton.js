@@ -20,6 +20,7 @@ export async function pdfSkeleton(config,bytes,review){
   const pdf=join(work,'source.pdf'),out=join(work,review===undefined?'preview.json':'skeleton.docx');
   await writeFile(pdf,bytes,{flag:'wx',mode:0o600});
   const args=['-I','-B',script,review===undefined?'preview':'generate','--pdf',pdf,'--pdftotext',exe,'--output',out];
+  const cairo=current(config.pdfCairoPath);if(cairo){if(typeof cairo!=='string'||!isAbsolute(cairo))throw Error('pdftocairo 必须是已批准的绝对路径');args.push('--pdftocairo',await realpath(cairo));}
   const fonts=current(config.pdfFontsPath);if(fonts){if(typeof fonts!=='string'||!isAbsolute(fonts))throw Error('pdffonts 必须是已批准的绝对路径');args.push('--pdffonts',await realpath(fonts));}
   if(review!==undefined){const data=JSON.stringify(review);if(Buffer.byteLength(data)>1024*1024)throw Error('审核数据超限');const path=join(work,'review.json');await writeFile(path,data,{flag:'wx',mode:0o600});args.push('--review',path);}
   await exec(python.executable,args,{cwd:work,timeout:85000,maxBuffer:65536,windowsHide:true});
