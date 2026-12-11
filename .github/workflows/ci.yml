@@ -429,13 +429,17 @@ jobs:
       - name: Install optional local visual and OCR tools (CI-only, not shipped)
         if: matrix.os == 'ubuntu-24.04'
         run: |
-          if ! command -v pdftoppm >/dev/null || ! command -v pdfinfo >/dev/null || ! command -v tesseract >/dev/null || ! tesseract --list-langs 2>/dev/null | grep -qx eng; then
+          if ! command -v pdftotext >/dev/null || ! command -v pdftoppm >/dev/null || ! command -v pdfinfo >/dev/null || ! command -v tesseract >/dev/null || ! tesseract --list-langs 2>/dev/null | grep -qx eng; then
             sudo apt-get update -q
             sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
           fi
       - name: Local PDF visual proof and OCR regression
         if: matrix.os == 'ubuntu-24.04'
         run: node ci/visual-review-smoke.mjs "$(command -v pdftoppm)" "$(command -v pdfinfo)" "$(command -v tesseract)"
+
+      - name: M2 real PDF text layer and editable Word skeleton
+        if: matrix.os == 'ubuntu-24.04'
+        run: python test/real_pdf_skeleton.py "$(command -v pdftotext)"
 
   upstream-harness:
     needs: windows-self-contained
