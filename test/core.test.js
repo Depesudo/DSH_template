@@ -11,3 +11,23 @@ test('binary copy preserves bytes and rejects fill without configured Python',as
 test('reject excessive text expansion',()=>{assert.throws(()=>render('{{a}}'.repeat(400),{a:'a'.repeat(100000)}),/过大/);});
 
 test('canonicalize caller root before direct load',async t=>{const c=await fixture(t);const [item]=await scan(c.templateDir);const aliased=await realpath(c.templateDir);assert.equal((await load(aliased,item.id)).bytes.toString(),'主题 {{topic}}');if(process.platform==='win32'){const variant=aliased[0].toLowerCase()+aliased.slice(1);assert.equal((await load(variant,item.id)).sha256,(await load(aliased,item.id)).sha256);}});
+
+
+test('P1 local intent search ranks exact matches first and explains fallback',()=>{
+ const entry=(id,name,category='研发',extra={})=>({id,name,category,format:name.split('.').at(-1),relativePath:category+'/'+name,...extra});
+ const items=[entry('a','项目立项书.docx'),entry('b','项目申报.xlsx'),entry('c','会议纪要.docx','办公'),entry('d','自定义报告.md','其他',{aliases:['特殊研发汇报'],fieldDefinitions:[{label:'检测机构'}]}),entry('e','项目申请.docx')];
+ const ranked=search(items,'项目申请',undefined,{withEvidence:true});
+ assert.equal(ranked[0].id,'e');assert.equal(ranked[0].searchMatch.method,'keyword');
+ assert(ranked.slice(1).every(t=>t.searchMatch.requiresConfirmation));
+ assert.deepEqual(search(items,'请帮我撰写项目立项申请Word文档','docx').map(t=>t.id),['a','e']);
+ assert.deepEqual(search(items,'生成一份会议记录','docx').map(t=>t.id),['c']);
+ assert.deepEqual(search(items,'请使用特殊研发汇报生成文件').map(t=>t.id),['d']);
+ assert.deepEqual(search(items,'检测机构').map(t=>t.id),['d']);
+ assert.deepEqual(search(items,'项目立项书.docx').map(t=>t.id),['a']);
+ assert.deepEqual(search(items,'不存在的文件.docx'),[]);
+ assert.deepEqual(search(items,'完全无关的自然语言'),[]);
+ assert.deepEqual(search(items,'项目申报','pdf'),[]);
+ assert.deepEqual(search(items,'项目立项书．ｄｏｃｘ').map(t=>t.id),['a']);
+ assert.equal(search(items,'').length,items.length);
+ assert.throws(()=>search(items,'a'.repeat(501)),/500/);
+});

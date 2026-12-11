@@ -64,4 +64,64 @@ class OfficeTests(unittest.TestCase):
         data=package('xlsx',{name:f'<worksheet xmlns="{engine.S}"><sheetData><row><c r="A1" t="inlineStr"><is><t>Label</t></is></c><c r="B1"/></row></sheetData><mergeCells><mergeCell ref="A1:B1"/></mergeCells></worksheet>'})
         self.assertEqual(engine.process('xlsx',data,analysis=True)['candidates'],[])
 
+    def test_word_review_extended_preserves_legacy_ids_and_content(self):
+        name='word/document.xml'
+        xml=f'''<document xmlns="{engine.W}"><body>
+        <p><r><t>项目名称：____</t></r></p><p><r><t>已有说明：保持原文</t></r></p>
+        <tbl><tr><tc><p><r><t>部门</t></r></p></tc><tc><p/></tc></tr>
+        <tr><tc><p><r><t>预算</t></r></p></tc><tc><p><r><rPr/></r></p></tc><tc><p><r><t>日期</t></r></p></tc><tc><p/></tc></tr></tbl></body></document>'''
+        data=package('docx',{name:xml})
+        report=engine.process('docx',data,analysis=True)
+        self.assertEqual(report['fields'],[])
+        self.assertEqual(report['candidates'],[
+            {'id':name+'#row:1','label':'部门'},
+            {'id':name+'#paragraph:1','label':'项目名称'},
+            {'id':name+'#row:2:cell:2','label':'预算'},
+            {'id':name+'#row:2:cell:4','label':'日期'}])
+        self.assertTrue(any(x['kind']=='table_row' and x['cells']==4 for x in report['structure']))
+        out=engine.process('docx',data,{'project':'名称 & 内容','budget':'12'},bindings={name+'#paragraph:1':'project',name+'#row:2:cell:2':'budget'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            text=z.read(name).decode()
+            self.assertIn('项目名称：名称 &amp; 内容',text)
+            self.assertIn('已有说明：保持原文',text)
+            self.assertIn('>12<',text)
+            self.assertEqual(z.read('keep.bin'),b'\x00\x01')
+        with self.assertRaisesRegex(ValueError,'location'):
+            engine.process('docx',data,{'x':'bad'},bindings={name+'#paragraph:2':'x'})
+
+    def test_legacy_candidate_cap_does_not_change_on_upgrade(self):
+        name='word/document.xml'
+        rows='<tr><tc><p><r><t>Label</t></r></p></tc><tc><p/></tc></tr>'*80
+        data=package('docx',{name:f'<document xmlns="{engine.W}"><body><p><r><t>New:____</t></r></p><tbl>{rows}</tbl></body></document>'})
+        report=engine.process('docx',data,analysis=True)
+        self.assertEqual([c['id'] for c in report['candidates']],[name+'#row:'+str(i) for i in range(1,81)])
+        self.assertTrue(report['preview_limited'])
+        out=engine.process('docx',data,{'last':'kept'},bindings={name+'#row:80':'last'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:self.assertIn('>kept<',z.read(name).decode())
+        with self.assertRaisesRegex(ValueError,'location'):
+            engine.process('docx',data,{'hidden':'bad'},bindings={name+'#paragraph:1':'hidden'})
+
+    def test_excel_nonmerged_candidates_and_sheet_names(self):
+        name='xl/worksheets/sheet1.xml'
+        R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+        PR='http://schemas.openxmlformats.org/package/2006/relationships'
+        data=package('xlsx',{
+            'xl/workbook.xml':f'<workbook xmlns="{engine.S}" xmlns:r="{R}"><sheets><sheet name="预算表" sheetId="1" r:id="rId1"/></sheets></workbook>',
+            'xl/_rels/workbook.xml.rels':f'<Relationships xmlns="{PR}"><Relationship Id="rId1" Type="{R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+            name:f'''<worksheet xmlns="{engine.S}"><sheetData>
+            <row><c r="A1" t="inlineStr"><is><t>预算</t></is></c><c r="B1" s="1"/><c r="C1"><f>SUM(1,2)</f></c></row>
+            <row><c r="A2" t="inlineStr"><is><t>合并</t></is></c><c r="B2"/></row>
+            <row><c r="A3" t="inlineStr"><is><t>已有</t></is></c><c r="B3"><v>4</v></c></row>
+            </sheetData><mergeCells><mergeCell ref="A2:B2"/></mergeCells></worksheet>'''})
+        report=engine.process('xlsx',data,analysis=True)
+        self.assertEqual(report['partNames'],{name:'预算表'})
+        self.assertEqual(report['candidates'],[{'id':name+'#cell:B1','label':'预算'}])
+        self.assertTrue(any(x['kind']=='worksheet' and x['text']=='预算表' and x['merged_regions']==1 for x in report['structure']))
+        with self.assertRaisesRegex(ValueError,'location'):
+            engine.process('xlsx',data,{'x':'bad'},bindings={name+'#cell:B2':'x'})
+        out=engine.process('xlsx',data,{'budget':'100'},bindings={name+'#cell:B1':'budget'})
+        with zipfile.ZipFile(io.BytesIO(out)) as z:
+            text=z.read(name).decode()
+            self.assertIn('>100<',text);self.assertIn('SUM(1,2)',text);self.assertIn('A2:B2',text);self.assertIn('>4<',text)
+
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -1,5 +1,5 @@
 """Restricted OOXML text replacement, Python standard library only."""
-import io, json, re, sys, zipfile
+import io, json, posixpath, re, sys, zipfile
 from collections import Counter
 from xml.dom import minidom, Node
 
@@ -86,51 +86,138 @@ def shared_values(data):
     doc=minidom.parseString(data)
     return [plain(si,S) for si in doc.getElementsByTagNameNS(S,'si')]
 
-def describe_part(name, data, spec, shared, bindings):
-    # Called only after xml_process has checked the XML/placeholder boundaries.
+def safe_xml(data):
+    if len(data)>10*1024*1024 or b'\x00' in data or re.search(br'<!\s*(DOCTYPE|ENTITY)',data,re.I):
+        raise ValueError('Unsupported XML encoding or DTD')
+    return minidom.parseString(data)
+
+
+def sheet_names(z, names):
+    """Optional display names; never follow external relationships."""
+    rels='xl/_rels/workbook.xml.rels'
+    if rels not in names:return {}
+    R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    PR='http://schemas.openxmlformats.org/package/2006/relationships'
+    if any(z.getinfo(p).file_size>10*1024*1024 for p in (rels,'xl/workbook.xml')):
+        raise ValueError('Workbook metadata too large')
+    book=safe_xml(z.read('xl/workbook.xml'));links=safe_xml(z.read(rels))
+    targets={}
+    for e in links.getElementsByTagNameNS(PR,'Relationship'):
+        target=e.getAttribute('Target')
+        if e.getAttribute('TargetMode').lower()=='external' or not e.getAttribute('Type').endswith('/worksheet'):continue
+        part=posixpath.normpath(target.lstrip('/') if target.startswith('/') else 'xl/'+target)
+        if re.fullmatch(r'xl/worksheets/sheet\d+\.xml',part) and part in names:
+            targets[e.getAttribute('Id')]=part
+    return {targets[e.getAttributeNS(R,'id')]:e.getAttribute('name')[:80]
+            for e in book.getElementsByTagNameNS(S,'sheet') if e.getAttributeNS(R,'id') in targets}
+
+
+def word_plain_paragraph(p):
+    return only_elements(p,W,{'pPr','r'}) and all(only_elements(run,W,{'rPr','t'}) for run in elements(p,W,'r'))
+
+
+def word_pair(left,right):
+    # Preserve alpha.15 legacy rules and IDs. Never target merged cells,
+    # nested tables, fields, drawings, revision markup or non-empty content.
+    if any(c.getElementsByTagNameNS(W,'gridSpan') or c.getElementsByTagNameNS(W,'vMerge') or c.getElementsByTagNameNS(W,'hMerge') for c in (left,right)):return None
+    if not all(only_elements(c,W,{'tcPr','p'}) for c in (left,right)):return None
+    lp,rp=elements(left,W,'p'),elements(right,W,'p')
+    if len(lp)!=1 or len(rp)!=1 or not all(word_plain_paragraph(p) for p in (lp[0],rp[0])):return None
+    label=safe_label(plain(left,W))
+    return (label,rp[0]) if label and plain(right,W)=='' else None
+
+
+def write_word_blank(doc,p,value):
+    runs=elements(p,W,'r')
+    run=runs[0] if runs else child_element(doc,p,W,'r')
+    if not runs:p.appendChild(run)
+    ts=elements(run,W,'t')
+    t=ts[0] if ts else child_element(doc,run,W,'t')
+    if not ts:run.appendChild(t)
+    while t.firstChild:t.removeChild(t.firstChild)
+    t.appendChild(doc.createTextNode(value))
+
+
+def cell_coord(ref):
+    match=re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6})',ref)
+    if not match:return None
+    col,row=col_num(match[1]),int(match[2])
+    return (col,row) if col<=16384 and row<=1048576 else None
+
+
+def merged_ranges(doc):
+    # A large/malformed merge map disables new candidates, not rendering.
+    nodes=doc.getElementsByTagNameNS(S,'mergeCell')
+    if len(nodes)>512:return None
+    ranges=[]
+    for e in nodes:
+        parts=e.getAttribute('ref').split(':')
+        if len(parts)!=2:return None
+        a,b=map(cell_coord,parts)
+        if a is None or b is None or a[0]>b[0] or a[1]>b[1]:return None
+        ranges.append((*a,*b))
+    return ranges
+
+
+def describe_part(name, data, spec, shared, bindings, display_name=''):
+    # Called only after xml_process has checked XML/placeholder boundaries.
     doc=minidom.parseString(data)
     ns,group,tag=spec
-    snippets=[]; candidates=[]; seen=set(); used=set()
+    snippets=[];candidates=[];extended=[];structure=[];seen=set();used=set()
     def snippet(text):
         text=' '.join(text.split())
-        if text and len(snippets)<40: snippets.append(text[:240])
-    def candidate(cid,label,write):
-        if cid in seen: raise ValueError('Duplicate template field location')
+        if text and len(snippets)<40:snippets.append(text[:240])
+    def section(kind,locator,text,**extra):
+        if len(structure)<80:
+            structure.append({'kind':kind,'location':name+'#'+locator,'text':' '.join(text.split())[:240],**extra})
+    def candidate(cid,label,write,legacy=True):
+        if cid in seen:raise ValueError('Duplicate template field location')
         seen.add(cid)
-        if len(candidates)<80: candidates.append({'id':cid,'label':label})
+        target=candidates if legacy else extended
+        if len(target)<80:target.append({'id':cid,'label':label})
         if cid in bindings:
             write('{{'+bindings[cid]+'}}')
             used.add(cid)
     if ns in (W,A):
-        for p in doc.getElementsByTagNameNS(ns,'p'):
-            snippet(plain(p,ns))
-            if len(snippets)>=40: break
+        for i,p in enumerate(doc.getElementsByTagNameNS(ns,'p')):
+            text=plain(p,ns);snippet(text)
+            if ns==W:
+                styles=p.getElementsByTagNameNS(W,'pStyle')
+                style=styles[0].getAttributeNS(W,'val')[:80] if styles else ''
+                heading=bool(re.match(r'^(heading|title|标题)',style,re.I) or p.getElementsByTagNameNS(W,'outlineLvl'))
+                if text.strip():section('heading' if heading else 'paragraph','paragraph:'+str(i+1),text,style=style)
+                # Colon/underline lines in main body only. Blank suffix must
+                # be confined to last text node; never overwrite content.
+                if name!='word/document.xml' or heading or p.parentNode.namespaceURI!=W or p.parentNode.localName!='body' or not word_plain_paragraph(p):continue
+                match=re.fullmatch(r'([^:：\r\n]{1,80})[:：]([ \t]*(?:[_＿]{2,}[ \t]*)?)',text)
+                label=safe_label(match[1]) if match else ''
+                if not label or not any(c.isalnum() for c in label):continue
+                nodes=[t for r in elements(p,W,'r') for t in elements(r,W,'t')]
+                if not nodes:continue
+                t=nodes[-1];tail=''.join(c.data for c in t.childNodes if c.nodeType in (Node.TEXT_NODE,Node.CDATA_SECTION_NODE))
+                suffix=match[2]
+                if not tail or (suffix and not tail.endswith(suffix)):continue
+                prefix=tail[:-len(suffix)] if suffix else tail
+                if not suffix and not prefix.endswith((':','：')):continue
+                def write(value,t=t,prefix=prefix):
+                    while t.firstChild:t.removeChild(t.firstChild)
+                    t.appendChild(doc.createTextNode(prefix+value))
+                candidate(name+'#paragraph:'+str(i+1),label,write,legacy=False)
+            elif text.strip():section('slide_text','paragraph:'+str(i+1),text)
     if name=='word/document.xml':
         for i,row in enumerate(doc.getElementsByTagNameNS(W,'tr')):
             cells=elements(row,W,'tc')
-            if len(cells)!=2 or not only_elements(row,W,{'trPr','tc'}): continue
-            left,right=cells
-            if any(c.getElementsByTagNameNS(W,'gridSpan') or c.getElementsByTagNameNS(W,'vMerge') or c.getElementsByTagNameNS(W,'hMerge') for c in cells): continue
-            if not all(only_elements(c,W,{'tcPr','p'}) for c in cells): continue
-            lp,rp=elements(left,W,'p'),elements(right,W,'p')
-            if len(lp)!=1 or len(rp)!=1: continue
-            p=rp[0]
-            if not only_elements(lp[0],W,{'pPr','r'}) or not only_elements(p,W,{'pPr','r'}): continue
-            if any(not only_elements(run,W,{'rPr','t'}) for run in elements(lp[0],W,'r')+elements(p,W,'r')): continue
-            label=safe_label(plain(left,W))
-            if not label or plain(right,W).strip(): continue
-            # Only structurally empty cells, not placeholders consisting of spaces.
-            if plain(right,W)!='': continue
-            def write(value,p=p):
-                runs=elements(p,W,'r')
-                run=runs[0] if runs else child_element(doc,p,W,'r')
-                if not runs:p.appendChild(run)
-                ts=elements(run,W,'t')
-                t=ts[0] if ts else child_element(doc,run,W,'t')
-                if not ts:run.appendChild(t)
-                while t.firstChild:t.removeChild(t.firstChild)
-                t.appendChild(doc.createTextNode(value))
-            candidate(name+'#row:'+str(i+1),label,write)
+            if len(cells)>=2:section('table_row','row:'+str(i+1),' | '.join(plain(c,W)[:60] for c in cells[:12]),cells=len(cells))
+            if len(cells)<2 or len(cells)%2 or not only_elements(row,W,{'trPr','tc'}):continue
+            # Two-column rows retain exact legacy IDs.
+            if len(cells)>2 and any(c.getElementsByTagNameNS(W,'gridSpan') or c.getElementsByTagNameNS(W,'vMerge') or c.getElementsByTagNameNS(W,'hMerge') for c in cells):continue
+            for j in range(0,len(cells),2):
+                pair=word_pair(cells[j],cells[j+1])
+                if not pair:continue
+                label,p=pair
+                def write(value,p=p):write_word_blank(doc,p,value)
+                cid=name+'#row:'+str(i+1)+((':cell:'+str(j+2)) if len(cells)>2 else '')
+                candidate(cid,label,write,legacy=len(cells)==2)
     elif ns==S and name.startswith('xl/worksheets/'):
         def cell_text(c):
             if c.getElementsByTagNameNS(S,'f'):return ''
@@ -140,23 +227,26 @@ def describe_part(name, data, spec, shared, bindings):
                 v=''.join(x.data for x in vs[0].childNodes if x.nodeType==Node.TEXT_NODE)
                 if v.isdigit() and len(v)<10 and int(v)<len(shared):return shared[int(v)]
             return ''
-        merged=bool(doc.getElementsByTagNameNS(S,'mergeCell'))
+        ranges=merged_ranges(doc)
+        section('worksheet','sheet',display_name or name,merged_regions=len(doc.getElementsByTagNameNS(S,'mergeCell')))
+        def outside(coord):
+            return ranges is not None and not any(c1<=coord[0]<=c2 and r1<=coord[1]<=r2 for c1,r1,c2,r2 in ranges)
         for row in doc.getElementsByTagNameNS(S,'row'):
             previous=None
             for c in elements(row,S,'c'):
-                ref=c.getAttribute('r')
-                match=re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6})',ref)
-                label=safe_label(cell_text(c));snippet(cell_text(c))
-                if match and previous and not merged:
-                    prev_match,prev_label=previous
-                    if prev_label and match[2]==prev_match[2] and col_num(match[1])==col_num(prev_match[1])+1 and only_elements(c,S,set()) and c.getAttribute('t') in ('','n','inlineStr'):
+                ref=c.getAttribute('r');coord=cell_coord(ref);text=cell_text(c)
+                label=safe_label(text);snippet(text)
+                if text.strip() and coord:section('cell','cell:'+ref,text,sheet=display_name)
+                if coord and previous:
+                    prior,prev_label=previous
+                    if prev_label and coord[1]==prior[1] and coord[0]==prior[0]+1 and only_elements(c,S,set()) and c.getAttribute('t') in ('','n','inlineStr') and outside(prior) and outside(coord):
                         def write(value,c=c):
                             c.setAttribute('t','inlineStr')
                             inline=child_element(doc,c,S,'is');t=child_element(doc,inline,S,'t')
                             t.appendChild(doc.createTextNode(value));inline.appendChild(t);c.appendChild(inline)
-                        candidate(name+'#cell:'+ref,prev_label,write)
-                previous=(match,label) if match else None
-    return snippets,candidates,used,doc.toxml(encoding='UTF-8') if used else data
+                        candidate(name+'#cell:'+ref,prev_label,write,legacy=not ranges)
+                previous=(coord,label) if coord else None
+    return snippets,candidates,extended,structure,used,doc.toxml(encoding='UTF-8') if used else data
 
 
 def process(fmt, data, values=None, analysis=False, bindings=None):
@@ -174,7 +264,8 @@ def process(fmt, data, values=None, analysis=False, bindings=None):
             raise ValueError('Invalid or oversized OOXML package')
         if any(i.flag_bits & 1 or i.filename.startswith('/') or '\\' in i.filename or '..' in i.filename.split('/') or 'vbaproject' in i.filename.lower() or '_xmlsignatures/' in i.filename.lower() for i in infos):
             raise ValueError('Encrypted, macro, signed or unsafe package')
-        found = set(); replacements = {}; snippets=[]; candidates=[]; used=set(); original=set()
+        found = set(); replacements = {}; snippets=[]; candidates=[]; extended=[]; structure=[]; used=set(); original=set()
+        labels=sheet_names(z,names) if analysis and fmt=='xlsx' else {}
         shared=shared_values(z.read('xl/sharedStrings.xml')) if (analysis or bindings) and fmt=='xlsx' and 'xl/sharedStrings.xml' in names else []
         for i in sorted(infos,key=lambda entry:entry.filename):
             spec = parts(fmt,i.filename)
@@ -184,18 +275,20 @@ def process(fmt, data, values=None, analysis=False, bindings=None):
                 raw=z.read(i)
                 if analysis or bindings:
                     before,_=xml_process(raw,spec,None);original.update(before)
-                    ss,cc,uu,raw=describe_part(i.filename,raw,spec,shared,bindings)
+                    ss,cc,ee,st,uu,raw=describe_part(i.filename,raw,spec,shared,bindings,labels.get(i.filename,''))
                     snippets.extend({'part':i.filename,'text':x} for x in ss[:max(0,40-len(snippets))])
-                    candidates.extend(cc[:max(0,80-len(candidates))]);used.update(uu)
+                    candidates.extend(cc[:max(0,80-len(candidates))]);extended.extend(ee[:max(0,80-len(extended))]);structure.extend(st[:max(0,80-len(structure))]);used.update(uu)
                 f,b = xml_process(raw,spec,values)
                 found.update(f)
                 if values is not None and f:
                     replacements[i.filename]=b
                     if sum(len(v) for v in replacements.values())>LIMIT: raise ValueError('Rendered XML exceeds limit')
-        if set(bindings)!=used or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
+        # Legacy candidates always precede new ones across all parts.
+        candidates=(candidates+extended)[:80]
+        if set(bindings)!=used or not set(bindings).issubset(c['id'] for c in candidates) or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
         if analysis:
             if len(found)>200: raise ValueError('Too many template fields (maximum 200)')
-            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'preview_limited':len(snippets)>=40 or len(candidates)>=80}
+            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
         if values is None:
             return sorted(found)
         if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>100000 for v in values.values()):

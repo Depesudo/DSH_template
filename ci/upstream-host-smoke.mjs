@@ -249,7 +249,7 @@ try{
   assert.equal(health.core_ready,true);assert.equal(health.office_ready,true);assert.equal(health.python.source,light?'installer':'bundled');
   const {templates}=await call('template_search',{query:'hello'});assert.equal(templates.length,1);
   const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);
-  const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);
+  const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);assert.equal(analysis.review_schema,1);assert(Array.isArray(analysis.structure));
   const output=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'REAL_HARNESS_OK'}});
   assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
   // Dispatch through the real Connection exact-route owner gate on each
@@ -276,6 +276,8 @@ try{
   assert.equal((await manage({action:'list'})).total,1,'denied write must not publish');
   const first=await manage({action:'publish',library,meta,data});
   assert.equal(first.version,1);
+  const semantic=await call('template_search',{query:'Please use managed template for this task',format:'md'});
+  assert(semantic.templates.some(x=>x.id===first.id&&x.searchMatch.requiresConfirmation&&x.searchMatch.method==='metadata_phrase'));
   await manage({action:'list',view:'categories'},403,{principal:{kind:'test-non-owner'}});
   const overview=await manage({action:'list',view:'categories'});
   assert.equal(overview.total,2);assert.equal(overview.category_total,2);assert.deepEqual(overview.items,[]);

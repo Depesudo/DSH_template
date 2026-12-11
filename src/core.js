@@ -38,16 +38,7 @@ export async function scan(source) {
   }
   await walk(source,0); items.push(...await registered(source)); return items.sort((a,b)=>a.relativePath.localeCompare(b.relativePath));
 }
-export function search(items,query='',format) {
-  if(typeof query!=='string' || query.length>500) throw Error('查询必须为不超过500字符的文本');
-  const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const ranked=items.filter(t=>!format||t.format===format).map((t,index)=>{
-    const name=t.name.toLowerCase(),aliases=(t.aliases??[]).map(x=>x.toLowerCase()),category=t.category.toLowerCase(),description=(t.description??'').toLowerCase(),path=t.relativePath.toLowerCase();
-    const weights=terms.map(x=>name===x||aliases.includes(x)?12:name.includes(x)?8:aliases.some(a=>a.includes(x))?7:category.includes(x)?5:description.includes(x)?3:path.includes(x)?2:0);
-    return {t,index,score:weights.reduce((a,b)=>a+b,0),matches:weights.filter(Boolean).length};
-  });
-  return ranked.filter(x=>!terms.length||x.matches===terms.length).sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,100).map(x=>x.t);
-}
+export {search} from './search.js';
 export async function load(source,id) {
   source=await realpath(source);
   if(typeof id==='string'&&id.startsWith('managed-'))return registeredLoad(source,id);

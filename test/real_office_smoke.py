@@ -41,3 +41,30 @@ with TemporaryDirectory() as tmp:
     assert d.tables[0].cell(0,1).paragraphs[0].runs[0].bold
     s=load_workbook(p/'mapped.xlsx').active;assert s['A1'].value=='预算' and s['B1'].value==v and s['B1'].font.bold and s['C1'].value=='=SUM(1,2)'
     print('Real DOCX/XLSX blank-cell mapping, text and preserved style/formula PASS')
+
+
+# P1 real mixed-layout documents without explicit placeholders.
+with TemporaryDirectory() as tmp:
+    p=Path(tmp)
+    d=Document();d.add_heading('立项基本信息',level=1)
+    run=d.add_paragraph().add_run('项目名称：____');run.bold=True
+    d.add_paragraph('已有说明：不修改')
+    table=d.add_table(rows=1,cols=4)
+    table.cell(0,0).text='预算';table.cell(0,2).text='日期'
+    table.cell(0,1).paragraphs[0].add_run().bold=True
+    d.save(p/'p1.docx')
+    w=Workbook();s=w.active;s.title='预算表'
+    s['A1']='预算';s['B1'].font=Font(bold=True,color='112233');s['C1']='=SUM(1,2)'
+    s['A2']='合并信息';s.merge_cells('A2:B2')
+    s['A3']='已有数值';s['B3']=5;w.save(p/'p1.xlsx')
+    code="""import {office} from './src/office.js';import {analyzeBytes} from './src/analysis.js';import {readFile,writeFile} from 'node:fs/promises';import assert from 'node:assert/strict';const [dir,pythonPath]=process.argv.slice(1);for(const format of ['docx','xlsx']){const b=await readFile(dir+'/p1.'+format),report=await analyzeBytes({pythonPath},format,b);assert.equal(report.fields.length,0);assert.equal(report.status,'needs_review');assert.equal(report.candidates.length,format==='docx'?3:1,JSON.stringify(report));assert(report.structure.some(x=>x.kind===(format==='docx'?'heading':'worksheet')));const budget=report.suggestions.find(d=>d.label==='预算');assert.equal(budget.type,'number');const values={budget:'250'};const bindings={[budget.candidate]:'budget'};if(format==='docx'){const project=report.suggestions.find(d=>d.label==='项目名称');values.project='智造';bindings[project.candidate]='project';}else{assert.equal(budget.location,'预算表 / B1');}await writeFile(dir+'/p1-rendered.'+format,await office({pythonPath},format,b,values,{bindings}));}"""
+    subprocess.run(['node','--input-type=module','-e',code,str(p),sys.executable],cwd=Path(__file__).resolve().parents[1],check=True)
+    d=Document(p/'p1-rendered.docx')
+    assert d.paragraphs[1].text=='项目名称：智造' and d.paragraphs[1].runs[0].bold
+    assert d.paragraphs[2].text=='已有说明：不修改'
+    assert d.tables[0].cell(0,1).text=='250' and d.tables[0].cell(0,1).paragraphs[0].runs[0].bold
+    assert d.tables[0].cell(0,2).text=='日期' and d.tables[0].cell(0,3).text==''
+    s=load_workbook(p/'p1-rendered.xlsx').active
+    assert s.title=='预算表' and s['B1'].value=='250' and s['B1'].font.bold
+    assert str(s.merged_cells)=='A2:B2' and s['C1'].value=='=SUM(1,2)' and s['B3'].value==5
+    print('P1 REAL DOCUMENT REVIEW: mixed-layout Word and nonmerged Excel mapping, original content/style preserved PASS')

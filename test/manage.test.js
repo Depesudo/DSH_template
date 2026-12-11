@@ -223,3 +223,20 @@ test('category overview returns summaries only and filters the entire active lib
  assert.deepEqual(again.items.map(x=>x.id),[restored.id]);
  assert.equal(await readFile(join(config.templateDir,'研发','raw-24.txt'),'utf8'),'raw source');
 });
+
+
+test('P1 structural preview and field-label retrieval preserve the review contract',async t=>{
+ const {call}=await fixture(t),{library}=await call({action:'list'});
+ const bytes=Buffer.from('# 项目概况\n内容：{{topic}}\n').toString('base64');
+ const report=await call({action:'analyze-upload',library,name:'report.md',data:bytes});
+ assert.equal(report.review_schema,1);assert.equal(report.content_is_untrusted,true);
+ assert.equal(report.structure[0].kind,'heading');assert.deepEqual(report.fields,['topic']);assert.deepEqual(report.suggestions,[]);
+ const definitions=[{...report.fieldDefinitions[0],label:'项目目标',type:'long_text'}];
+ const stored=await call({action:'publish',library,meta:{...meta,name:'report.md'},data:bytes,analysisSha:report.sha256,fieldDefinitions:definitions});
+ assert.deepEqual(stored.fieldDefinitions,definitions);
+ assert.deepEqual((await call({action:'list',query:'项目目标',view:'items'})).items.map(x=>x.id),[stored.id]);
+ const existing=await call({action:'analyze-existing',library,id:stored.id,expectedVersion:1});
+ assert.deepEqual(existing.fieldDefinitions,definitions);assert.equal(existing.sha256,report.sha256);
+ const pdf=await call({action:'analyze-upload',library,name:'form.pdf',data:Buffer.from('%PDF-1.4').toString('base64')});
+ assert.equal(pdf.status,'copy_only');assert.equal(pdf.suggestions.length,0);assert(pdf.warnings.some(x=>x.includes('只支持原样复制')));
+});

@@ -91,7 +91,7 @@ export function createManagementHandler(config){
         request.signal.throwIfAborted();
         const rows=snapshot.filter(t=>(!category||t.category===category)&&(!format||t.format===format)&&
           (!sourceType||(sourceType==='registered'?t.registered===true:t.registered!==true))&&
-          q.every(word=>[t.name,t.category,t.relativePath,t.description??'',...(t.aliases??[])].join(' ').toLowerCase().includes(word)));
+          q.every(word=>[t.name,t.category,t.relativePath,t.description??'',...(t.aliases??[]),...(t.fieldDefinitions??[]).map(d=>d.label)].join(' ').toLowerCase().includes(word)));
         const common={library,template_dir:source,output_dir:dirs.output,total:rows.length};
         const pageOffset=(n,size)=>Math.min(offset,Math.max(0,Math.floor((n-1)/size)*size));
         if(view==='categories'){

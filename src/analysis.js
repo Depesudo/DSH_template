@@ -6,17 +6,34 @@ const exactFields=text=>[...new Set([...text.matchAll(/\{\{([A-Za-z_][A-Za-z0-9_
 const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
 export async function analyzeBytes(config,format,bytes){
  const sha256=createHash('sha256').update(bytes).digest('hex');
- let report={fields:[],snippets:[],candidates:[],preview_limited:false};
+ let report={fields:[],snippets:[],candidates:[],structure:[],partNames:{},preview_limited:false};
  if(['md','txt'].includes(format)){
    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
    report.fields=exactFields(text);
    const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
    report.snippets=lines.slice(0,40).map((text,i)=>({part:'text:'+String(i+1),text:text.slice(0,240)}));
+   report.structure=lines.slice(0,80).map((line,i)=>({kind:/^#{1,6}\s/.test(line)?'heading':'paragraph',location:'text:line:'+String(i+1),text:line.slice(0,240)}));
    report.preview_limited=lines.length>40;
  }else if(officeFormats.has(format))report=await office(config,format,bytes,undefined,{analysis:true});
  else if(format!=='pdf')throw Error('不支持的模板格式');
  if(report.fields.length>200)throw Error('模板字段超过200个');
- return {...report,sha256,format,status:report.fields.length?'fillable':report.candidates.length?'needs_review':'copy_only',content_is_untrusted:true};
+ const occupied=new Set(report.fields);
+ const suggestions=report.candidates.map(candidate=>{
+   let i=1;while(occupied.has('field_'+i))i++;
+   const key='field_'+i;occupied.add(key);
+   const [part,where]=candidate.id.split('#');
+   const loc=where?.startsWith('row:')?'Word 表格行 '+where.split(':')[1]+(where.includes(':cell:')?' / 单元格 '+where.split(':')[3]:' / 右侧空白单元格'):where?.startsWith('paragraph:')?'Word 正文段落 '+where.split(':')[1]+' / 标签后的空白':where?.startsWith('cell:')?(report.partNames?.[part]||part)+' / '+where.split(':')[1]:candidate.id;
+   const label=candidate.label;
+   // Suggestions do not activate bindings and do not alter existing fields.
+   const type=/日期|年月日|截止日|date\b/i.test(label)?'date':/^(?:数量|金额|预算|单价|总价|费用|成本|count|amount|budget)(?:[（(][^）)]{1,12}[）)])?$/i.test(label)?'number':/^(?:项目目标|主要内容|工作内容|情况说明|意见|备注|总结|description|notes)$/i.test(label)?'long_text':'text';
+   return {candidate:candidate.id,key,label,type,required:true,instructions:'',location:loc,source:'local_rule'};
+ });
+ const warnings=[];
+ if(format==='pdf')warnings.push('PDF 当前只支持原样复制，不提取文本或表单。');
+ if(officeFormats.has(format))warnings.push('仅识别受支持结构；未识别区域、公式、合并目标、动态行和复杂排版不自动填写。');
+ if(format==='xlsx')warnings.push('数字、日期建议仅用于字段值校验；P1 仍按文本写入。');
+ if(report.preview_limited)warnings.push('解析预览或候选数量达到上限，请分模板或人工核对。');
+ return {...report,sha256,format,suggestions,warnings,review_schema:1,status:report.fields.length?'fillable':report.candidates.length?'needs_review':'copy_only',content_is_untrusted:true};
 }
 export function defaultDefinitions(report){
  return report.fields.map(key=>({key,label:key,type:'text',required:true,instructions:''}));
