@@ -1,5 +1,8 @@
 # 开发进度
 
+## 2026-12-11 | P2 0.3.0-alpha.2（候选）
+P1 #89 17/17、三种离线包已验收；用户授权自主逐阶段开发 P2-P4。P2 实现安全跨 Word run、软换行、明确审核的 Excel 原生数值/日期/布尔、重算请求、受限动态行；保留旧类型文本语义与安装机制。复杂公式重写、动态行与公式/图表的组合、精确视觉分页不自动处理。新增回归后独立 CI 验收；不将候选视为已交付。
+
 ## 2026-12-11 | P1 0.3.0-alpha.1 智能模板解析（候选）
 - 首轮 [CI #88](https://github.com/Depesudo/DSH_template/actions/runs/48723597590)：真实 Chromium 审核/生成与 Windows/Linux Office 读回均通过；Linux Node 48/48，Windows 46 通过、2 平台条件跳过、0 失败，Python Office 测试通过。三个包在既有 README 用户说明专用校验处失败（新增标题含“开发候选”），未上传产物，宿主矩阵及最终门禁跳过。已将 README 改为纯使用说明，开发路线仍留在独立文档；不修改 verify-package.mjs 或降低门禁。第二轮待验收。
 - 基线 [v0.1.0-alpha.15.11](https://github.com/Depesudo/DSH_template/releases/tag/v0.1.0-alpha.15.11)，#86 17/17、三个离线包正式预发布，用户此前确认 alpha.15.10 现场可用。新版不变更安装机制和原发布 Tag。

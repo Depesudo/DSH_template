@@ -1,5 +1,5 @@
 """Restricted OOXML text replacement, Python standard library only."""
-import io, json, posixpath, re, sys, zipfile
+import datetime, decimal, io, json, posixpath, re, sys, zipfile
 from collections import Counter
 from xml.dom import minidom, Node
 
@@ -21,42 +21,73 @@ def parts(fmt, name):
         return S, 'is', 't'
     return None
 
+def text_value(node):
+    return ''.join(c.data for c in node.childNodes if c.nodeType in (Node.TEXT_NODE,Node.CDATA_SECTION_NODE))
+
+
+def set_text(doc,node,value,word_breaks=False):
+    if any(ord(c)<32 and c not in '\t\n\r' or 0xD800<=ord(c)<=0xDFFF or ord(c) in (0xFFFE,0xFFFF) for c in value):
+        raise ValueError('Invalid XML character')
+    value=value.replace('\r\n','\n').replace('\r','\n') if word_breaks else value
+    parent=node.parentNode
+    chunks=value.split('\n') if word_breaks and parent.namespaceURI==W and parent.localName=='r' else [value]
+    while node.firstChild:node.removeChild(node.firstChild)
+    node.appendChild(doc.createTextNode(chunks[0]))
+    node.setAttributeNS(XML,'xml:space','preserve')
+    anchor=node
+    for chunk in chunks[1:]:
+        br=child_element(doc,parent,W,'br')
+        parent.insertBefore(br,anchor.nextSibling)
+        t=child_element(doc,parent,W,'t')
+        t.setAttributeNS(XML,'xml:space','preserve')
+        t.appendChild(doc.createTextNode(chunk))
+        parent.insertBefore(t,br.nextSibling)
+        anchor=t
+
+
 def xml_process(data, spec, values):
-    if b'\x00' in data or re.search(br'<!\s*(DOCTYPE|ENTITY)', data, re.I):
-        raise ValueError('Unsupported XML encoding or DTD')
-    doc = minidom.parseString(data)
-    ns, group, tag = spec
-    found = set()
-    budget = len(data)
-    for container in doc.getElementsByTagNameNS(ns, group):
-        nodes = list(container.getElementsByTagNameNS(ns, tag))
-        # Word nested paragraphs (e.g. text boxes) must not be processed twice.
+    doc=safe_xml(data)
+    ns,group,tag=spec
+    found=set();budget=len(data)
+    for container in doc.getElementsByTagNameNS(ns,group):
+        nodes=list(container.getElementsByTagNameNS(ns,tag))
         def belongs(n):
-            p = n.parentNode
+            p=n.parentNode
             while p is not None:
-                if p.nodeType == Node.ELEMENT_NODE and p.namespaceURI == ns and p.localName == group:
-                    return p is container
-                p = p.parentNode
+                if p.nodeType==Node.ELEMENT_NODE and p.namespaceURI==ns and p.localName==group:return p is container
+                p=p.parentNode
             return False
-        nodes = [n for n in nodes if belongs(n)]
-        texts = [''.join(c.data for c in n.childNodes if c.nodeType in (Node.TEXT_NODE, Node.CDATA_SECTION_NODE)) for n in nodes]
-        if Counter(PAT.findall(''.join(texts))) != Counter(k for t in texts for k in PAT.findall(t)):
-            raise ValueError('Placeholder split across formatted runs; retype it in one run')
-        for n, t in zip(nodes, texts):
-            keys = PAT.findall(t)
-            found.update(keys)
-            if values is not None and keys:
-                # Bound expansion before allocating; XML escaping can expand up to 6x.
-                budget += sum(6 * len(values.get(k, '')) for k in keys)
-                if budget > 10*1024*1024: raise ValueError('Rendered XML part too large')
-                result = PAT.sub(lambda m: values.get(m[1], m[0]), t)
-                if any(ord(c) < 32 and c not in '\t\n\r' or 0xD800 <= ord(c) <= 0xDFFF or ord(c) in (0xFFFE,0xFFFF) for c in result):
-                    raise ValueError('Invalid XML character')
-                while n.firstChild:
-                    n.removeChild(n.firstChild)
-                n.appendChild(doc.createTextNode(result))
-                n.setAttributeNS(XML, 'xml:space', 'preserve')
-    return found, doc.toxml(encoding='UTF-8') if values is not None and found else data
+        nodes=[n for n in nodes if belongs(n)]
+        texts=[text_value(n) for n in nodes]
+        matches=list(PAT.finditer(''.join(texts)))
+        split=Counter(m[1] for m in matches)!=Counter(k for t in texts for k in PAT.findall(t))
+        # Only join adjacent plain Word runs. Do not cross fields, hyperlinks,
+        # drawings, tabs, breaks, revision markup, or spreadsheet rich text.
+        if split and (ns!=W or not word_plain_paragraph(container)):
+            raise ValueError('Placeholder split across unsupported formatted runs')
+        found.update(m[1] for m in matches)
+        if values is None or not matches:continue
+        budget+=sum(6*len(values.get(m[1],'')) for m in matches)
+        if budget>10*1024*1024:raise ValueError('Rendered XML part too large')
+        offsets=[];pos=0
+        for t in texts:offsets.append((pos,pos+len(t)));pos+=len(t)
+        changed=set()
+        # Reverse source offsets ensure inserted content is never re-parsed
+        # as a template expression. A split replacement inherits its first run.
+        for m in reversed(matches):
+            value=values.get(m[1],m[0])
+            a=next(i for i,(lo,hi) in enumerate(offsets) if lo<=m.start()<hi)
+            b=next(i for i,(lo,hi) in enumerate(offsets) if lo<m.end()<=hi)
+            left=m.start()-offsets[a][0];right=m.end()-offsets[b][0]
+            if a==b:texts[a]=texts[a][:left]+value+texts[a][right:]
+            else:
+                texts[a]=texts[a][:left]+value
+                for i in range(a+1,b):texts[i]=''
+                texts[b]=texts[b][right:]
+            changed.update(range(a,b+1))
+        for i in sorted(changed):
+            set_text(doc,nodes[i],texts[i],word_breaks=ns==W)
+    return found,doc.toxml(encoding='UTF-8') if values is not None and found else data
 
 
 def elements(node, ns, tag=None):
@@ -252,7 +283,198 @@ def describe_part(name, data, spec, shared, bindings, display_name=''):
     return snippets,candidates,extended,structure,used,doc.toxml(encoding='UTF-8') if used else data
 
 
-def process(fmt, data, values=None, analysis=False, bindings=None):
+# Explicit advanced definitions are opt-in. Old number/date fields continue
+# to use strings; the source document is never converted in place.
+NATIVE_TYPES={'xlsx_number','xlsx_date','xlsx_boolean'}
+ADVANCED_TYPES=NATIVE_TYPES|{'rows'}
+KEY=re.compile(r'[A-Za-z_][A-Za-z_0-9]{0,63}')
+
+
+def native_value(kind,value):
+    if not value.strip():return None,None
+    value=value.strip()
+    if kind=='xlsx_number':
+        if len(value)>340 or not re.fullmatch(r'[+-]?(?:\d+(?:\.\d+)?|\.\d+)',value):
+            raise ValueError('Invalid Excel numeric field')
+        d=decimal.Decimal(value)
+        if not d.is_finite() or (d and not -307<=d.adjusted()<=307) or len(d.normalize().as_tuple().digits)>15:
+            raise ValueError('Excel number exceeds supported precision or range')
+        return 'n',format(d,'f')
+    if kind=='xlsx_date':
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',value):raise ValueError('Invalid Excel date')
+        date=datetime.date.fromisoformat(value)
+        if date.year<1900:raise ValueError('Excel date must be 1900 or later')
+        return 'd',date.isoformat()+'T00:00:00'
+    if kind=='xlsx_boolean' and value in ('true','false'):
+        return 'b','1' if value=='true' else '0'
+    raise ValueError('Invalid Excel boolean or field type')
+
+
+def shared_key_map(shared,types):
+    out={}
+    for idx,text in enumerate(shared):
+        matches=set(PAT.findall(text))&set(types)
+        if not matches:continue
+        m=PAT.fullmatch(text)
+        if not m or m[1] not in types:raise ValueError('Native Excel fields must occupy the entire cell')
+        out[idx]=m[1]
+    return out
+
+
+def typed_cells(data,types,values,shared_map):
+    doc=safe_xml(data);converted=set()
+    ranges=merged_ranges(doc)
+    if ranges is None:raise ValueError('Unsupported Excel merge map')
+    for c in doc.getElementsByTagNameNS(S,'c'):
+        kind=c.getAttribute('t');key=None;vs=elements(c,S,'v')
+        if kind=='s' and len(vs)==1:
+            index=text_value(vs[0])
+            if index.isdigit() and len(index)<10:key=shared_map.get(int(index))
+        elif kind=='inlineStr':
+            m=PAT.fullmatch(plain(c,S));key=m[1] if m and m[1] in types else None
+        if key is None:continue
+        coord=cell_coord(c.getAttribute('r'))
+        if not coord or any(c1<=coord[0]<=c2 and r1<=coord[1]<=r2 and coord!=(c1,r1) for c1,r1,c2,r2 in ranges):
+            raise ValueError('Native field targets an invalid or covered merged cell')
+        if c.getElementsByTagNameNS(S,'f') or not only_elements(c,S,{'is','v'}):
+            raise ValueError('Native field overlaps formula or complex cell')
+        typ,val=native_value(types[key],values[key])
+        for child in list(c.childNodes):
+            if child.nodeType==Node.ELEMENT_NODE:c.removeChild(child)
+        if typ is None:
+            if c.hasAttribute('t'):c.removeAttribute('t')
+        else:
+            c.setAttribute('t',typ)
+            v=child_element(doc,c,S,'v');v.appendChild(doc.createTextNode(val));c.appendChild(v)
+        converted.add(key)
+    return converted,doc.toxml(encoding='UTF-8') if converted else data
+
+
+def row_values(value,columns):
+    try:rows=json.loads(value)
+    except (ValueError,TypeError):raise ValueError('Repeat field must be a JSON array of rows') from None
+    if not isinstance(rows,list) or not 1<=len(rows)<=100 or any(not isinstance(row,list) or len(row)!=columns or any(not isinstance(v,str) or len(v)>5000 for v in row) for row in rows):
+        raise ValueError('Repeat rows require 1-100 rows of the exact column count, strings only')
+    return rows
+
+
+def simple_word_cell(c):
+    ps=elements(c,W,'p')
+    return len(ps)==1 and only_elements(c,W,{'tcPr','p'}) and word_plain_paragraph(ps[0]) and not any(c.getElementsByTagNameNS(W,n) for n in ('gridSpan','vMerge','hMerge','bookmarkStart','bookmarkEnd','sdt','drawing'))
+
+
+def repeat_specs(name,doc):
+    """Explicit, safe row markers; no guessing or global layout changes."""
+    specs=[]
+    if name=='word/document.xml':
+        for i,row in enumerate(doc.getElementsByTagNameNS(W,'tr')):
+            tbl=row.parentNode
+            if tbl.namespaceURI!=W or tbl.localName!='tbl' or tbl.parentNode.namespaceURI!=W or tbl.parentNode.localName!='body':continue
+            cells=elements(row,W,'tc')
+            if not 2<=len(cells)<=20 or not only_elements(row,W,{'trPr','tc'}) or row.getElementsByTagNameNS(W,'tblHeader') or not all(simple_word_cell(c) for c in cells):continue
+            m=PAT.fullmatch(plain(cells[0],W))
+            if not m or any(plain(c,W) for c in cells[1:]):continue
+            # Require an exact single text node, not a split marker.
+            ts=cells[0].getElementsByTagNameNS(W,'t')
+            if len(ts)!=1 or text_value(ts[0])!=m[0]:continue
+            specs.append((m[1],len(cells),'row:'+str(i+1),row))
+    elif re.fullmatch(r'xl/worksheets/sheet\d+\.xml',name):
+        root=doc.documentElement
+        if root.namespaceURI!=S or not only_elements(root,S,{'sheetPr','dimension','sheetViews','sheetFormatPr','cols','sheetData','pageMargins','pageSetup','printOptions'}):return []
+        sheets=elements(root,S,'sheetData')
+        if len(sheets)!=1:return []
+        rows=elements(sheets[0],S,'row')
+        if not rows:return []
+        row=rows[-1];cells=elements(row,S,'c')
+        if not 2<=len(cells)<=20 or not only_elements(row,S,{'c'}):return []
+        coords=[cell_coord(c.getAttribute('r')) for c in cells]
+        if any(c is None for c in coords) or any(c[1]!=coords[0][1] or c[0]!=coords[0][0]+i for i,c in enumerate(coords)) or row.getAttribute('r')!=str(coords[0][1]):return []
+        if any(cell_coord(c.getAttribute('r')) is None or cell_coord(c.getAttribute('r'))[1]>=coords[0][1] for r in rows[:-1] for c in elements(r,S,'c')):return []
+        first=cells[0]
+        m=PAT.fullmatch(plain(first,S)) if first.getAttribute('t')=='inlineStr' else None
+        if not m or not only_elements(first,S,{'is'}) or any(not only_elements(c,S,set()) or c.getAttribute('t') not in ('','n','inlineStr') for c in cells[1:]):return []
+        specs.append((m[1],len(cells),'row:'+row.getAttribute('r'),row))
+    return specs
+
+
+def repeat_allowed_xlsx(z,names):
+    book=safe_xml(z.read('xl/workbook.xml'))
+    if book.getElementsByTagNameNS(S,'definedName') or book.getElementsByTagNameNS(S,'externalReference'):return False
+    if any(n.startswith(('xl/tables/','xl/drawings/','xl/externalLinks/','xl/pivot')) for n in names):return False
+    for name in names:
+        if re.fullmatch(r'xl/worksheets/sheet\d+\.xml',name):
+            if z.getinfo(name).file_size>10*1024*1024:return False
+            if safe_xml(z.read(name)).getElementsByTagNameNS(S,'f'):return False
+    return True
+
+
+def expand_rows(name,data,values,types,allow_xlsx):
+    doc=safe_xml(data);specs=repeat_specs(name,doc);applied=set()
+    for key,columns,where,row in specs:
+        if types.get(key)!='rows':continue
+        if key in applied:raise ValueError('Repeat marker must be unique')
+        if name.startswith('xl/') and not allow_xlsx:raise ValueError('Excel repeat requires a simple formula-free workbook')
+        rows=row_values(values[key],columns)
+        parent=row.parentNode
+        if name.startswith('word/'):
+            for fields in rows:
+                clone=row.cloneNode(True)
+                for c,v in zip(elements(clone,W,'tc'),fields):
+                    p=elements(c,W,'p')[0]
+                    ts=c.getElementsByTagNameNS(W,'t')
+                    if ts:
+                        for t in ts:set_text(doc,t,'')
+                        set_text(doc,ts[0],v,word_breaks=True)
+                    else:
+                        write_word_blank(doc,p,v)
+                        if '\n' in v or '\r' in v:set_text(doc,c.getElementsByTagNameNS(W,'t')[0],v,word_breaks=True)
+                parent.insertBefore(clone,row)
+        else:
+            old=int(row.getAttribute('r'))
+            if old+len(rows)-1>1048576:raise ValueError('Excel row limit exceeded')
+            for n,fields in enumerate(rows,old):
+                clone=row.cloneNode(True);clone.setAttribute('r',str(n))
+                for c,v in zip(elements(clone,S,'c'),fields):
+                    col=re.fullmatch(r'([A-Z]{1,3})[0-9]+',c.getAttribute('r'))[1];c.setAttribute('r',col+str(n))
+                    for ch in list(c.childNodes):
+                        if ch.nodeType==Node.ELEMENT_NODE:c.removeChild(ch)
+                    c.setAttribute('t','inlineStr')
+                    inline=child_element(doc,c,S,'is');t=child_element(doc,inline,S,'t')
+                    t.appendChild(doc.createTextNode(''));inline.appendChild(t);c.appendChild(inline);set_text(doc,t,v)
+                parent.insertBefore(clone,row)
+            dims=elements(doc.documentElement,S,'dimension')
+            if dims:
+                refs=[cell_coord(c.getAttribute('r')) for c in doc.getElementsByTagNameNS(S,'c')]
+                refs=[x for x in refs if x]
+                def col_name(x):
+                    r=''
+                    while x:x,n=divmod(x-1,26);r=chr(65+n)+r
+                    return r
+                dims[0].setAttribute('ref',col_name(min(x[0] for x in refs))+str(min(x[1] for x in refs))+':'+col_name(max(x[0] for x in refs))+str(max(x[1] for x in refs)))
+        parent.removeChild(row);applied.add(key)
+    return applied,doc.toxml(encoding='UTF-8') if applied else data
+
+
+def recalc_book(data):
+    doc=safe_xml(data);root=doc.documentElement
+    if root.namespaceURI!=S or root.localName!='workbook':raise ValueError('Native Excel fields require a standard workbook')
+    nodes=elements(root,S,'calcPr')
+    if len(nodes)>1:raise ValueError('Invalid calculation properties')
+    calc=nodes[0] if nodes else child_element(doc,root,S,'calcPr')
+    if not nodes:
+        after={'oleSize','customWorkbookViews','pivotCaches','smartTagPr','smartTagTypes','webPublishing','fileRecoveryPr','webPublishObjects','extLst'}
+        root.insertBefore(calc,next((e for e in elements(root,S) if e.localName in after),None))
+    for k,v in {'calcMode':'auto','fullCalcOnLoad':'1','forceFullCalc':'1'}.items():calc.setAttribute(k,v)
+    return doc.toxml(encoding='UTF-8')
+
+
+def process(fmt, data, values=None, analysis=False, bindings=None, field_types=None):
+    field_types={} if field_types is None else field_types
+    if not isinstance(field_types,dict) or any(not isinstance(k,str) or not KEY.fullmatch(k) or v not in ADVANCED_TYPES for k,v in field_types.items()) or (field_types and (values is None or not set(field_types)<=set(values))):raise ValueError('Invalid advanced fields')
+    if any(v in NATIVE_TYPES and fmt!='xlsx' or v=='rows' and fmt not in ('docx','xlsx') for v in field_types.values()):raise ValueError('Advanced field is not supported for this format')
+    native={k:v for k,v in field_types.items() if v in NATIVE_TYPES}
+    repeat={k:v for k,v in field_types.items() if v=='rows'}
+    render_values=None if values is None else {k:('{{'+k+'}}') if k in repeat else v for k,v in values.items()}
     bindings={} if bindings is None else bindings
     if not isinstance(bindings,dict) or len(bindings)>80 or any(not isinstance(k,str) or len(k)>180 or not isinstance(v,str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}',v) for k,v in bindings.items()) or len(set(bindings.values()))!=len(bindings):
         raise ValueError('Invalid template field bindings')
@@ -269,7 +491,10 @@ def process(fmt, data, values=None, analysis=False, bindings=None):
             raise ValueError('Encrypted, macro, signed or unsafe package')
         found = set(); replacements = {}; snippets=[]; candidates=[]; extended=[]; structure=[]; used=set(); original=set()
         labels=sheet_names(z,names) if analysis and fmt=='xlsx' else {}
-        shared=shared_values(z.read('xl/sharedStrings.xml')) if (analysis or bindings) and fmt=='xlsx' and 'xl/sharedStrings.xml' in names else []
+        shared=shared_values(z.read('xl/sharedStrings.xml')) if (analysis or bindings or native) and fmt=='xlsx' and 'xl/sharedStrings.xml' in names else []
+        shared_map=shared_key_map(shared,native) if native else {}
+        allow_xlsx=repeat_allowed_xlsx(z,names) if fmt=='xlsx' and (analysis or repeat) else False
+        converted=set();expanded=set();repeat_fields=[]
         for i in sorted(infos,key=lambda entry:entry.filename):
             spec = parts(fmt,i.filename)
             if spec:
@@ -281,17 +506,33 @@ def process(fmt, data, values=None, analysis=False, bindings=None):
                     ss,cc,ee,st,uu,raw=describe_part(i.filename,raw,spec,shared,bindings,labels.get(i.filename,''))
                     snippets.extend({'part':i.filename,'text':x} for x in ss[:max(0,40-len(snippets))])
                     candidates.extend(cc[:max(0,80-len(candidates))]);extended.extend(ee[:max(0,80-len(extended))]);structure.extend(st[:max(0,80-len(structure))]);used.update(uu)
-                f,b = xml_process(raw,spec,values)
-                found.update(f)
-                if values is not None and f:
+                f0,_=xml_process(raw,spec,None)
+                found.update(f0)
+                if analysis and (fmt=='docx' or allow_xlsx):
+                    for key,cols,where,_ in repeat_specs(i.filename,safe_xml(raw)):
+                        repeat_fields.append({'key':key,'columns':cols,'location':i.filename+'#'+where})
+                if native and i.filename.startswith('xl/worksheets/'):
+                    done,raw=typed_cells(raw,native,values,shared_map);converted.update(done)
+                f,b=xml_process(raw,spec,render_values)
+                if native and i.filename!='xl/sharedStrings.xml' and set(f)&set(native):raise ValueError('Native Excel field must occupy the entire cell')
+                if repeat and set(f0)&set(repeat):
+                    # No same marker outside the approved row or in other parts.
+                    allowed={k for k,_,_,_ in repeat_specs(i.filename,safe_xml(raw)) if k in repeat}
+                    for k in set(f0)&set(repeat):
+                        if k not in allowed or k in expanded or raw.count(('{{'+k+'}}').encode())!=1:raise ValueError('Repeat marker must occur once in a supported row')
+                    done,b=expand_rows(i.filename,b,values,repeat,allow_xlsx);expanded.update(done)
+                if values is not None and (f0 or (native and i.filename.startswith('xl/worksheets/') and raw!=z.read(i))):
                     replacements[i.filename]=b
                     if sum(len(v) for v in replacements.values())>LIMIT: raise ValueError('Rendered XML exceeds limit')
+        if native and converted!=set(native):raise ValueError('Native Excel field has no supported cell')
+        if repeat and expanded!=set(repeat):raise ValueError('Repeat marker has no supported row')
+        if native:replacements['xl/workbook.xml']=recalc_book(z.read('xl/workbook.xml'))
         # Legacy candidates always precede new ones across all parts.
         candidates=(candidates+extended)[:80]
         if set(bindings)!=used or not set(bindings).issubset(c['id'] for c in candidates) or original.intersection(bindings.values()): raise ValueError('Template binding location changed or key collides with placeholder')
         if analysis:
             if len(found)>200: raise ValueError('Too many template fields (maximum 200)')
-            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
+            return {'fields':sorted(found),'snippets':snippets,'candidates':candidates,'structure':structure,'partNames':labels,'repeatFields':repeat_fields[:40],'preview_limited':len(snippets)>=40 or len(candidates)>=80 or len(structure)>=80}
         if values is None:
             return sorted(found)
         if not isinstance(values,dict) or set(values)!=found or any(not isinstance(v,str) or len(v)>100000 for v in values.values()):
@@ -307,7 +548,7 @@ def main():
     req=json.loads(sys.stdin.buffer.readline(5*1024*1024))
     data=sys.stdin.buffer.read(25*1024*1024+1)
     if len(data)>25*1024*1024: raise ValueError('Input too large')
-    result=process(req['format'],data,req.get('values'),req.get('analysis',False),req.get('bindings'))
+    result=process(req['format'],data,req.get('values'),req.get('analysis',False),req.get('bindings'),req.get('fieldTypes'))
     sys.stdout.buffer.write(json.dumps(result).encode() if isinstance(result,(list,dict)) else result)
 
 if __name__=='__main__':

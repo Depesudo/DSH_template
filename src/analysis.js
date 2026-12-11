@@ -1,7 +1,8 @@
 import {createHash} from 'node:crypto';
 import {office,officeFormats} from './office.js';
 const keyPattern=/^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-const fieldTypes=new Set(['text','long_text','number','date']);
+export const advancedTypes=new Set(['xlsx_number','xlsx_date','xlsx_boolean','rows']);
+const fieldTypes=new Set(['text','long_text','number','date',...advancedTypes]);
 const exactFields=text=>[...new Set([...text.matchAll(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g)].map(x=>x[1]))];
 const clean=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
 export async function analyzeBytes(config,format,bytes){
@@ -31,7 +32,7 @@ export async function analyzeBytes(config,format,bytes){
  const warnings=[];
  if(format==='pdf')warnings.push('PDF 当前只支持原样复制，不提取文本或表单。');
  if(officeFormats.has(format))warnings.push('仅识别受支持结构；未识别区域、公式、合并目标、动态行和复杂排版不自动填写。');
- if(format==='xlsx')warnings.push('数字、日期建议仅用于字段值校验；P1 仍按文本写入。');
+ if(format==='xlsx')warnings.push('原数字/日期类型仍按文本写入；可显式选择 Excel 原生数值、日期或布尔。公式在 Office/WPS 打开后重算，插件不计算公式。');
  if(report.preview_limited)warnings.push('解析预览或候选数量达到上限，请分模板或人工核对。');
  return {...report,sha256,format,suggestions,warnings,review_schema:1,status:report.fields.length?'fillable':report.candidates.length?'needs_review':'copy_only',content_is_untrusted:true};
 }
@@ -59,6 +60,8 @@ export function validateDefinitions(report,definitions){
    if(d.candidate!==undefined){
      if(expected.has(d.key)||!locations.has(d.candidate))throw Error('字段绑定与模板解析结果不一致');
    }else if(!expected.delete(d.key))throw Error('字段定义包含不存在的占位符');
+   if(d.type.startsWith('xlsx_')&&report.format!=='xlsx')throw Error('Excel 原生字段仅适用于 XLSX');
+   if(d.type==='rows'&&(d.candidate||!['docx','xlsx'].includes(report.format)||(report.repeatFields??[]).filter(r=>r.key===d.key).length!==1))throw Error('动态行字段必须绑定唯一受支持的整行标记');
  }
  // A candidate must never use an existing placeholder name (including one already removed).
  if(expected.size||defs.some(d=>d.candidate&&report.fields.includes(d.key)))throw Error('字段定义遗漏原占位符或字段名冲突');
@@ -72,11 +75,16 @@ export function valuesFor(defs,values){
    const v=Object.hasOwn(values,d.key)?values[d.key]:undefined;
    if(v===undefined&&!d.required){result[d.key]='';continue;}
    if(typeof v!=='string'||v.length>100000||(d.required&&!v.trim()))throw Error('缺少或无效必填字段: '+d.key);
-   if(v.trim()&&d.type==='number'&&(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v.trim())||!Number.isFinite(Number(v))))throw Error('数字字段格式无效: '+d.key);
-   if(v.trim()&&d.type==='date'){
+   if(v.trim()&&['number','xlsx_number'].includes(d.type)&&(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v.trim())||!Number.isFinite(Number(v))))throw Error('数字字段格式无效: '+d.key);
+   if(v.trim()&&['date','xlsx_date'].includes(d.type)){
      const date=v.trim();let valid=false;
      try{valid=/^\d{4}-\d{2}-\d{2}$/.test(date)&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;}catch{}
      if(!valid)throw Error('日期字段须为有效 YYYY-MM-DD: '+d.key);
+   }
+   if(d.type==='xlsx_boolean'&&v.trim()&&!['true','false'].includes(v.trim()))throw Error('Excel 布尔字段须为 true 或 false: '+d.key);
+   if(d.type==='rows'){
+     let rows;try{rows=JSON.parse(v);}catch{throw Error('动态行字段须为 JSON 二维字符串数组: '+d.key);}
+     if(!Array.isArray(rows)||rows.length<1||rows.length>100||rows.some(r=>!Array.isArray(r)||r.length<2||r.length>20||r.some(x=>typeof x!=='string'||x.length>5000)))throw Error('动态行数量或数据无效: '+d.key);
    }
    result[d.key]=v;
  }

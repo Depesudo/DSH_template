@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import {registered,registeredLoad} from './registry.js';
 import {defaultPaths} from './paths.js';
 import {office,officeFormats} from './office.js';
-import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor} from './analysis.js';
+import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor,advancedTypes} from './analysis.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
 const hash = b => createHash('sha256').update(b).digest('hex');
@@ -71,9 +71,9 @@ export async function generate(config,args) {
   if(args.sha256!==sha256 || (item.registered&&args.version!==item.version)) throw Error('模板版本发生变化或缺少注册版本号，请重新读取并确认');
   let result=bytes;
   if(args.values!==undefined){
-    let values=args.values,bindings;
-    if(item.fieldDefinitions!==undefined){const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');values=valuesFor(defs,values);bindings=bindingsFor(defs);}
-    if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,values,{bindings});else throw Error('PDF 仅支持原样复制');
+    let values=args.values,bindings,fieldTypes;
+    if(item.fieldDefinitions!==undefined){const report=await analyzeBytes(config,item.format,bytes),defs=validateDefinitions(report,item.fieldDefinitions);if(!defs.length)throw Error('此模板没有可填写字段，只支持原样复制');values=valuesFor(defs,values);bindings=bindingsFor(defs);fieldTypes=Object.fromEntries(defs.filter(d=>advancedTypes.has(d.type)).map(d=>[d.key,d.type]));}
+    if(['md','txt'].includes(item.format))result=Buffer.from(render(bytes.toString('utf8'),values));else if(officeFormats.has(item.format))result=await office(config,item.format,bytes,values,{bindings,fieldTypes});else throw Error('PDF 仅支持原样复制');
   }
   const dir=await mkdtemp(join(output,'task-')); const path=join(dir,item.name); await writeFile(path,result,{flag:'wx'});
   return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode:args.values===undefined?'copy':'fill',output_sha256:hash(result)};

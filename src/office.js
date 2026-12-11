@@ -3,11 +3,11 @@ import {resolvePython} from './runtime.js';
 import {fileURLToPath} from 'node:url';
 const script=fileURLToPath(new URL('./office.py',import.meta.url));
 export const officeFormats=new Set(['docx','xlsx','pptx']);
-export async function office(config,format,bytes,values,{analysis=false,bindings}={}){
+export async function office(config,format,bytes,values,{analysis=false,bindings,fieldTypes}={}){
  if(values!==undefined&&(!values||typeof values!=='object'||Array.isArray(values)||Object.values(values).some(v=>typeof v!=='string'||v.length>100000)))throw Error('字段必须为字符串对象');
  const runtime=await resolvePython(config),{executable}=runtime;
  if(!runtime.ready)throw Error('Python 3 本地渲染器不可用：'+runtime.reason);
- const header=Buffer.from(JSON.stringify({format,...(values===undefined?{}:{values}),...(analysis?{analysis:true}:{}),...(bindings?{bindings}:{})})+'\n');if(header.length>5*1024*1024)throw Error('字段数据过大');
+ const header=Buffer.from(JSON.stringify({format,...(values===undefined?{}:{values}),...(analysis?{analysis:true}:{}),...(bindings?{bindings}:{}),...(fieldTypes?{fieldTypes}:{})})+'\n');if(header.length>5*1024*1024)throw Error('字段数据过大');
  return new Promise((resolve,reject)=>{const child=spawn(executable,['-I','-B',script],{shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});let chunks=[],size=0,err='',done=false;
  const finish=(e,v)=>{if(done)return;done=true;clearTimeout(timer);e?reject(e):resolve(v);};
  const timer=setTimeout(()=>{child.kill();finish(Error('Office 渲染超时'));},30000);

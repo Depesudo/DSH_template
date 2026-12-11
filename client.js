@@ -59,7 +59,8 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    );
  }
 
- const reviewTypes={text:'文本',long_text:'长文本',number:'数字（校验）',date:'日期（校验）'};
+ const reviewTypes={text:'文本',long_text:'长文本',number:'数字（文本）',date:'日期（文本）'};
+ const excelTypes={xlsx_number:'Excel 原生数值',xlsx_date:'Excel 原生日期',xlsx_boolean:'Excel 原生布尔'};
  function FieldReview({report,definitions,onChange,disabled=false}){
    const [proposal,setProposal]=useState(''),[reviewStatus,setReviewStatus]=useState('');
    useEffect(()=>{setProposal('');setReviewStatus('');},[report?.sha256]);
@@ -68,6 +69,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const linked=new Set(definitions.filter(d=>d.candidate).map(d=>d.candidate));
    const available=candidates.filter(c=>!linked.has(c.id));
    function update(i,patch){onChange(definitions.map((d,index)=>index===i?{...d,...patch}:d));}
+   const allowedTypes=d=>({...reviewTypes,...(report.format==='xlsx'?excelTypes:{}),...(!d.candidate&&(report.repeatFields??[]).filter(r=>r.key===d.key).length===1?{rows:'动态行（JSON 二维数组）'}:{})});
    function add(candidate){
      if(linked.has(candidate.id)||definitions.length>=200)return;
      let i=1;while(definitions.some(d=>d.key==='field_'+i))i++;
@@ -102,6 +104,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    return h('div',{className:'tc-card','data-template-analysis':''},
      h('strong',null,'解析结果：'+report.fields.length+' 个占位符 / '+candidates.length+' 个候选区域'),
      h('p',{className:'tc-muted'},definitions.length?'确认字段名称、类型及填写要求。':'当前仅支持原样复制；可添加经过确认的候选字段。'),
+     report.repeatFields?.length?h('div',{className:'tc-muted'},...report.repeatFields.map((r,i)=>h('p',{key:i},'可选动态行：'+r.key+' · '+r.columns+' 列 · '+r.location+'；请选择动态行类型，输入1–100行二维字符串数组。'))):null,
      report.warnings?.length?h('div',{className:'tc-muted'},...report.warnings.map((w,i)=>h('p',{key:i},w))):null,
      report.preview_limited?h('p',{className:'tc-muted'},'预览内容已达上限。'):null,
      report.structure?.length?h('details',{'data-template-structure':''},h('summary',null,'查看结构导航（'+report.structure.length+' 项）'),
@@ -126,7 +129,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('legend',null,'字段 '+(i+1)),
        label('字段键',field(d.key,v=>update(i,{key:v}),{disabled:disabled||!d.candidate,maxLength:64,'aria-label':'字段键 '+(i+1)})),
        label('字段名称',field(d.label,v=>update(i,{label:v}),{disabled,maxLength:80,'aria-label':'字段名称 '+(i+1)})),
-       label('字段类型',h('select',{value:d.type,disabled,onChange:e=>update(i,{type:e.target.value}),style:inputStyle,'aria-label':'字段类型 '+(i+1)},...Object.entries(reviewTypes).map(([value,title])=>h('option',{key:value,value},title)))),
+       label('字段类型',h('select',{value:d.type,disabled,onChange:e=>update(i,{type:e.target.value}),style:inputStyle,'aria-label':'字段类型 '+(i+1)},...Object.entries(allowedTypes(d)).map(([value,title])=>h('option',{key:value,value},title)))),
        h('label',{style:group},h('input',{type:'checkbox',checked:d.required,disabled,onChange:e=>update(i,{required:e.target.checked}),'aria-label':'必填 '+(i+1)}),'必填'),
        label('填写要求',field(d.instructions,v=>update(i,{instructions:v}),{disabled,maxLength:300,'aria-label':'填写要求 '+(i+1)})),
        d.candidate?button('移除映射',()=>onChange(definitions.filter(x=>x.candidate!==d.candidate)),disabled):null))
