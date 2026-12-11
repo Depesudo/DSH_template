@@ -119,7 +119,7 @@ export async function repairProfileSource({kitDir=root,profileDir,hostVersion,ap
   await writeFile(join(backup,'repair.json'),JSON.stringify({schema:1,package:NAME,old:plan.previous,new:plan.newSpec,kitVersion:kitManifest.version},null,2)+'\n',{mode:0o600,flag:'wx'});
   document.dependencies[NAME]=plan.newSpec;
   temp=join(dir,'.template-source-'+randomUUID()+'.tmp');
-  await writeFile(temp,JSON.stringify(document,null,2)+'\n',{flag:'wx',mode:0o600});
+  await writeFile(temp,JSON.stringify(document,null,2)+'\n',{flag:'wx',mode:process.platform==='win32'?original.mode:0o600});
   if(process.platform!=='win32'){
    const st=await lstat(temp);
    // Preserve group ownership and original mode on our new file, not on any

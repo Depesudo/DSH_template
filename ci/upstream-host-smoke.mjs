@@ -20,6 +20,8 @@ const cli=join(host,'node_modules','@deepseek-ai','dsh','lib','bin.js');
 const hostPkg=JSON.parse(await readFile(join(host,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));
 assert.equal(hostPkg.version,version);
 const {repairProfileSource}=await import(pathToFileURL(join(kit,'tools','repair-profile-source.mjs')).href);
+const manager=await load('@deepseek-ai/dsh-plugin-manager');
+assert.equal(typeof (manager.PluginManager??manager.default)?.prototype?.removeBundle,'function','Published host must expose native removeBundle');
 const {getDshRuntimeVersion,evaluatePluginCompatibility}=await load('@deepseek-ai/dsh-app-boot');
 assert.equal(getDshRuntimeVersion(),version);
 // Windows runners can expose TEMP as an 8.3 alias (RUNNER~1). pnpm records
@@ -107,6 +109,12 @@ async function testMissingOldSource(){
       const nativeEnv={...offEnv,DSH_CLI_PATH:"",DSH_HOST_NODE:"",npm_config_store_dir:selectedStore};
       const pnpm=spawnSync("pnpm",["--version"],{env:nativeEnv,encoding:"utf8",timeout:10000});
       assert.equal(pnpm.status,0,pnpm.stderr);assert.equal(pnpm.stdout.trim(),"11.22.0");
+      // Reproduce owner-controlled group-write enterprise permissions and a
+      // linked business directory in a real published host profile.
+      const {chmod,symlink,stat}=await import('node:fs/promises');
+      await chmod(target,0o775);await chmod(manifestFile,0o664);await chmod(lockFile,0o664);
+      const business=join(env.XDG_DATA_HOME,'DSH-Template-Center');
+      const linked=join(dir,'linked-business');await rm(business,{recursive:true,force:true});await mkdir(linked);await symlink(linked,business,'dir');
       const nativeArgs=[join(kit,"tools","install-offline.sh"),"--native",upgrade];
       if(process.env.TEST_NATIVE_AUTO_PYTHON!=="1")nativeArgs.push(process.env.TEST_PYTHON_PATH);
       const prepared=spawnSync("/bin/sh",nativeArgs,{cwd:dir,env:nativeEnv,input:version+"\ny\n\n",encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
@@ -118,6 +126,7 @@ async function testMissingOldSource(){
       assert.equal(current,join(env.XDG_DATA_HOME,"DSH-Template-Center-Install","versions",JSON.parse(await readFile(join(kit,"package.json"),"utf8")).version,"preinstalled-preview","plugin.tgz"));
       assert.deepEqual(rebound,{...before,dependencies:{...before.dependencies,"dsh-template-center":"file:"+current}});
       assert.equal(await readFile(lockFile,"utf8"),lock);assert.equal(await readFile(patchFile,"utf8"),patch);
+      assert.equal((await stat(target)).mode&0o777,0o775);assert.equal((await stat(manifestFile)).mode&0o777,0o664);
       const {readdir}=await import("node:fs/promises");
       const backups=(await readdir(target)).filter(x=>x.startsWith("template-source-backup-"));assert.equal(backups.length,1);
       assert.equal(await readFile(join(target,backups[0],"package.json"),"utf8"),original);
@@ -282,6 +291,13 @@ try{
   console.log('REAL CONNECTION '+version+': owner-gated template management list, publish, metadata update, download, history and rollback passed; non-owner denied.');
 
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
+  await ctx.fiber.dispose();ctx=undefined;
+  cliRun(['plugin','--profile',profile,'remove','dsh-template-center','--offline','--ignore-scripts','--store-dir',store]);
+  const afterRemove=JSON.parse(await readFile(join(profileDir,'package.json'),'utf8'));
+  assert(!Object.hasOwn(afterRemove.dependencies??{},'dsh-template-center'));assert(!afterRemove.dsh?.profile?.bundles?.includes('dsh-template-center'));
+  await assert.rejects(access(installed),{code:'ENOENT'});
+  assert.equal(await readFile(join(templateDir,'hello.md'),'utf8'),'{{topic}}');assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
+  console.log('REAL HOST UNINSTALL '+version+': native removeBundle exists; actual offline CLI removal leaves template/output bytes intact.');
 }finally{
   if(ctx)await ctx.fiber.dispose();
   await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:300});

@@ -44,3 +44,8 @@ CI 的组件、隔离 PATH、不可达 registry、OOXML 读回不等同以上现
 - [ ] 使用同一个 linux-preinstalled-preview ZIP，无须用户选择 CPU 架构；记录现场 Node/Python/pnpm 仅用于验收。确认轻量包 arch=any 和审计策略、完整性均通过；完整运行时包仍不得跨架构混用。
 - [ ] 无 CLI 使用 `sh tools/install-offline.sh --native web`，亦验证显式 `/usr/bin/python3`；同一 profile、已确认宿主版本、停止/备份/断网。验证旧 TGZ 缺失重绑定、持久源、原生管理器安装、返回核验及 template_health。
 - [ ] 首次安装保留原生页面直接 TGZ；验证模板管理、批量导入/替换和 Office 生成。CI 使用同一产物的 x64/ARM64 后端测试不等同实际 GUI。
+
+### alpha.15.9 安装便利性和卸载验收
+- [ ] 业务根软链接/组可写，首装、native 修复不被业务目录阻塞，独立持久存储可复用。
+- [ ] 可信组可写 profile 保持 775/664 和组，修复缺旧 TGZ；其他用户可写/外部所有 profile 不直接修改，显示实际权限和宿主维护指引。
+- [ ] 详情卸载确认、取消、宿主拒绝、重启和实际移除后核对列表；模板库及输出保留。实际 GUI 未验收前 P0 不闭环。

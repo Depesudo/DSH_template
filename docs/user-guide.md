@@ -38,7 +38,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15.8-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.1.0-alpha.15.9-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
@@ -149,3 +149,9 @@ python3 -I -B -c 'import sys, zipfile, zlib, xml.dom.minidom; assert sys.version
 ~~~
 
 不需要额外安装 python-docx、openpyxl 或 python-pptx。Windows 备用本地管理工具位于持久版本目录 tools/start-admin.cmd；优先使用插件详情页，不共享临时管理 URL。
+
+
+## Linux 安装便利性与插件卸载（alpha.15.9）
+首次安装保持 alpha.14：原生插件页直接选择可信轻量 plugin.tgz。有旧 TGZ 缺失时执行 `sh tools/install-offline.sh --native web`；确认实际版本、停止宿主、备份、断网及所有组可写 profile 的写入者可信。普通升级由宿主 add。新版持久化路径为 `$XDG_DATA_HOME/DSH-Template-Center-Install/versions`（未设置时 ~/.local/share 下），不可安全使用时回退到 `~/.dsh-template-center-install/versions`。不迁移业务数据或改变现有目录权限。旧业务目录软链接或权限不阻断安装；运行配置和健康检查处理业务路径。当前用户拥有且组可信的组可写 profile 保留原权限与组；外部所有或其他用户可写时不直接写入，列出 uid/gid/mode，由同一宿主原生移除旧插件后安装本版；宿主拒绝则停止，不手删锁或改全局权限。保持本版 TGZ 和备份。
+
+插件详情页「插件生命周期」→「卸载插件」，确认后由宿主 removeBundle 仅移除企业模板中心。模板库、历史版本、输出及离线安装包不主动删除。卸载可能改变宿主配置，先备份；宿主要求重启则按提示操作，无可用接口/写权限请使用原生插件管理。

@@ -36,18 +36,18 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const link=document.createElement('a');link.href=url;link.download=result.name;
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- function Settings({form,snapshot}){
+ function Settings({form,snapshot,onBusy=()=>{}}){
    const [source,S]=useState(snapshot.value?.templateDir??'');
    const [output,O]=useState(snapshot.value?.outputDir??'');
    const [python,P]=useState(snapshot.value?.pythonPath??'');
    const [status,T]=useState(''),[busy,B]=useState(false);
    const disabled=busy||!snapshot.writable;
    return h('form',{className:'tc-card',onSubmit:async e=>{
-     e.preventDefault();if(disabled)return;B(true);
+     e.preventDefault();if(disabled)return;B(true);onBusy(true);
      try{
        const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()}],snapshot.revision);
        T(ok?'配置已保存':'保存被拒绝，请重新打开配置');
-     }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);}
+     }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);onBusy(false);}
    }},
      h('h4',null,'运行配置'),
      h('p',null,'使用当前宿主的模板及输出目录。留空时使用默认目录；Windows 完整包自动使用内置 Python。'),
@@ -88,7 +88,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  const fmtOf=name=>name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  const registryKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
 
- function Library(){
+ function Library({onBusy=()=>{}}){
    const [query,Q]=useState(''),[format,F]=useState('');
    const [list,L]=useState(null),[selected,S]=useState(null),[versions,V]=useState([]);
    const [category,C]=useState('未分类'),[aliases,A]=useState(''),[description,D]=useState(''),[note,N]=useState('');
@@ -99,10 +99,10 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    function reset(){S(null);V([]);C('未分类');A('');D('');N('');clearFile();}
    async function run(fn){
      if(active.current)return;
-     const controller=new AbortController();active.current=controller;B(true);
+     const controller=new AbortController();active.current=controller;B(true);onBusy(true);
      try{await fn(controller.signal);}
      catch(error){if(!controller.signal.aborted)T(String(error?.message??error));}
-     finally{if(active.current===controller){active.current=null;B(false);}}
+     finally{if(active.current===controller){active.current=null;B(false);onBusy(false);}}
    }
    async function refresh(signal,offset=0){
      const data=await api({action:'list',query,format,offset},signal);
@@ -443,12 +443,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('style',null,styles),
        h('header',{className:'tc-header'},h('div',null,h('h3',null,'企业模板中心'),h('p',{className:'tc-muted'},'统一维护企业模板、版本与运行环境')),h('span',{className:'tc-pill'},'本地管理 · 离线可用')),
        h('nav',{className:'tc-nav','aria-label':'企业模板中心导航'},
-         button('模板管理',()=>setTab('manage'),locked,{'aria-pressed':tab==='manage'}),
-         button('批量新增',()=>setTab('add'),locked,{'aria-pressed':tab==='add'}),
-         button('批量替换',()=>setTab('batch'),locked,{'aria-pressed':tab==='batch'}),
-         button('运行配置',()=>setTab('config'),locked,{'aria-pressed':tab==='config'})),
-       tab==='manage'?h(Library,{key:snapshot.revision??'unavailable'}):tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
-       snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'),
+         button('模板管理',()=>setTab('manage'),locked||removing,{'aria-pressed':tab==='manage'}),
+         button('批量新增',()=>setTab('add'),locked||removing,{'aria-pressed':tab==='add'}),
+         button('批量替换',()=>setTab('batch'),locked||removing,{'aria-pressed':tab==='batch'}),
+         button('运行配置',()=>setTab('config'),locked||removing,{'aria-pressed':tab==='config'})),
+       removing?h('p',{role:'status'},'正在卸载，请等待宿主完成。'):tab==='manage'?h(Library,{key:snapshot.revision??'unavailable',onBusy:setLocked}):tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
+       snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot,onBusy:setLocked}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'),
        h('section',{className:'tc-card','aria-label':'插件生命周期','data-template-uninstall':'',style:{marginTop:16}},
          h('h4',null,'插件生命周期'),h('p',{className:'tc-muted'},'卸载仅交由 DSH 管理当前企业模板中心；模板和输出文件保留。先完成模板操作并备份运行配置。'),
          h('div',{className:'tc-toolbar'},button(removing?'正在卸载…':'卸载插件',uninstall,!canRemove||locked||removing,{style:{...btnStyle,color:'#b42318',borderColor:'currentColor'}})),

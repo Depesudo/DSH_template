@@ -1,4 +1,4 @@
-# 更新与全自包含离线部署（0.1.0-alpha.15.8）
+# 更新与全自包含离线部署（0.1.0-alpha.15.9）
 
 ## alpha.14 统一兼容矩阵（开发候选）
 
@@ -25,7 +25,7 @@ alpha.13.1 的 install-offline.cmd 和 rollback-offline.cmd 先执行套件完�
 联网 Windows x64 构建机准备 Node 24.9.0、pnpm 11.28.5、官方 Python 3.12.10 embeddable 运行时及依赖。按以下步骤构建：
 
 ```powershell
-git clone --branch fix/alpha.15.8-universal-linux-light https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.9-convenient-install-uninstall https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 .\tools\prepare-windows-runtime.ps1
@@ -55,13 +55,13 @@ alpha.15 沿用批量登记和 schema 1；Linux 新增完整包，轻量包继�
 在同架构 Linux 联网构建机准备 Node 24.9.0、pnpm 11.28.5、Python 3.12（仅用于联网构建和测试）、curl、tar。目标机不需要这些开发依赖，DSH 宿主本体和操作系统依赖仍是前提。
 
 ~~~bash
-git clone --branch fix/alpha.15.8-universal-linux-light https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/alpha.15.9-convenient-install-uninstall https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 sh tools/prepare-linux-runtime.sh
 npm run offline:build -- --node-dir dist/linux-runtime/node-v24.9.0-linux-x64 --python-dir dist/linux-runtime/python-normalized --runtime-record dist/linux-runtime/runtime-provenance.json --out dist/offline-kit
 sh test/linux_installer_smoke.sh dist/offline-kit
-tar -czf dsh-template-center-0.1.0-alpha.15.8-linux-x64.tar.gz -C dist/offline-kit .
+tar -czf dsh-template-center-0.1.0-alpha.15.9-linux-x64.tar.gz -C dist/offline-kit .
 ~~~
 
 构建脚本固定官方 Node 24.9.0 与 Astral python-build-standalone 20251031 的 CPython 3.12.12 x86_64 glibc 资产，核对官方 Node SHA256 与固定 Python 资产 SHA256，保存来源。第三方 CPython 分发不是 python.org 官方 Linux 安装包，摘要检查不是签名验真；正式企业批准前需核查运行时许可、来源及漏洞。完整包的 Python 内置在 TGZ，Node/npm/pnpm 为工具私有运行时。GitHub Artifact 内含 tar.gz，解压时保留执行权限。不能将 Windows、Linux 或其他架构的 TGZ 混用。
@@ -97,3 +97,7 @@ Linux 完整包增加 runtime/bin/pnpm 独立可执行入口，仅将该 shim �
 ## 单一 Linux 通用轻量离线包（alpha.15.8）
 
 联网 Linux 构建机使用 Node >=24.9.0、pnpm 11.28.5 与 Python 3.10+，执行 `npm run offline:build -- --python-path /usr/bin/python3 --out dist/offline-kit`（换成实际 Python 路径）。构建审计完整展开 TGZ 和捆绑依赖，不允许本机二进制运行时、架构限定及安装钩子；通用轻量包记录 arch=any 和与 TGZ 哈希绑定的审计策略。不要手改清单或把完整运行时包标为通用。CI 仅上传一个 linux-preinstalled-preview ZIP，x64/ARM64 下载同一 artifact ID 并验收。用户不需要判断 CPU，首次安装可直接选可信 TGZ；旧源失效仍使用 `sh tools/install-offline.sh --native web`（确认实际 profile、宿主版本、停止/备份/断外网）。已验证范围以 CI 与实际验收为准，完整包仍限 x64。
+
+
+## alpha.15.9 安装存储与插件生命周期
+Linux 新持久安装存储 DSH-Template-Center-Install，与业务目录分离；可回退稳定用户目录，历史版本仍支持旧目录查找。首装/正常升级优先宿主原生安装，旧源缺失才修复；可信组须明确确认并保留权限，其他用户可写或外部所有时使用同一宿主原生移除旧插件再安装。插件详情卸载调用宿主 removeBundle，保留业务数据和包；实际 GUI 需现场验收。
