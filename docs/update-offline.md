@@ -101,3 +101,7 @@ Linux 完整包增加 runtime/bin/pnpm 独立可执行入口，仅将该 shim �
 
 ## alpha.15.10 安装存储与模板管理
 Linux 新持久安装存储 DSH-Template-Center-Install，与业务目录分离；可回退稳定用户目录，历史版本仍支持旧目录查找。首装/正常升级优先宿主原生安装，旧源缺失才修复；可信组须明确确认并保留权限，其他用户可写或外部所有时使用同一宿主原生移除旧插件再安装。模板删除仅移动注册记录到回收站，保留历史和原始对象；恢复生成新 ID，原始直读文件不删除。实际 GUI 需现场验收。
+
+
+## P1 候选构建
+0.3.0-alpha.1 沿用 alpha.15.11 的三个离线套件、依赖及精确宿主矩阵。候选源码见 feat/0.3.0-alpha.1-p1-template-analysis；源码构建命令与 [alpha.15.11 发布手册](https://github.com/Depesudo/DSH_template/blob/release/alpha.15.11/releases/0.1.0-alpha.15.11/BUILD-OFFLINE.md) 一致，clone 对应新分支、确认 package.json 版本、输出文件名替换为新版本，校验新包自身 SHA256，不使用旧包作为依赖。新 CI 最终门禁成功后才交付。常规原生安装和仅旧源缺失时修复的策略不变。

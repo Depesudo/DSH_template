@@ -210,7 +210,10 @@ def describe_part(name, data, spec, shared, bindings, display_name=''):
             if len(cells)>=2:section('table_row','row:'+str(i+1),' | '.join(plain(c,W)[:60] for c in cells[:12]),cells=len(cells))
             if len(cells)<2 or len(cells)%2 or not only_elements(row,W,{'trPr','tc'}):continue
             # Two-column rows retain exact legacy IDs.
-            if len(cells)>2 and any(c.getElementsByTagNameNS(W,'gridSpan') or c.getElementsByTagNameNS(W,'vMerge') or c.getElementsByTagNameNS(W,'hMerge') for c in cells):continue
+            if len(cells)>2:
+                table=row.parentNode
+                if table.namespaceURI!=W or table.localName!='tbl' or table.parentNode.namespaceURI!=W or table.parentNode.localName!='body':continue
+                if any(c.getElementsByTagNameNS(W,'gridSpan') or c.getElementsByTagNameNS(W,'vMerge') or c.getElementsByTagNameNS(W,'hMerge') for c in cells):continue
             for j in range(0,len(cells),2):
                 pair=word_pair(cells[j],cells[j+1])
                 if not pair:continue

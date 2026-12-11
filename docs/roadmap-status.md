@@ -30,6 +30,9 @@ alpha.15.10：按更正需求撤回 alpha.15.9 插件卸载功能（#84 真实�
 
 alpha.15.11：alpha.15.10 #85 17/17 成功，用户反馈现场验证可以。本轮只优化集成模板库分类概览及条件分页搜索，不改变安装、注册数据、智能体及批量工作流。新 CI 与现场 UI 待验收。
 
+## 文档能力阶段（2026-12-11 用户确认）
+已发布 alpha.15.11 为安装/模板管理基线。当前启动 P1 0.3.0-alpha.1 候选；新增解析/审核/检索代码与回归，尚待 CI 和真实样本确认。后续 P2 Word/Excel 深度生成、P3 PPT/PDF、P4 质量闭环，按 [document-capability-roadmap.md](document-capability-roadmap.md) 验收；原 Provider、集中治理计划独立保留，不把旧路线编号混同。Agentic/RAGFlow 仍暂缓。
+
 ## 已完成的开发
 
 | 模块 | 当前能力 |

@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
+import {generate} from '../src/core.js';
 import {createManagementHandler,MANAGEMENT_PATH} from '../src/manage.js';
 
 const deps=resolve(process.argv[2]);
@@ -299,6 +300,12 @@ try{
   const published=(await publish({action:'batch-candidates'})).items.find(x=>x.name==='p1-project.docx');
   assert.equal(published.fieldDefinitions.length,2);assert(published.fieldDefinitions.some(d=>d.key==='project'&&d.candidate===project.id));
   assert(published.fieldDefinitions.some(d=>d.label==='预算'&&d.type==='number'));
+  const values=Object.fromEntries(published.fieldDefinitions.map(d=>[d.key,d.key==='project'?'智能制造':'250']));
+  const generated=await generate(config,{id:published.id,sha256:published.sha256,version:published.version,values});
+  const filled=execFileSync('python3',['-I','-B','-c','import zipfile,sys;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("word/document.xml"))',generated.path]).toString('utf8');
+  assert(filled.includes('项目名称：智能制造')&&filled.includes('>250<'));
+  assert(filled.includes('>日期<'));
+  assert.equal((await publish({action:'download',library:packet.library??(await publish({action:'list'})).library,id:published.id,expectedVersion:1})).data,fixtureDocx.toString('base64'));
   await reviewPage.close();
   console.log('P1 REAL CHROMIUM REVIEW: structural navigation, local suggestions, stale/forged proposal rejection, explicit draft import and publish passed.');
   // A narrower host settings pane should not cause page-wide horizontal overflow.

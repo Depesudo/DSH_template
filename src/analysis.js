@@ -10,9 +10,9 @@ export async function analyzeBytes(config,format,bytes){
  if(['md','txt'].includes(format)){
    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
    report.fields=exactFields(text);
-   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-   report.snippets=lines.slice(0,40).map((text,i)=>({part:'text:'+String(i+1),text:text.slice(0,240)}));
-   report.structure=lines.slice(0,80).map((line,i)=>({kind:/^#{1,6}\s/.test(line)?'heading':'paragraph',location:'text:line:'+String(i+1),text:line.slice(0,240)}));
+   const lines=text.split(/\r?\n/).map((x,i)=>({text:x.trim(),line:i+1})).filter(x=>x.text);
+   report.snippets=lines.slice(0,40).map(x=>({part:'text:'+x.line,text:x.text.slice(0,240)}));
+   report.structure=lines.slice(0,80).map(x=>({kind:/^#{1,6}\s/.test(x.text)?'heading':'paragraph',location:'text:line:'+x.line,text:x.text.slice(0,240)}));
    report.preview_limited=lines.length>40;
  }else if(officeFormats.has(format))report=await office(config,format,bytes,undefined,{analysis:true});
  else if(format!=='pdf')throw Error('不支持的模板格式');
