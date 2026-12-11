@@ -36,18 +36,18 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const link=document.createElement('a');link.href=url;link.download=result.name;
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- function Settings({form,snapshot,onBusy=()=>{}}){
+ function Settings({form,snapshot}){
    const [source,S]=useState(snapshot.value?.templateDir??'');
    const [output,O]=useState(snapshot.value?.outputDir??'');
    const [python,P]=useState(snapshot.value?.pythonPath??'');
    const [status,T]=useState(''),[busy,B]=useState(false);
    const disabled=busy||!snapshot.writable;
    return h('form',{className:'tc-card',onSubmit:async e=>{
-     e.preventDefault();if(disabled)return;B(true);onBusy(true);
+     e.preventDefault();if(disabled)return;B(true);
      try{
        const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()}],snapshot.revision);
        T(ok?'配置已保存':'保存被拒绝，请重新打开配置');
-     }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);onBusy(false);}
+     }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);}
    }},
      h('h4',null,'运行配置'),
      h('p',null,'使用当前宿主的模板及输出目录。留空时使用默认目录；Windows 完整包自动使用内置 Python。'),
@@ -88,21 +88,22 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  const fmtOf=name=>name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  const registryKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
 
- function Library({onBusy=()=>{}}){
+ function Library(){
    const [query,Q]=useState(''),[format,F]=useState('');
    const [list,L]=useState(null),[selected,S]=useState(null),[versions,V]=useState([]);
    const [category,C]=useState('未分类'),[aliases,A]=useState(''),[description,D]=useState(''),[note,N]=useState('');
    const [file,U]=useState(null),[status,T]=useState(''),[busy,B]=useState(false),[ready,R]=useState(null);
    const [preview,setPreview]=useState(null),[definitions,setDefinitions]=useState([]);
+   const [trash,setTrash]=useState(null);
    const active=useRef(null),fileInput=useRef(null);
    function clearFile(){U(null);setPreview(null);setDefinitions([]);if(fileInput.current)fileInput.current.value='';}
    function reset(){S(null);V([]);C('未分类');A('');D('');N('');clearFile();}
    async function run(fn){
      if(active.current)return;
-     const controller=new AbortController();active.current=controller;B(true);onBusy(true);
+     const controller=new AbortController();active.current=controller;B(true);
      try{await fn(controller.signal);}
      catch(error){if(!controller.signal.aborted)T(String(error?.message??error));}
-     finally{if(active.current===controller){active.current=null;B(false);onBusy(false);}}
+     finally{if(active.current===controller){active.current=null;B(false);}}
    }
    async function refresh(signal,offset=0){
      const data=await api({action:'list',query,format,offset},signal);
@@ -152,12 +153,34 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      const result=await api({action:'download',library:list.library,id:item.id,...(item.registered?{expectedVersion:item.version}:{})},signal);
      signal.throwIfAborted();downloadFile(result);T('已请求下载 '+result.name);
    });
+   const loadTrash=async signal=>{
+     if(!list)throw Error('请先刷新模板库');
+     const result=await api({action:'trash',library:list.library},signal);
+     signal.throwIfAborted();setTrash(result.items);
+   };
+   const remove=item=>run(async signal=>{
+     if(!globalThis.confirm('确认删除模板「'+item.name+'」（'+item.category+'，版本 '+item.version+'）？将移入回收站，保留历史版本；不会删除原始文件或已生成文件。'))return;
+     try{
+       await api({action:'delete',library:list.library,id:item.id,expectedVersion:item.version,confirm:true},signal);
+       signal.throwIfAborted();reset();await refresh(signal,0);
+       if(trash!==null)await loadTrash(signal);
+       T('已移入回收站 '+item.name);
+     }catch(error){if(!signal.aborted)T('删除未确认，请刷新模板库和回收站后核对：'+String(error?.message??error));}
+   });
+   const restore=item=>run(async signal=>{
+     if(!globalThis.confirm('确认恢复「'+item.name+'」？保留全部历史版本，恢复后使用新的模板标识。'))return;
+     try{
+       await api({action:'restore-deleted',library:list.library,id:item.id,expectedVersion:item.version,confirm:true},signal);
+       signal.throwIfAborted();reset();await refresh(signal,0);await loadTrash(signal);T('已恢复 '+item.name);
+     }catch(error){if(!signal.aborted)T('恢复未确认，请刷新模板库和回收站后核对：'+String(error?.message??error));}
+   });
    return h('div',{'data-template-manager':''},
      h('h4',null,'模板管理'),
-     h('p',{className:'tc-muted'},'搜索、上传、维护版本及下载。文件夹直读模板保持原样。'),
+     h('p',{className:'tc-muted'},'搜索、上传、维护版本、下载及删除已注册模板。文件夹直读模板保持只读。'),
      h('div',{style:group},
        button('刷新模板库',()=>reload(),busy),
        button('新建模板',reset,busy||!list,{className:'tc-primary'}),
+       button(trash===null?'模板回收站':'刷新回收站',()=>run(loadTrash),busy||!list),
        button('健康检查',()=>run(async signal=>{const result=await api({action:'health'},signal);signal.throwIfAborted();R(result);T('健康检查已完成');}),busy)),
      h('div',{role:'status','aria-live':'polite',className:'tc-status'},busy?'处理中… '+status:status),
      list?h('details',{className:'tc-paths'},h('summary',null,'当前模板目录与输出目录'),h('div',null,'模板目录：'+list.template_dir),h('div',null,'输出目录：'+list.output_dir)):null,
@@ -180,7 +203,8 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          item.description?h('p',{style:{margin:'5px 0',fontSize:13}},item.description):null,
          h('div',{style:group},
            item.registered?button('编辑 / 历史',()=>run(signal=>choose(item,list.library,signal)),busy,{'aria-label':'编辑 '+item.name}):null,
-           button('下载',()=>download(item),busy,{'aria-label':'下载 '+item.name}))))),
+           button('下载',()=>download(item),busy,{'aria-label':'下载 '+item.name}),
+           item.registered?button('删除',()=>remove(item),busy,{'aria-label':'删除模板 '+item.name,style:{...btnStyle,color:'#b42318',borderColor:'currentColor'}}):null)))),
        list?h('div',{style:group},
          button('上一页',()=>reload(Math.max(0,list.offset-list.page_size)),busy||list.offset===0),
          h('span',null,(list.total?list.offset+1:0)+'–'+Math.min(list.offset+list.page_size,list.total)+' / '+list.total),
@@ -201,7 +225,11 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        selected?h('div',null,...versions.map(v=>h('article',{key:v.version,className:'tc-item'},
          h('strong',null,'版本 '+v.version+' · '+v.name+(v.version===selected.version?'（当前）':'')),
          h('div',{style:{fontSize:12}},v.publishedAt+' · '+(v.note??'')),
-         v.version!==selected.version?button('恢复版本 '+v.version,()=>revert(v),busy):null))):h('p',null,'请选择注册模板查看历史。'))
+         v.version!==selected.version?button('恢复版本 '+v.version,()=>revert(v),busy):null))):h('p',null,'请选择注册模板查看历史。')),
+     trash!==null?h('section',{className:'tc-card','aria-label':'模板回收站','data-template-trash':'',style:{gridColumn:'1/-1'}},
+       h('h4',null,'模板回收站'),h('p',{className:'tc-muted'},'保留全部历史版本；恢复后使用新标识，旧选择需重新检索。未提供永久清除。'),
+       button('关闭回收站',()=>setTrash(null),busy),
+       trash.length?trash.map(item=>h('article',{className:'tc-item',key:item.id},h('strong',null,item.name),h('p',{className:'tc-meta'},item.category+' · '+item.historyCount+' 个历史版本 · 删除于 '+item.deletedAt),button('恢复',()=>restore(item),busy,{'aria-label':'恢复模板 '+item.name}))):h('p',null,'回收站为空')):null
    );
  }
 
@@ -410,50 +438,20 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
 
  function apply(ctx){
    const form=ctx.configForms.get('template-center');
-   // Same authenticated native manager; no custom uninstall HTTP route or shell.
-   const removalService=()=>{try{const manager=ctx.remote?.pluginManager;return typeof manager?.removeBundle==='function'?manager:null;}catch{return null;}};
-
    function Page({view}){
      const snapshot=useSyncExternalStore(l=>form.subscribe(l),()=>form.getSnapshot());
      const [tab,setTab]=useState('manage'),[locked,setLocked]=useState(false);
-     const [removing,setRemoving]=useState(false),[removeStatus,setRemoveStatus]=useState('');
-     const removeActive=useRef(false);
-     const manager=removalService(),canRemove=!!manager&&snapshot.status==='ready'&&snapshot.writable===true;
-     async function uninstall(){
-       if(!canRemove||locked||removeActive.current)return;
-       if(!globalThis.confirm('确认卸载企业模板中心插件？此操作影响当前 Profile 的所有会话。保留模板库、历史版本、已生成文件及离线安装包；如需保留运行配置请先备份。不会删除其他插件。'))return;
-       removeActive.current=true;setRemoving(true);setRemoveStatus('正在请求宿主卸载…');
-       try{
-         const answer=await manager.removeBundle('dsh-template-center');
-         if(!answer?.ok)throw Error(answer?.error?.message??'宿主未确认卸载');
-         const result=answer.value;
-         switch(result?.application){
-           case 'applied':setRemoveStatus('宿主已确认移除。请返回插件列表核对。');break;
-           case 'restart-required':setRemoveStatus('宿主已保存卸载变更，重启当前 DSH 后生效。');break;
-           case 'cancelled':setRemoveStatus('宿主已取消卸载。');break;
-           case 'overridden':setRemoveStatus('卸载受到宿主其他配置覆盖，请在插件列表核对。');break;
-           case 'failed':throw Error(result.error?.diagnostic??result.error?.message??result.error?.code??'宿主拒绝卸载');
-           default:setRemoveStatus('卸载结果尚未确认，请刷新宿主插件列表核对，不要重复操作。');
-         }
-       }catch(error){setRemoveStatus('卸载未确认：'+String(error?.message??error)+'。请检查宿主插件列表及日志。');}
-       finally{removeActive.current=false;setRemoving(false);}
-     }
      if(view==='summary')return '企业模板管理与运行配置';
      return h('div',{'data-template-center-page':''},
        h('style',null,styles),
        h('header',{className:'tc-header'},h('div',null,h('h3',null,'企业模板中心'),h('p',{className:'tc-muted'},'统一维护企业模板、版本与运行环境')),h('span',{className:'tc-pill'},'本地管理 · 离线可用')),
        h('nav',{className:'tc-nav','aria-label':'企业模板中心导航'},
-         button('模板管理',()=>setTab('manage'),locked||removing,{'aria-pressed':tab==='manage'}),
-         button('批量新增',()=>setTab('add'),locked||removing,{'aria-pressed':tab==='add'}),
-         button('批量替换',()=>setTab('batch'),locked||removing,{'aria-pressed':tab==='batch'}),
-         button('运行配置',()=>setTab('config'),locked||removing,{'aria-pressed':tab==='config'})),
-       removing?h('p',{role:'status'},'正在卸载，请等待宿主完成。'):tab==='manage'?h(Library,{key:snapshot.revision??'unavailable',onBusy:setLocked}):tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
-       snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot,onBusy:setLocked}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'),
-       h('section',{className:'tc-card','aria-label':'插件生命周期','data-template-uninstall':'',style:{marginTop:16}},
-         h('h4',null,'插件生命周期'),h('p',{className:'tc-muted'},'卸载仅交由 DSH 管理当前企业模板中心；模板和输出文件保留。先完成模板操作并备份运行配置。'),
-         h('div',{className:'tc-toolbar'},button(removing?'正在卸载…':'卸载插件',uninstall,!canRemove||locked||removing,{style:{...btnStyle,color:'#b42318',borderColor:'currentColor'}})),
-         !canRemove?h('p',{className:'tc-muted'},'当前宿主未提供可用的卸载接口或没有写权限，请使用 DSH 侧栏的原生插件管理。'):null,
-         h('p',{role:'status','aria-live':'polite',className:'tc-status'},removeStatus)));
+         button('模板管理',()=>setTab('manage'),locked,{'aria-pressed':tab==='manage'}),
+         button('批量新增',()=>setTab('add'),locked,{'aria-pressed':tab==='add'}),
+         button('批量替换',()=>setTab('batch'),locked,{'aria-pressed':tab==='batch'}),
+         button('运行配置',()=>setTab('config'),locked,{'aria-pressed':tab==='config'})),
+       tab==='manage'?h(Library,{key:snapshot.revision??'unavailable'}):tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
+       snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'));
    }
    ctx.effect(()=>ctx.locale.register('templateCenter',{zh:{},en:{}}));
    // Register even when the configuration namespace is unavailable, so the

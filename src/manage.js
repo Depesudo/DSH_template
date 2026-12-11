@@ -4,7 +4,7 @@
 // is the authority for the template library.
 import {createHash} from 'node:crypto';
 import {roots,scan,load,analyzeTemplate} from './core.js';
-import {publish,history,rollback,registeredLoad,registered} from './registry.js';
+import {publish,history,rollback,registeredLoad,registered,deletedTemplates,deleteTemplate,restoreTemplate} from './registry.js';
 import {health} from './health.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './analysis.js';
 
@@ -160,6 +160,15 @@ export function createManagementHandler(config){
           request.signal.throwIfAborted();
           return json(await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes,note,fieldDefinitions:definitions,uniqueNew:newOnly}));
         }
+        case 'trash':
+          record(b,['action','library']);
+          return json({library,items:await deletedTemplates(source)});
+        case 'delete':
+        case 'restore-deleted':
+          record(b,['action','library','id','expectedVersion','confirm']);
+          if(!managedId(b.id)||!positive(b.expectedVersion)||b.confirm!==true)throw Error('仅允许对已注册模板执行已确认的删除或恢复');
+          request.signal.throwIfAborted();
+          return json(await (b.action==='delete'?deleteTemplate:restoreTemplate)(source,b));
         case 'rollback':
           record(b,['action','library','id','targetVersion','expectedVersion']);
           if(!managedId(b.id)||!positive(b.targetVersion)||!positive(b.expectedVersion)||b.targetVersion>=b.expectedVersion)throw Error('回退版本无效');

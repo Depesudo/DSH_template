@@ -138,3 +138,34 @@ test('batch-add requires reviewed analysis, preserves new version 1, rejects dup
  config.outputDir=join(config.templateDir,'..','output-new');
  assert.match((await call(payload,400)).error,/目录已变化/);
 });
+
+test('registered delete and restore protect library, version, confirmation, original files and history',async t=>{
+ const {config,call}=await fixture(t),{library}=await call({action:'list'});
+ await writeFile(join(config.templateDir,'raw.md'),'original source');
+ await writeFile(join(config.outputDir,'generated.md'),'generated output');
+ const raw=(await call({action:'list'})).items.find(x=>x.name==='raw.md');
+ const first=await call({action:'publish',library,meta,data});
+ const same=await call({action:'publish',library,meta:{...meta,name:'second.md'},data});
+ const second=await call({action:'publish',library,id:first.id,expectedVersion:1,meta,data});
+ const request={action:'delete',library,id:first.id,expectedVersion:second.version,confirm:true};
+ for(const bad of [{...request,id:raw.id},{...request,confirm:false},{...request,expectedVersion:1},{...request,library:'wrong'},{...request,path:'/tmp'}])await call(bad,400);
+ assert.equal((await call(request)).historyCount,2);
+ assert.equal((await call({action:'list'})).items.some(x=>x.id===first.id),false);
+ assert.equal((await call({action:'batch-candidates'})).items.some(x=>x.id===first.id),false);
+ assert.equal((await call({action:'download',library,id:same.id,expectedVersion:1})).data,data);
+ await call({action:'download',library,id:first.id,expectedVersion:2},400);
+ await call({action:'history',library,id:first.id},400);
+ await call({action:'publish',library,id:first.id,expectedVersion:2,meta,data},400);
+ await call(request,400);
+ const trashed=await call({action:'trash',library});assert.equal(trashed.items.length,1);assert.equal(trashed.items[0].historyCount,2);
+ const conflict=await call({action:'publish',library,meta,data});
+ const restore={...request,action:'restore-deleted'};
+ assert.match((await call(restore,400)).error,/同名/);
+ await call({...request,id:conflict.id,expectedVersion:1});
+ const restored=await call(restore);assert.notEqual(restored.id,first.id);assert.equal(restored.version,2);
+ assert.deepEqual((await call({action:'history',library,id:restored.id})).map(v=>v.version),[2,1]);
+ assert.equal((await call({action:'download',library,id:restored.id,expectedVersion:2})).data,data);
+ await call(restore,400);await call(request,400);
+ assert.equal(await readFile(join(config.templateDir,'raw.md'),'utf8'),'original source');
+ assert.equal(await readFile(join(config.outputDir,'generated.md'),'utf8'),'generated output');
+});

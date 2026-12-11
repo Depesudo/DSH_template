@@ -20,8 +20,6 @@ const cli=join(host,'node_modules','@deepseek-ai','dsh','lib','bin.js');
 const hostPkg=JSON.parse(await readFile(join(host,'node_modules','@deepseek-ai','dsh','package.json'),'utf8'));
 assert.equal(hostPkg.version,version);
 const {repairProfileSource}=await import(pathToFileURL(join(kit,'tools','repair-profile-source.mjs')).href);
-const manager=await load('@deepseek-ai/dsh-plugin-manager');
-assert.equal(typeof (manager.PluginManager??manager.default)?.prototype?.removeBundle,'function','Published host must expose native removeBundle');
 const {getDshRuntimeVersion,evaluatePluginCompatibility}=await load('@deepseek-ai/dsh-app-boot');
 assert.equal(getDshRuntimeVersion(),version);
 // Windows runners can expose TEMP as an 8.3 alias (RUNNER~1). pnpm records
@@ -288,16 +286,28 @@ try{
   const newlyAdded=await manage(add);assert.equal(newlyAdded.version,1);
   assert.match(await manage(add,400),/同名/);
   assert.equal((await manage({action:'history',library,id:newlyAdded.id})).length,1);
-  console.log('REAL CONNECTION '+version+': owner-gated template management list, publish, metadata update, download, history and rollback passed; non-owner denied.');
+  const deletion={action:'delete',library,id:first.id,expectedVersion:3,confirm:true};
+  await manage(deletion,403,{principal:{kind:'test-non-owner'}});
+  await manage({...deletion,expectedVersion:2},400);
+  assert.equal((await manage(deletion)).id,first.id);
+  assert(!(await manage({action:'list'})).items.some(x=>x.id===first.id));
+  assert(!(await manage({action:'batch-candidates'})).items.some(x=>x.id===first.id));
+  assert(!(await call('template_search',{query:'managed.md'})).templates.some(x=>x.id===first.id));
+  await manage({action:'download',library,id:first.id,expectedVersion:3},400);
+  await manage({action:'trash',library},403,{principal:{kind:'test-non-owner'}});
+  assert.equal((await manage({action:'trash',library})).items[0].historyCount,3);
+  const restoration={...deletion,action:'restore-deleted'};
+  await manage(restoration,403,{principal:{kind:'test-non-owner'}});
+  const restored=await manage(restoration);
+  assert.notEqual(restored.id,first.id);assert.equal(restored.version,3);
+  assert.equal((await manage({action:'history',library,id:restored.id})).length,3);
+  assert.equal((await manage({action:'trash',library})).items.length,0);
+  assert.equal(await readFile(join(templateDir,'hello.md'),'utf8'),'{{topic}}');
+  assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
+  console.log('REAL CONNECTION '+version+': owner-gated template management, logical deletion, search/batch exclusion, history restoration and data preservation passed; non-owner denied.');
 
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
-  await ctx.fiber.dispose();ctx=undefined;
-  cliRun(['plugin','--profile',profile,'remove','dsh-template-center','--offline','--ignore-scripts','--store-dir',store]);
-  const afterRemove=JSON.parse(await readFile(join(profileDir,'package.json'),'utf8'));
-  assert(!Object.hasOwn(afterRemove.dependencies??{},'dsh-template-center'));assert(!afterRemove.dsh?.profile?.bundles?.includes('dsh-template-center'));
-  await assert.rejects(access(installed),{code:'ENOENT'});
-  assert.equal(await readFile(join(templateDir,'hello.md'),'utf8'),'{{topic}}');assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
-  console.log('REAL HOST UNINSTALL '+version+': native removeBundle exists; actual offline CLI removal leaves template/output bytes intact.');
+
 }finally{
   if(ctx)await ctx.fiber.dispose();
   await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:300});

@@ -3,7 +3,7 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {readFile,realpath,lstat} from 'node:fs/promises';
 import {isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {publish,history,rollback,registeredLoad} from './src/registry.js';
+import {publish,history,rollback,registeredLoad,deletedTemplates,deleteTemplate,restoreTemplate} from './src/registry.js';
 import {scan} from './src/core.js';
 const maxBody=36*1024*1024;
 async function body(req){if(req.headers['content-type']!=='application/json'||Number(req.headers['content-length'])>maxBody)throw Error('请求格式或大小无效');let size=0,parts=[];for await(const b of req){size+=b.length;if(size>maxBody)throw Error('请求过大');parts.push(b);}return JSON.parse(Buffer.concat(parts).toString('utf8'));}
@@ -17,6 +17,8 @@ export async function startAdmin(source){if(!isAbsolute(source))throw Error('请
  if(req.method==='GET'&&path==='/api/history')return send(200,await history(source,url.searchParams.get('id')));
  if(req.method==='GET'&&path==='/api/file'){const {bytes}=await registeredLoad(source,url.searchParams.get('id'));return send(200,bytes,'application/octet-stream');}
  if(req.method==='POST'&&path==='/api/publish'){const b=await body(req);if(typeof b.data!=='string'||b.data.length>35*1024*1024||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.data))throw Error('文件数据无效');return send(200,await publish(source,{id:b.id,expectedVersion:b.expectedVersion,meta:b.meta,bytes:Buffer.from(b.data,'base64'),note:b.note}));}
+ if(req.method==='GET'&&path==='/api/trash')return send(200,await deletedTemplates(source));
+ if(req.method==='POST'&&['/api/delete','/api/restore-deleted'].includes(path)){const b=await body(req);if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['id','expectedVersion','confirm'].includes(k)))throw Error('请求参数无效');return send(200,await (path==='/api/delete'?deleteTemplate:restoreTemplate)(source,b));}
  if(req.method==='POST'&&path==='/api/rollback')return send(200,await rollback(source,await body(req)));
  return send(404,{error:'接口不存在'});
  }catch(e){if(!res.headersSent)send(400,{error:String(e.message).slice(0,500)});else res.end();}});
