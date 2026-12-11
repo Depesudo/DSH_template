@@ -178,3 +178,9 @@ python3 -I -B -c 'import sys, zipfile, zlib, xml.dom.minidom; assert sys.version
 动态幻灯片：普通、无图表/注释/外链/复杂关系的幻灯片中放独立占位符，审核类型 slides；输入 JSON 字符串数组 1–30 项，其他字段共享，页面按原位置顺序复制。图片形状 Alt Text 描述 `template-image:logo`，字段 pptx_image，输入同格式 PNG/JPEG 标准 Base64（最大1MiB，4096像素）；新关系与媒体对象独立，不改共享原图。图表形状描述 `template-chart:sales`，字段 pptx_chart，JSON 示例 `{"categories":["A","B"],"series":[{"name":"销售额","values":[10,20]}]}`，保持原类别点数、系列数量、样式与引用范围，更新图表缓存及唯一嵌入 XLSX；仅支持简单柱/线/饼图及固定连续范围，复杂/共享/外部引用拒绝。不能自动增加图表系列/数据点。
 AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只读、签名、XFA、脚本、外部操作等排除）；文本/单选/复选框可填写，复选框 true/false，选项严格匹配，单选/复选框须必填；未绑定字段保持。默认 Helvetica 只支持相应字符；需要中文时在运行配置填写已审核并获准嵌入的 TTF/OTF 字体绝对路径，缺字拒绝；插件不提供字体。保持原始 PDF，生成后重新读取核对页数和字段值。静态或扫描件仍仅复制。
 可选本地 OCR：管理员独立批准安装 Poppler 和 Tesseract（语言包 chi_sim、eng 等），在隔离环境中执行 `node tools/ocr-pdf.mjs /absolute/form.pdf /absolute/pdftoppm /absolute/tesseract chi_sim+eng 3`（Windows 使用实际 exe 绝对路径，完整套件可用私有 Node）。只预览前1–5页，每页限制栅格尺寸；不自动填写、定位或修改 PDF，不随包分发这些额外二进制或语言数据。OCR 结果不可信，须人工核对。
+
+
+## 文档生成质量报告（0.3.0-alpha.4）
+每次成功生成附 quality-report.json，包含模板 ID、版本、输入/输出 SHA256、输出大小、提交字段数、结构检查状态、部件修改/新增/保留统计、公式定义检查、重算请求、PPT 可能溢出位置与提示；PDF 表单读回记录页数和未改字段数。报告不包含字段值。structural_pass 仅表示结构检查通过，byte_copy_verified 仅表示字节复制一致，不能代替内容审核、恶意文件扫描、Office/WPS 视觉确认或财务公式核算。失败不发布任务；写入异常清理本次任务目录。
+
+可选视觉对照：管理员使用经批准的 LibreOffice/Poppler（独立安装）执行 `node tools/visual-review.mjs /absolute/source.docx /absolute/output.docx /absolute/review-parent /absolute/soffice /absolute/pdftoppm /absolute/pdfinfo 5`。PDF 时 soffice 参数可用 `-`；两份文档类型一致。独立临时 Office profile、只读源件、预览前1–20页，保存原始与生成页 PNG 及 visual-review.json，报告页数/尺寸变化及文件哈希，始终标记 manual_review_required。需在实际 WPS/Office 核对页面、字体、分页、表格/图表和公式显示。OCR 与视觉工具只使用可信源件及批准的本地程序，不自动安装或联网。

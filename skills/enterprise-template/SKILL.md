@@ -20,3 +20,6 @@ description: 使用企业批准的本地模板完成文档生成：检索模板�
 
 ## PPT / PDF 高级字段
 仅使用已审核的 slides、pptx_image、pptx_chart：slides 为1—30个字符串的 JSON 数组；pptx_image 仅用户明确提供的同格式 PNG/JPEG Base64（不要捏造或从任意路径读取），pptx_chart 为 JSON categories 与 series（name、有限数字 values），保持原点数及系列数。PDF 只有已审核 AcroForm 字段可填；pdf_checkbox 传 true/false 字符串，单选项与模板选项精确相符。中文字体由管理员预先配置；缺字或不支持结构时明确报错。静态/扫描件不自动填写；OCR 仅管理员手动工具。生成后不声称已做视觉验收。
+
+## 质量闭环
+生成后核对 quality_status、quality_path、output_sha256 及 quality_warnings。structural_pass 仅说明程序结构验证，byte_copy_verified 仅说明复制字节一致。不得宣称公式已算出、版式/字体/分页通过、PDF 视觉无误或内容真实。向用户说明可操作警告及报告路径；实际 Office/WPS/PDF 复核与业务审核仍需要。发生错误不得报告已生成文件。

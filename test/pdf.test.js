@@ -27,6 +27,7 @@ test('P3 PDF approved fields round-trip, preserve source and reject invalid choi
  const d=await detail(config,item.id);assert(d.modes.includes('fill'));
  const values=Object.fromEntries(defs.map(x=>[x.key,x.label==='Project'?'New project':x.label==='Approved'?'true':'Finance']));
  const out=await generate(config,{id:item.id,sha256:item.sha256,version:1,values});
+ const quality=JSON.parse(await readFile(out.quality_path,'utf8'));assert.equal(quality.validation.kind,'pdf_acroform');assert.equal(quality.validation.unchanged_supported_fields,1);assert.equal(quality.validation.pages,1);assert.equal(quality.visual_review_required,true);
  const read=await PDFDocument.load(await readFile(out.path)),form=read.getForm();
  assert.equal(form.getTextField('Project').getText(),'New project');
  assert.equal(form.getCheckBox('Approved').isChecked(),true);

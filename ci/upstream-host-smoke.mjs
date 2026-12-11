@@ -252,6 +252,7 @@ try{
   const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);assert.equal(analysis.review_schema,1);assert(Array.isArray(analysis.structure));
   const output=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'REAL_HARNESS_OK'}});
   assert.equal(await readFile(output.path,'utf8'),'REAL_HARNESS_OK');
+  const quality=JSON.parse(await readFile(output.quality_path,'utf8'));assert.equal(quality.status,'structural_pass');assert.equal(quality.output_sha256,output.output_sha256);
   // Dispatch through the real Connection exact-route owner gate on each
   // published Harness. This is not a desktop renderer or network-login test.
   const shared=ctx.connection.createSharedFetchHandler('/api');

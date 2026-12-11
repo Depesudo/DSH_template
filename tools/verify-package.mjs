@@ -36,6 +36,7 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     const detail=await call('template_detail',{id:templates[0].id});assert.deepEqual(detail.fields,['topic']);assert.equal(detail.fieldDefinitions[0].key,'topic');
     const analysis=await call('template_analyze',{id:detail.id});assert.deepEqual(analysis.fields,['topic']);assert.equal(analysis.content_is_untrusted,true);
     const out=await call('template_generate',{id:detail.id,sha256:detail.sha256,values:{topic:'OFFLINE_OK'}});assert.equal(await readFile(out.path,'utf8'),'OFFLINE_OK');
+    const textQuality=JSON.parse(await readFile(out.quality_path,'utf8'));assert.equal(textQuality.status,'structural_pass');assert.equal(textQuality.output_sha256,out.output_sha256);
     // Validate all three Office formats via actual installed renderer and tool calls.
     const make=String.raw`import sys,zipfile,pathlib
 root=pathlib.Path(sys.argv[1])
@@ -63,6 +64,7 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
     const pdfOut=await call('template_generate',{id:item.id,sha256:item.sha256,version:item.version,values:{project:'OFFLINE_PDF_OK'}});
     assert.equal((await PDFDocument.load(await readFile(pdfOut.path))).getForm().getTextField('Project').getText(),'OFFLINE_PDF_OK');
     assert.equal(ready.pdf_ready,true);
+    const q=JSON.parse(await readFile(pdfOut.quality_path,'utf8'));assert.equal(q.status,'structural_pass');assert.equal(q.validation.kind,'pdf_acroform');assert.equal(q.output_sha256,pdfOut.output_sha256);
     console.log('Offline pnpm install (empty store, unreachable registry), package import and tool smoke passed');
   }finally{await rm(dir,{recursive:true,force:true});}
 }

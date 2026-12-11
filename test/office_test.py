@@ -181,4 +181,23 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(engine.process('xlsx',bad,analysis=True)['repeatFields'],[])
         with self.assertRaises(ValueError):engine.process('xlsx',bad,{'items':'[["A","B"]]'},field_types={'items':'rows'})
 
+    def test_p4_archive_quality_formula_and_untouched_parts(self):
+        name='xl/worksheets/sheet1.xml'
+        data=package('xlsx',{'xl/workbook.xml':f'<workbook xmlns="{engine.S}"/>',name:f'<worksheet xmlns="{engine.S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{{{{amount}}}}</t></is></c><c r="B1"><f>A1*2</f><v>0</v></c></row></sheetData></worksheet>'})
+        out,report=engine.process('xlsx',data,{'amount':'25'},field_types={'amount':'xlsx_number'},quality=True)
+        self.assertEqual(report['status'],'structural_pass')
+        self.assertEqual(report['field_count'],1)
+        self.assertEqual(report['formula_definitions_preserved'],1)
+        self.assertTrue(report['recalculation_requested'])
+        self.assertGreaterEqual(report['unchanged_parts'],2)
+        with zipfile.ZipFile(io.BytesIO(out)) as z:self.assertEqual(z.read('keep.bin'),b'\x00\x01')
+
+    def test_p4_layout_warning_is_heuristic_not_visual_pass(self):
+        name='ppt/slides/slide1.xml'
+        xml=f'<p:sld xmlns:p="{engine.P}" xmlns:a="{engine.A}"><p:sp><p:spPr><a:xfrm><a:ext cx="127000" cy="127000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:rPr sz="2400"/><a:t>{{{{topic}}}}</a:t></a:r></a:p></p:txBody></p:sp></p:sld>'
+        data=package('pptx',{name:xml})
+        _,report=engine.process('pptx',data,{'topic':'很长的文本'*100},quality=True)
+        self.assertTrue(any(w['code']=='possible_text_overflow' for w in report['layout_warnings']))
+        self.assertEqual(report['status'],'structural_pass')
+
 if __name__=='__main__':unittest.main(verbosity=2)

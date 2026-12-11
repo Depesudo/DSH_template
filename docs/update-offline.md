@@ -105,3 +105,7 @@ Linux 新持久安装存储 DSH-Template-Center-Install，与业务目录分离�
 
 ## P1 候选构建
 0.3.0-alpha.1 沿用 alpha.15.11 的三个离线套件、依赖及精确宿主矩阵。候选源码见 feat/0.3.0-alpha.1-p1-template-analysis；源码构建命令与 [alpha.15.11 发布手册](https://github.com/Depesudo/DSH_template/blob/release/alpha.15.11/releases/0.1.0-alpha.15.11/BUILD-OFFLINE.md) 一致，clone 对应新分支、确认 package.json 版本、输出文件名替换为新版本，校验新包自身 SHA256，不使用旧包作为依赖。新 CI 最终门禁成功后才交付。常规原生安装和仅旧源缺失时修复的策略不变。
+
+
+## P2-P4 构建
+0.3.0-alpha.2/.3/.4 独立分支沿用三种套件流程。P3 起固定纯 JS pdf-lib 1.17.1 和 @pdf-lib/fontkit 1.1.1，构建机 npm 解析并随 TGZ 捆绑完整依赖，空 pnpm store、不可达 registry 下真实 PDF 填充及 Linux 便携审计；不在离线设备下载依赖。PDF 中文字体、可选 OCR（Poppler/Tesseract/语言包）和视觉对照（LibreOffice/Poppler）由企业另行批准准备，非必需运行时。各版本以自身最终门禁和原始包哈希为准，保持历史 TGZ 和备份；不覆盖已验收版本。正式发布后按相应 Tag 手册操作。
