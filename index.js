@@ -6,7 +6,7 @@ import { roots,scan,search,detail,generate,analyzeTemplate } from './src/core.js
 import {registerEnterpriseSkill} from './src/skill.js';
 export const name='template-center';
 export const inject=['tools'];
-export const Config=Schema.object({templateDir:Schema.string().default(defaultPaths.templateDir).description('模板目录绝对路径；默认自动初始化').volatile(),outputDir:Schema.string().default(defaultPaths.outputDir).description('独立输出目录绝对路径；默认自动初始化').volatile(),pythonPath:Schema.string().default('').description('Python 3.10+ 绝对路径；留空自动使用内置运行时或检测 Linux 可信系统路径').volatile(),pdfFontPath:Schema.string().default('').description('可选 PDF 中文字体 TTF/OTF 绝对路径；管理员须确认字体许可').volatile()});
+export const Config=Schema.object({templateDir:Schema.string().default(defaultPaths.templateDir).description('模板目录绝对路径；默认自动初始化').volatile(),outputDir:Schema.string().default(defaultPaths.outputDir).description('独立输出目录绝对路径；默认自动初始化').volatile(),pythonPath:Schema.string().default('').description('Python 3.10+ 绝对路径；留空自动使用内置运行时或检测 Linux 可信系统路径').volatile(),pdfTextPath:Schema.string().default('').description('可选管理员批准的本地 Poppler pdftotext 绝对路径；不自动安装').volatile(),pdfFontPath:Schema.string().default('').description('可选 PDF 中文字体 TTF/OTF 绝对路径；管理员须确认字体许可').volatile()});
 export function apply(ctx,config={}) {
  registerManagement(ctx,config);
  registerEnterpriseSkill(ctx);
