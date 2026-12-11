@@ -30,7 +30,11 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     for(const heading of ['快速开始','功能入口','支持格式','智能体使用示例','使用须知','安装、升级与排错'])assert(readme.split(/\r?\n/).includes('## '+heading),'Missing home introduction section: '+heading);
     assert.match(readme,/docs\/user-guide\.md/,'Home must point to the offline user guide');
     assert.match(await readFile(join(installed,'docs','user-guide.md'),'utf8'),/^# 企业模板中心使用手册/,'Detailed user guide must be included in the installed package');
-    assert.match(await readFile(join(installed,'skills','enterprise-template','SKILL.md'),'utf8'),/name: enterprise-template/);
+    const skill=await readFile(join(installed,'skills','enterprise-template','SKILL.md'),'utf8');
+    assert.match(skill,/name: enterprise-template/);
+    for(const name of ['template_search','template_detail','template_analyze','template_generate'])assert(skill.includes('`'+name+'`'),'Packed Skill missing explicit tool: '+name);
+    for(const mode of ['fill','derive','copy'])assert(skill.includes('mode: "'+mode+'"'),'Packed Skill missing generation mode: '+mode);
+    assert.match(skill,/调用 `template_generate`/,'Packed Skill must explicitly instruct generation');
     const {Config,apply}=await import(pathToFileURL(join(installed,'index.js')).href);
     const templateDir=join(dir,'templates'),outputDir=join(dir,'output');await mkdir(templateDir);await writeFile(join(templateDir,'offline.md'),'{{topic}}');
     const configValue=Config({templateDir,outputDir,pythonPath:bundledPython?'':pythonPath});const tools=new Map();apply({tools:{register:t=>tools.set(t.name,t)}},configValue);
