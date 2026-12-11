@@ -18,7 +18,7 @@ const esbuild=req('esbuild'),{chromium}=req('playwright');
 const dir=await mkdtemp(join(tmpdir(),'template-ui-'));
 let browser,server;
 try{
-  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:''};
+  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:'',pdfTextPath:process.env.M2_PDFTEXT??'',pdfFontsPath:process.env.M2_PDFFONTS??''};
   const handler=createManagementHandler(config);
   const client=await readFile(new URL('../client.js',import.meta.url),'utf8');
   const fixture=[
@@ -331,6 +331,36 @@ try{
   await deriveButton('解析模板').click();await derivePage.getByText('解析完成，请核对字段定义和候选区域',{exact:true}).waitFor({timeout:20000});
   assert.equal(await region.isChecked(),true);
   await derivePage.close();console.log('M1 REAL CHROMIUM: style preview, default deny, explicit region review, publish and actual derive PASS');
+  // M2: real PDF parser, explicit review, download, and no automatic registry write.
+  assert(config.pdfTextPath,'M2 CI requires approved local Poppler fixture');
+  const m2Pdf=execFileSync('python3',['-I','-B','-c',[
+    'import sys',
+    'stream=b"BT /F1 14 Tf 72 740 Td (Fixed heading) Tj 0 -36 Td (Old report) Tj ET"',
+    'objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\\nstream\\n"+stream+b"\\nendstream"]',
+    'out=bytearray(b"%PDF-1.4\\n"); offsets=[]',
+    'for i,o in enumerate(objs,1): offsets.append(len(out)); out.extend(str(i).encode()+b" 0 obj\\n"+o+b"\\nendobj\\n")',
+    'x=len(out);out.extend(b"xref\\n0 6\\n0000000000 65535 f \\n")',
+    'for pos in offsets: out.extend(f"{pos:010d} 00000 n \\n".encode())',
+    'out.extend(f"trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n{x}\\n%%EOF\\n".encode());sys.stdout.buffer.write(out)'
+  ].join('\n')]);
+  const m2=await browser.newPage();m2.on('dialog',d=>d.accept());m2.on('pageerror',e=>errors.push(String(e)));
+  await m2.goto(origin);await m2.locator('[data-template-categories]').waitFor();
+  await m2.locator('input[type=file]').setInputFiles({name:'m2-source.pdf',mimeType:'application/pdf',buffer:m2Pdf});
+  await m2.getByRole('button',{name:'解析 PDF 正文',exact:true}).click();
+  await m2.getByLabel('区域 p1-l1',{exact:true}).waitFor({timeout:30000});
+  const m2Generate=m2.getByRole('button',{name:'生成并下载待审核 Word 骨架',exact:true});
+  assert(await m2Generate.isDisabled());
+  await m2.getByLabel('区域 p1-l1',{exact:true}).selectOption('fixed');
+  await m2.getByLabel('区域 p1-l2',{exact:true}).selectOption('variable');
+  assert(await m2Generate.isDisabled());
+  await m2.getByLabel('字段键',{exact:true}).fill('report');
+  const m2Download=m2.waitForEvent('download');await m2Generate.click();
+  const m2File=await m2Download;
+  assert.equal(m2File.suggestedFilename(),'m2-source-skeleton.docx');
+  const m2Xml=execFileSync('python3',['-I','-B','-c','import zipfile,sys;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("word/document.xml"))',await m2File.path()]).toString('utf8');
+  assert(m2Xml.includes('Fixed heading')&&m2Xml.includes('{{report}}')&&!m2Xml.includes('Old report'));
+  assert(!(await publish({action:'batch-candidates'})).items.some(x=>x.name.startsWith('m2-source')));
+  await m2.close();console.log('M2 REAL CHROMIUM: actual PDF preview, explicit review, download and no auto-publish PASS');
   // A narrower host settings pane should not cause page-wide horizontal overflow.
   await page.setViewportSize({width:520,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
