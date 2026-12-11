@@ -16,17 +16,17 @@ function metadata(m){
 }
 async function checkedDir(path){await mkdir(path,{recursive:true});if(!(await lstat(path)).isDirectory()||await realpath(path)!==path)throw Error('注册中心目录不得为链接');return path;}
 async function state(source){return checkedDir(join(await realpath(source),'.template-center'));}
-async function readState(dir){try{const p=join(dir,'registry.json'),s=await lstat(p);if(!s.isFile()||s.size>16*1024*1024)throw Error('注册表异常');const r=JSON.parse(await readFile(p,'utf8'));if(r.schema!==1||!Array.isArray(r.records)||r.records.length>1000)throw Error('注册表格式异常');return r;}catch(e){if(e.code==='ENOENT')return {schema:1,records:[]};throw e;}}
+async function readState(dir){try{const p=join(dir,'registry.json'),s=await lstat(p);if(!s.isFile()||s.size>16*1024*1024)throw Error('注册表异常');const r=JSON.parse(await readFile(p,'utf8'));if(r.schema!==1||!Array.isArray(r.records)||r.records.length>1000||(r.trash!==undefined&&(!Array.isArray(r.trash)||r.trash.length>1000)))throw Error('注册表格式异常');return {...r,trash:r.trash??[]};}catch(e){if(e.code==='ENOENT')return {schema:1,records:[],trash:[]};throw e;}}
 async function mutate(source,fn){const dir=await state(source),lock=join(dir,'write.lock');try{await mkdir(lock);}catch(e){if(e.code==='EEXIST')throw Error('已有更新任务，请稍后重试；异常退出请联系管理员');throw e;}let tmp;try{const r=await readState(dir),result=await fn(r,dir);const payload=JSON.stringify(r,null,2);if(Buffer.byteLength(payload)>16*1024*1024)throw Error('注册表超过16MiB');tmp=join(dir,'registry-'+randomUUID()+'.tmp');await writeFile(tmp,payload,{flag:'wx',mode:0o600});await rename(tmp,join(dir,'registry.json'));return result;}finally{if(tmp)await rm(tmp,{force:true});await rm(lock,{recursive:true,force:true});}}
-function record(r,id,{deleted=false}={}){if(typeof id!=='string'||!idPattern.test(id))throw Error('注册模板ID无效');const x=r.records.find(x=>x.id===id);if(!x||Boolean(x.deletedAt)!==deleted)throw Error(deleted?'回收站模板不存在':'注册模板不存在或已删除');return x;}
+function record(r,id,{deleted=false}={}){if(typeof id!=='string'||!idPattern.test(id))throw Error('注册模板ID无效');const x=(deleted?r.trash:r.records).find(x=>x.id===id);if(!x)throw Error(deleted?'回收站模板不存在':'注册模板不存在或已删除');return x;}
 function latest(x){return x.versions.at(-1);}
 function item(x,v=latest(x)){return {id:x.id,...v.meta,relativePath:v.meta.category+'/'+v.meta.name,size:v.size,sha256:v.sha256,version:v.version,registered:true,publishedAt:v.publishedAt};}
 function version(x,meta,sha256,size,note){if(x.versions.length>=100)throw Error('版本数达到100，请管理员归档');const v={version:x.versions.length+1,meta,sha256,size,publishedAt:new Date().toISOString(),note:text(note??'',300)};x.versions.push(v);return item(x,v);}
-export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.filter(x=>!x.deletedAt).map(x=>item(x));}
+export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>item(x));}
 export const registrationKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
 export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDefinitions,uniqueNew=false}){
  const m=metadata(meta);if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>limit)throw Error('上传大小须为1字节至25MiB');
- return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');if(uniqueNew&&r.records.some(row=>{if(row.deletedAt)return false;const old=latest(row).meta;return registrationKey(old.category,old.name)===registrationKey(m.category,m.name);}))throw Error('同分类下已有同名注册模板，请改名、调整分类或使用批量替换');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
+ return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');if(uniqueNew&&r.records.some(row=>{const old=latest(row).meta;return registrationKey(old.category,old.name)===registrationKey(m.category,m.name);}))throw Error('同分类下已有同名注册模板，请改名、调整分类或使用批量替换');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
  const sha=digest(bytes);
  if(fieldDefinitions!==undefined)m.fieldDefinitions=normalizeDefinitions(fieldDefinitions);
  else if(id&&latest(x).meta.fieldDefinitions!==undefined){
@@ -45,7 +45,7 @@ export async function rollback(source,{id,targetVersion,expectedVersion}){return
 // original files, generated documents, or historical versions.
 export async function deletedTemplates(source){
  const dir=await state(source),r=await readState(dir);
- return r.records.filter(x=>x.deletedAt).map(x=>({...item(x),deletedAt:x.deletedAt,historyCount:x.versions.length})).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
+ return r.trash.map(x=>({...item(x),deletedAt:x.deletedAt,historyCount:x.versions.length})).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
 }
 function deletionArgs(id,expectedVersion,confirm){
  if(typeof id!=='string'||!idPattern.test(id)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1||confirm!==true)throw Error('模板ID、版本或操作确认无效');
@@ -55,7 +55,11 @@ export async function deleteTemplate(source,{id,expectedVersion,confirm}){
  return mutate(source,async r=>{
   const x=record(r,id);
   if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');
+  if(r.trash.length>=1000)throw Error('回收站已达1000条，请联系管理员备份归档');
   x.deletedAt=new Date().toISOString();
+  // Keep trash outside the active records array. Older readers still see
+  // only active templates and preserve the extra top-level data on writes.
+  r.records.splice(r.records.indexOf(x),1);r.trash.push(x);
   return {...item(x),deletedAt:x.deletedAt,historyCount:x.versions.length};
  });
 }
@@ -64,11 +68,12 @@ export async function restoreTemplate(source,{id,expectedVersion,confirm}){
  return mutate(source,async(r,dir)=>{
   const x=record(r,id,{deleted:true}),v=latest(x);
   if(v.version!==expectedVersion)throw Error('版本冲突，请刷新后重试');
-  if(r.records.some(row=>!row.deletedAt&&registrationKey(latest(row).meta.category,latest(row).meta.name)===registrationKey(v.meta.category,v.meta.name)))throw Error('同分类下已有同名注册模板，请先调整现有模板名称或分类再恢复');
+  if(r.records.length>=1000)throw Error('注册数量达到1000');
+  if(r.records.some(row=>registrationKey(latest(row).meta.category,latest(row).meta.name)===registrationKey(v.meta.category,v.meta.name)))throw Error('同分类下已有同名注册模板，请先调整现有模板名称或分类再恢复');
   await object(dir,v);
   // Use a fresh identity so a stale pre-delete edit cannot target the
   // restored template. Preserve every version and existing object reference.
-  x.id='managed-'+randomUUID();delete x.deletedAt;
+  r.trash.splice(r.trash.indexOf(x),1);x.id='managed-'+randomUUID();delete x.deletedAt;r.records.push(x);
   return item(x);
  });
 }

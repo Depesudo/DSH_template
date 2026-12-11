@@ -17,6 +17,7 @@ test('logical deletion excludes generation and preserves shared object bytes and
  await assert.rejects(detail(c,a.id),/已删除/);
  assert.equal((await registeredLoad(c.templateDir,b.id)).bytes.toString(),'{{topic}}');
  assert.equal((await deletedTemplates(c.templateDir))[0].historyCount,1);
+ const disk=JSON.parse(await readFile(join(c.templateDir,'.template-center','registry.json'),'utf8'));assert(!disk.records.some(x=>x.id===a.id));assert.equal(disk.trash[0].id,a.id);
  const restored=await restoreTemplate(c.templateDir,{id:a.id,expectedVersion:1,confirm:true});
  assert.notEqual(restored.id,a.id);assert.equal(restored.sha256,detailBefore.sha256);
  assert.equal((await history(c.templateDir,restored.id)).length,1);
