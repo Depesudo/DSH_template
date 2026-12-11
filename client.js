@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [source,S]=useState(snapshot.value?.templateDir??'');
    const [output,O]=useState(snapshot.value?.outputDir??'');
    const [python,P]=useState(snapshot.value?.pythonPath??'');
+   const [pdfFonts,setPdfFonts]=useState(snapshot.value?.pdfFontsPath??'');
    const [pdfText,setPdfText]=useState(snapshot.value?.pdfTextPath??'');
    const [pdfFont,setPdfFont]=useState(snapshot.value?.pdfFontPath??'');
    const [status,T]=useState(''),[busy,B]=useState(false);
@@ -47,7 +48,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    return h('form',{className:'tc-card',onSubmit:async e=>{
      e.preventDefault();if(disabled)return;B(true);
      try{
-       const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()},{op:'set',path:['pdfFontPath'],value:pdfFont.trim()},{op:'set',path:['pdfTextPath'],value:pdfText.trim()}],snapshot.revision);
+       const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()},{op:'set',path:['pdfFontPath'],value:pdfFont.trim()},{op:'set',path:['pdfTextPath'],value:pdfText.trim()},{op:'set',path:['pdfFontsPath'],value:pdfFonts.trim()}],snapshot.revision);
        T(ok?'配置已保存':'保存被拒绝，请重新打开配置');
      }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);}
    }},
@@ -56,6 +57,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
      label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'})),
      label('Python 路径（可选）',field(python,P,{disabled,placeholder:'留空自动定位；或填写 Python 3.10+ 绝对路径'})),
+     label('PDF 字体清单工具（可选）',field(pdfFonts,setPdfFonts,{disabled,placeholder:'管理员批准的 pdffonts 绝对路径'})),
      label('PDF 正文解析器（可选）',field(pdfText,setPdfText,{disabled,placeholder:'管理员批准的 pdftotext 可执行文件绝对路径'})),
      label('PDF 字体路径（可选）',field(pdfFont,setPdfFont,{disabled,placeholder:'经许可的 TTF/OTF 绝对路径；留空使用标准西文字体'})),
      h('button',{type:'submit',disabled,style:btnStyle,className:'tc-primary'},'保存配置'),
@@ -211,6 +213,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      button('解析 PDF 正文',()=>run(analyze),busy),
      preview?h('div',null,
        h('p',null,preview.report.status==='no_text_layer'?'无文本层，不支持自动生成':'共 '+preview.report.pages.length+' 页，'+regions.length+' 行'),
+       preview.report.fonts?.status==='document_inventory'?h('details',null,h('summary',null,'PDF 字体清单（非逐行映射）'),...preview.report.fonts.fonts.map((f,i)=>h('p',{key:i},f.description+' · '+(f.embedded?'嵌入':'未嵌入')))):null,
        ...preview.report.warnings.map((w,i)=>h('p',{className:'tc-muted',key:i},w)),
        h('div',{className:'tc-batch-list'},...preview.report.pages.flatMap(p=>p.lines.map(line=>{
          const r=byId.get(line.id);if(!r)return null;
