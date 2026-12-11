@@ -86,7 +86,7 @@ def read_bounded(path, limit):
         raise ValueError("Input size invalid")
     return data
 
-def run_bounded(args, directory, limit=MAX_XML, timeout=30):
+def run_bounded(args, directory, limit=MAX_XML, timeout=20):
     # Redirect to private files rather than accumulating unbounded PIPE data.
     with tempfile.TemporaryFile(dir=directory) as out, tempfile.TemporaryFile(dir=directory) as err:
         with subprocess.Popen(args, cwd=directory, stdin=subprocess.DEVNULL,
@@ -130,7 +130,56 @@ def parse_fonts(data):
                        "object": int(obj), "generation": int(gen)})
     return {"status":"document_inventory", "fonts":result, "line_mapping":"not_available"}
 
-def extract_pdf(source, executable, fonts_executable=None):
+def parse_svg_lines(data):
+    # Cairo SVG evidence only: no execution, embedded images, external fetch,
+    # transforms, glyph outlines or inferred strokes. Coordinates are SVG user
+    # units, not asserted to match pdftotext or Word.
+    if not data or len(data)>MAX_XML or b"\x00" in data:
+        raise ValueError("Invalid SVG size/encoding")
+    data.decode("utf-8", errors="strict")
+    if re.search(br"<!\s*(DOCTYPE|ENTITY)",data,re.I):
+        raise ValueError("SVG declarations forbidden")
+    root=ET.fromstring(data)
+    if root.tag!="{http://www.w3.org/2000/svg}svg":
+        raise ValueError("Expected SVG root")
+    number=r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+    pattern=re.compile(rf"\s*M\s+({number})[ ,]+({number})\s+L\s+({number})[ ,]+({number})\s*")
+    found=[]
+    skipped=0
+    def walk(e, blocked=False, inherited_stroke=None, depth=0):
+        nonlocal skipped
+        if depth>64:
+            raise ValueError("SVG nesting limit")
+        kind=e.tag.rsplit("}",1)[-1]
+        if kind in ("defs","symbol","clipPath","mask","pattern"):
+            return
+        blocked=blocked or any(k in e.attrib for k in ("transform","clip-path","mask","filter"))
+        style=dict(v.split(":",1) for v in e.get("style","").split(";") if ":" in v)
+        blocked=blocked or any(k in style for k in ("transform","clip-path","mask","filter"))
+        stroke=e.get("stroke",style.get("stroke",inherited_stroke))
+        if kind in ("path","line","rect","polyline","polygon","image","use"):
+            coords=None
+            if not blocked and stroke and stroke!="none":
+                if kind=="path":
+                    match=pattern.fullmatch(e.get("d",""))
+                    if match: coords=[float(v) for v in match.groups()]
+                elif kind=="line":
+                    try: coords=[float(e.attrib[k]) for k in ("x1","y1","x2","y2")]
+                    except (KeyError,ValueError): pass
+            if coords and all(math.isfinite(v) and abs(v)<=20000 for v in coords) and (abs(coords[0]-coords[2])<0.1 or abs(coords[1]-coords[3])<0.1):
+                if len(found)>=200:
+                    raise ValueError("SVG line limit")
+                found.append({"endpoints":coords,"stroke":stroke[:100],"kind":"axis_aligned_segment"})
+            else:
+                skipped+=1
+        for child in e:
+            walk(child,blocked,stroke,depth+1)
+    walk(root)
+    return {"status":"partial_svg_evidence","coordinate_system":"svg_user_units",
+            "view_box":root.get("viewBox","")[:100],"segments":found,
+            "unsupported_objects":skipped,"auto_reproduce":False}
+
+def extract_pdf(source, executable, fonts_executable=None, cairo_executable=None):
     source = pathlib.Path(source)
     exe = pathlib.Path(executable)
     if not exe.is_absolute() or not exe.is_file():
@@ -161,6 +210,17 @@ def extract_pdf(source, executable, fonts_executable=None):
             inventory, _ = run_bounded([str(font_tool), "-f", "1", "-l", str(MAX_PAGES), str(snapshot)], work, 262144, timeout=10)
             report["fonts"] = parse_fonts(inventory)
             report["fonts"]["parser"] = fv[0][:200]
+        if cairo_executable:
+            cairo=pathlib.Path(cairo_executable)
+            if not cairo.is_absolute() or not cairo.is_file():
+                raise ValueError("Explicit approved pdftocairo executable required")
+            cairo=cairo.resolve(strict=True)
+            # Only the first page, and only direct simple lines as evidence.
+            # stdout target avoids writing unbounded SVG output by name.
+            svg,_=run_bounded([str(cairo),"-svg","-f","1","-l","1",str(snapshot),"-"],work,MAX_XML,timeout=10)
+            report["graphics"]=parse_svg_lines(svg)
+            report["graphics"]["page"]=1
+
     report["source_sha256"] = digest(data)
     report["parser"] = version[0][:200]
     report["warnings"] = ["Font inventory, if available, does not establish line fonts or installed fonts.", "Text-layer reading order and whitespace may differ from the PDF.",
@@ -293,10 +353,11 @@ def main():
     parser.add_argument("--pdf", required=True)
     parser.add_argument("--pdftotext", required=True)
     parser.add_argument("--pdffonts")
+    parser.add_argument("--pdftocairo")
     parser.add_argument("--review")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    report = extract_pdf(args.pdf, args.pdftotext, args.pdffonts)
+    report = extract_pdf(args.pdf, args.pdftotext, args.pdffonts, args.pdftocairo)
     if args.mode == "preview":
         if args.review:
             parser.error("--review is only for generate")
