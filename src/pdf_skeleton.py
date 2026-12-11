@@ -50,7 +50,9 @@ def parse_bbox(data):
             total += 1
             if total > MAX_LINES or len(text) > 10000:
                 raise ValueError("Text limit exceeded")
-            lines.append({"id": f"p{len(pages)+1}-l{len(lines)+1}", "text": text, "bbox": box})
+            lines.append({"id": f"p{len(pages)+1}-l{len(lines)+1}", "text": text, "bbox": box,
+                          "geometry": {"height_pt": round(box[3]-box[1], 2),
+                                       "center_offset_pt": round((box[0]+box[2]-width)/2, 2)}})
         pages.append({"page": len(pages)+1, "width": width, "height": height, "lines": lines})
     if not pages:
         raise ValueError("No pages")
@@ -132,6 +134,7 @@ def extract_pdf(source, executable):
     report["parser"] = version[0][:200]
     report["warnings"] = ["Text-layer reading order and whitespace may differ from the PDF.",
                           "Fonts, graphics, rotation and crop fidelity are not verified.",
+                          "Word margins, indent, centering and spacing are geometry-based estimates; not measured Word layout.",
                           "Not OCR; never auto-publish or claim visual equivalence."]
     if any(not p["lines"] for p in report["pages"]):
         report["warnings"].append("One or more pages have no extracted text.")
@@ -208,6 +211,15 @@ def docx_skeleton(report, review):
             if previous is not None and box[1] < previous[3]-1:
                 raise ValueError("Overlapping or non-linear layout requires manual reconstruction")
             previous = box
+    # Infer only approximate margins and spacing from text geometry. These
+    # are not actual source margins or font metrics; preserve editable flow.
+    all_boxes = [line["bbox"] for page in pages for line in page["lines"]]
+    left = max(18, min(144, min(b[0] for b in all_boxes)))
+    right = max(18, min(144, width-max(b[2] for b in all_boxes)))
+    top = max(18, min(144, min(b[1] for b in all_boxes)))
+    bottom = max(18, min(144, height-max(b[3] for b in all_boxes)))
+    if left+right >= width-72 or top+bottom >= height-72:
+        raise ValueError("Insufficient editable page area")
     def w(parent, name, attrs=None):
         return ET.SubElement(parent, "{"+W+"}"+name,
                               {"{"+W+"}"+k: str(v) for k,v in (attrs or {}).items()})
@@ -219,13 +231,19 @@ def docx_skeleton(report, review):
             prop = w(p, "pPr")
             if page["page"] > 1 and i == 0:
                 w(prop, "pageBreakBefore")
-            w(prop, "spacing", {"after":0, "line":240, "lineRule":"auto"})
+            box = line["bbox"]
+            gap = 0 if i == 0 else max(0, box[1]-page["lines"][i-1]["bbox"][3])
+            w(prop, "spacing", {"before":round(min(gap, 72)*20), "after":0, "line":240, "lineRule":"auto"})
+            if abs((box[0]+box[2]-width)/2) <= 6 and box[2]-box[0] < width-left-right-12:
+                w(prop, "jc", {"val":"center"})
+            else:
+                w(prop, "ind", {"left":round(max(0, min(box[0]-left, width-left-right-36))*20)})
             t = w(w(p, "r"), "t")
             t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
             t.text = values[line["id"]]
     sec = w(body, "sectPr")
     w(sec, "pgSz", {"w":round(width*20), "h":round(height*20)})
-    w(sec, "pgMar", {"top":720,"bottom":720,"left":720,"right":720,"header":360,"footer":360,"gutter":0})
+    w(sec, "pgMar", {"top":round(top*20),"bottom":round(bottom*20),"left":round(left*20),"right":round(right*20),"header":360,"footer":360,"gutter":0})
     types = ET.Element("Types", {"xmlns":CT})
     ET.SubElement(types,"Default",{"Extension":"rels","ContentType":"application/vnd.openxmlformats-package.relationships+xml"})
     ET.SubElement(types,"Default",{"Extension":"xml","ContentType":"application/xml"})
