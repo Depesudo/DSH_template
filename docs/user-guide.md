@@ -1,5 +1,12 @@
 # 企业模板中心使用手册
 
+适用于 0.3.0-alpha.5（与 alpha.4 文档处理功能、安装机制一致）。插件首页仅保留快速指南；此手册提供详细步骤、参数与限制。以下带旧版本号的回退示例用于历史包，不是本版下载文件名。
+
+- [安装与升级](#1-安装与升级) · [运行配置和健康检查](#2-运行配置和健康检查)
+- [模板管理](#3-模板管理) · [批量新增](#4-批量新增) · [批量替换](#5-批量替换)
+- [使用通用 Skill 生成文档](#6-使用通用-skill-生成文档) · [常见问题](#7-常见问题)
+- 高级操作见后文的分类浏览、智能模板审核、Word/Excel、PPT/PDF 与质量报告章节。
+
 ## 1. 安装与升级
 
 适用宿主：官方 DeepSeek Harness Desktop 0.2.2-rc.3 / 0.2.2-rc.5；DataElement DSH Desktop 0.15.0（Harness 0.2.3-alpha.3）；以上精确版本的独立 Harness CLI/Web。宿主与模型需独立准备，不授权未知脚本或兼容豁免。
@@ -38,7 +45,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.1.0-alpha.15.10-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.3.0-alpha.5-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
@@ -85,10 +92,11 @@ sh tools/repair-offline.sh --profile-dir /home/user/.dsh/profiles/web --host-ver
 | 模板目录 | 本地可信模板库绝对路径 |
 | 输出目录 | 独立于模板目录，不可重叠 |
 | Python 路径 | 完整包留空；Linux 轻量包自动检测或使用已确认安装路径，可手动指定绝对路径 |
+| PDF 字体路径 | 可选；中文表单使用已批准可嵌入的 TTF/OTF 字体绝对路径，不随包附带字体 |
 
 默认目录 Windows 为 %LOCALAPPDATA%/DSH-Template-Center 下的 templates 和 output；Linux 为 $XDG_DATA_HOME/DSH-Template-Center（未设置时 ~/.local/share/DSH-Template-Center）下的 templates 和 output。已有模板库继续使用原路径。
 
-保存后回到「模板管理」，点击「健康检查」，或在对话调用 template_health。预期 core_ready=true、office_ready=true、python.ready=true。完整包 python.source=bundled；轻量包自动识别为 system、安装时指定为 installer、手动配置为 configured。显式配置无效或内置运行时损坏时不会静默回退。
+保存后回到「模板管理」，点击「健康检查」，或在对话调用 template_health。预期 core_ready=true、office_ready=true、python.ready=true；使用 PDF 表单时还应核对 pdf_ready=true。完整包 python.source=bundled；轻量包自动识别为 system、安装时指定为 installer、手动配置为 configured。显式配置无效或内置运行时损坏时不会静默回退。
 
 ## 3. 模板管理
 
@@ -96,7 +104,7 @@ sh tools/repair-offline.sh --profile-dir /home/user/.dsh/profiles/web --host-ver
 
 点击「新建模板」，选择文件，填写分类、别名、用途和更新说明，点击「解析模板」。核对字段后发布。已有注册模板点击「编辑 / 历史」，可仅更新元数据、修改字段定义或上传同格式文件；每次发布创建新版本。选择历史版本并恢复时，同样追加新版本而非删除当前版本。
 
-字段可设置名称、文本/长文本/数字/日期类型、必填和填写要求。标准占位符例如 {{topic}}、{{date}}；字段键使用英文、数字、下划线且不能以数字开头。Word 简单两列标签与空白单元格、Excel 左侧标签及已存在的相邻空白单元格可识别为候选；点击「添加字段」后才会填写。日期使用有效 YYYY-MM-DD，数字使用纯数字文本；两者均以文本写入。
+字段可设置名称、类型、必填和填写要求。标准占位符例如 {{topic}}、{{date}}；字段键使用英文、数字、下划线且不能以数字开头。Word 简单多列标签与空白对、正文冒号留空和连续下划线，以及 Excel 非合并区域中左侧标签与已有相邻空白单元格可以识别为候选；须点击「添加字段」并审核发布后才可填写。普通日期使用有效 YYYY-MM-DD，普通数字使用纯数字文本，两者仍以文本写入。Excel 原生数据类型、动态行、PPT 媒体/动态页和 PDF 表单请按后文高级章节显式审核发布。
 
 ## 4. 批量新增
 
@@ -118,15 +126,15 @@ sh tools/repair-offline.sh --profile-dir /home/user/.dsh/profiles/web --host-ver
 
 | 工具 | 用途 |
 |---|---|
-| template_health | 检查本地目录和 Python |
-| template_search | 按名称、分类、别名、用途搜索 |
+| template_health | 检查本地目录、Python 和 PDF 依赖 |
+| template_search | 按名称、分类、别名、用途和字段标签检索；受控同义词或短语匹配须确认 |
 | template_detail | 读取当前版本、哈希、已确认字段、生成模式 |
-| template_analyze | 查看受限结构片段及候选区域 |
-| template_generate | 按固定模板哈希及注册版本生成新文件 |
+| template_analyze | 查看受限结构导航、候选区域及高级字段建议 |
+| template_generate | 按固定模板哈希及注册版本生成新文件，附质量报告和风险提示 |
 
 生成输出写入独立任务目录，不覆盖模板原文件。未确认候选位置不会自动写入。模型由 DSH 管理，插件不连接外部模型服务；请按企业数据规则使用模型。
 
-DOCX 支持正文、普通页眉页脚和表格的受支持文本节点及简单空白表格候选；XLSX 支持共享/内联文本及符合规则的已有空白单元格；PPTX 支持普通幻灯片文本；MD/TXT 支持 UTF-8 占位符；PDF 仅复制。复杂合并表格、动态图表、动态行、公式重算、PPT 母版、PDF 填表、任意空白区域及完整 AI 语义理解不在当前范围。复制模式不扫描恶意内容，仅使用可信模板。请在实际 Office/WPS 打开并检查格式。
+当前功能以首页支持格式及后文高级章节为准：DOCX 支持受支持的正文、页眉页脚及表格、简单跨 run 替换与软换行、明确标记的动态表格；XLSX 支持共享/内联文本、符合规则的空白候选、明确审核的原生数值/日期/布尔和受限末行扩展；PPTX 支持普通幻灯片文本、明确标记的复制页、独立图片替换及固定点数简单图表；MD/TXT 支持 UTF-8 占位符；PDF 支持已审核的 AcroForm 文本、复选框和单选选项，静态/扫描 PDF 仅复制，可选本地 OCR 只读预览。复杂公式引用迁移、插件内公式计算、任意合并目标、任意动态排版、静态/扫描 PDF 自动填表及完整 AI 语义理解仍有边界。复制模式不扫描恶意内容，仅使用可信模板。生成后请查看质量报告，并在实际 Office/WPS/PDF 阅读器核对格式与业务内容。
 
 ## 7. 常见问题
 

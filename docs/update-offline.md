@@ -109,3 +109,7 @@ Linux 新持久安装存储 DSH-Template-Center-Install，与业务目录分离�
 
 ## P2-P4 构建
 0.3.0-alpha.2/.3/.4 独立分支沿用三种套件流程。P3 起固定纯 JS pdf-lib 1.17.1 和 @pdf-lib/fontkit 1.1.1，构建机 npm 解析并随 TGZ 捆绑完整依赖，空 pnpm store、不可达 registry 下真实 PDF 填充及 Linux 便携审计；不在离线设备下载依赖。PDF 中文字体、可选 OCR（Poppler/Tesseract/语言包）和视觉对照（LibreOffice/Poppler）由企业另行批准准备，非必需运行时。各版本以自身最终门禁和原始包哈希为准，保持历史 TGZ 和备份；不覆盖已验收版本。正式发布后按相应 Tag 手册操作。
+
+
+## alpha.5 首页精简版
+0.3.0-alpha.5 基于通过 #93 的 alpha.4，功能和安装机制不变；仅首页 README、短描述、用户手册及打包介绍简洁性检查调整。联网构建时 clone `feat/0.3.0-alpha.5-compact-intro`，核对 package.json 版本，按 P2-P4 的同一流程生成三种离线包；不复用旧 TGZ 或旧包 SHA256。候选仅以其自身最终 CI 门禁为交付依据。详细操作仍在 docs/user-guide.md，页面说明不会要求额外安装步骤。
