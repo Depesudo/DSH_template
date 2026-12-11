@@ -27,7 +27,7 @@ export async function verifyPackage(tgz,pnpmCli,pythonPath,{bundledPython=false,
     for(const section of ['快速开始','批量新增','批量替换','智能体使用示例','运行配置','安装、升级与排错'])assert(readme.includes(section),'Packed usage guide missing: '+section);
     assert.doesNotMatch(readme,/开发进度|发布门槛|开发候选|ADR-\d|compatibility-gate|CHANGELOG\.md|docs\/progress\.md/,'Plugin introduction must contain user instructions only');
     assert([...readme].length<=1500,'Plugin introduction must stay concise (at most 1500 Unicode characters)');
-    for(const heading of ['快速开始','功能入口','支持格式','智能体使用示例','使用须知','安装、升级与排错'])assert(readme.split('\n').includes('## '+heading),'Missing home introduction section: '+heading);
+    for(const heading of ['快速开始','功能入口','支持格式','智能体使用示例','使用须知','安装、升级与排错'])assert(readme.split(/\r?\n/).includes('## '+heading),'Missing home introduction section: '+heading);
     assert.match(readme,/docs\/user-guide\.md/,'Home must point to the offline user guide');
     assert.match(await readFile(join(installed,'docs','user-guide.md'),'utf8'),/^# 企业模板中心使用手册/,'Detailed user guide must be included in the installed package');
     assert.match(await readFile(join(installed,'skills','enterprise-template','SKILL.md'),'utf8'),/name: enterprise-template/);
