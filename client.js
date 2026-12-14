@@ -294,6 +294,44 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('p',{className:'tc-muted'},result.limitations)):null);
  }
 
+
+ function LayoutCorrectPanel({library,busy,run,status}){
+   const [file,setFile]=useState(null),[preview,setPreview]=useState(null),[policyText,setPolicyText]=useState(''),[report,setReport]=useState(null);
+   useEffect(()=>{setFile(null);setPreview(null);setPolicyText('');setReport(null);},[library]);
+   if(!library)return null;
+   async function inspect(signal){
+     if(!file||file.size>10*1024*1024)throw Error('请选择10MiB以内的 DOCX');
+     const data=await api({action:'layout-correct-preview',library,name:file.name,data:await encodeFile(file)},signal);
+     signal.throwIfAborted();setPreview(data);setReport(null);
+     setPolicyText(JSON.stringify({schema:1,source_sha256:data.source_sha256,corrections:[]},null,2));
+     status('DOCX 段落审核材料已读取；请选择明确允许调整的段落格式属性。');
+   }
+   async function correct(signal){
+     if(!preview||!file)throw Error('请先读取 DOCX 段落');
+     let policy;try{policy=JSON.parse(policyText);}catch{throw Error('修正规则必须是有效 JSON');}
+     if(!Array.isArray(policy.corrections)||!policy.corrections.length)throw Error('请至少填写一项明确的段落格式修正');
+     if(!globalThis.confirm('确认仅调整指定段落的对齐、段前/段后间距或左右缩进？正文文字、图片、表格及原文件不会修改。'))return;
+     const result=await api({action:'layout-correct',library,name:file.name,data:await encodeFile(file),policy,confirm:true},signal);
+     signal.throwIfAborted();downloadFile(result);setReport(result.report);
+     status('已生成受控修正版 DOCX；请重新执行 M3 版式验证，并在 Office/WPS 人工复核。');
+   }
+   return h('section',{className:'tc-card','aria-label':'M3 受控版式修正','data-layout-correct':''},
+     h('h4',null,'M3 管理员受控版式修正'),
+     h('p',{className:'tc-muted'},'只允许对 DOCX 正文顶层段落调整对齐、段前/段后间距和左右缩进。需要逐段文本哈希确认；不改正文、不覆盖原件、不自动发布。'),
+     label('待修正 DOCX',h('input',{type:'file',accept:'.docx',disabled:busy,onChange:e=>{setFile(e.target.files?.[0]??null);setPreview(null);setReport(null);},style:inputStyle})),
+     button('读取段落及文本校验值',()=>run(inspect),busy||!file),
+     preview?h('div',null,
+       h('p',{className:'tc-muted'},'来源 SHA256：'+preview.source_sha256+' · 顶层段落：'+preview.paragraph_count+' · 仅修改显式列出的格式属性'),
+       h('details',null,h('summary',null,'查看段落编号与文本 SHA256（最多500段）'),...preview.paragraphs.map(p=>h('article',{className:'tc-item',key:p.paragraph},
+         h('strong',null,'段落 '+p.paragraph),
+         h('p',null,p.text||'（空段落）'),
+         h('small',null,p.text_sha256)))),
+       label('管理员审核的 JSON 修正规则',h('textarea',{value:policyText,onChange:e=>setPolicyText(e.target.value),disabled:busy,rows:8,style:inputStyle,placeholder:'{"schema":1,"source_sha256":"...","corrections":[{"paragraph":1,"text_sha256":"...","alignment":"center","space_after_pt":12}]}'})),
+       h('p',{className:'tc-muted'},'每项需提供 paragraph、text_sha256，并至少指定 alignment、space_before_pt、space_after_pt、left_indent_pt、right_indent_pt 之一。间距最大72pt，缩进最大144pt。'),
+       button('应用修正并下载新 DOCX',()=>run(correct),busy)):null,
+     report?h('p',{className:'tc-status'},'修正完成：'+report.corrections.length+' 个段落；正文未改变，其他 OOXML 部件保持不变。'):null);
+ }
+
  const initialBrowse={view:'categories',category:'',query:'',format:'',sourceType:''};
  function Library(){
    const [query,Q]=useState(''),[format,F]=useState(''),[sourceType,setSourceType]=useState('');
@@ -408,6 +446,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        button(trash===null?'模板回收站':'刷新回收站',()=>run(loadTrash),busy||!list),
        button('健康检查',()=>run(async signal=>{const result=await api({action:'health'},signal);signal.throwIfAborted();R(result);T('健康检查已完成');}),busy)),
      h('div',{role:'status','aria-live':'polite',className:'tc-status'},busy?'处理中… '+status:status),
+     h(LayoutCorrectPanel,{library:list?.library,busy,run,status:T}),
      h(LayoutVerifyPanel,{library:list?.library,busy,run,status:T}),
      list?h('details',{className:'tc-paths'},h('summary',null,'当前模板目录与输出目录'),h('div',null,'模板目录：'+list.template_dir),h('div',null,'输出目录：'+list.output_dir)):null,
      ready?h('div',{style:panel,className:'tc-card','data-template-health':''},
