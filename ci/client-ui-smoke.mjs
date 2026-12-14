@@ -380,7 +380,9 @@ try{
   const m3Source=await makePdf('Old report'),m3Output=await makePdf('New report');
   const m3Library=(await publish({action:'list'})).library;
   const registeredM3=await publishRegistry(config.templateDir,{meta:{name:'m3-layout-source.pdf',category:'M3'},bytes:m3Source});
-  await m3.reload();await m3Panel.waitFor();
+  const m3RegisteredSnapshot=await publish({action:'batch-candidates'});
+  assert(m3RegisteredSnapshot.items.some(item=>item.id===registeredM3.id),'registered M3 source must be visible to the management API');
+  await m3.reload();await m3.locator('[data-template-categories]').waitFor();await m3Panel.waitFor();
   await m3Panel.getByLabel('保存规则所属模板',{exact:true}).locator('option[value="'+registeredM3.id+'"]').waitFor({timeout:20000});
   await m3Panel.getByLabel('保存规则所属模板',{exact:true}).selectOption(registeredM3.id);
   await m3Panel.locator('input[type=file]').nth(0).setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:m3Source});
