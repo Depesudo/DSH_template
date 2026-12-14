@@ -248,6 +248,13 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    },[library]);
    if(!library)return null;
    const format=name=>name?.toLowerCase().split('.').pop();
+   async function refreshTemplates(signal){
+     const data=await api({action:'batch-candidates'},signal);
+     signal.throwIfAborted();
+     const items=(data.items??[]).filter(item=>['docx','pdf'].includes(item.format));
+     setTemplates(items);
+     status('已刷新 '+items.length+' 个可配置版式规则的 DOCX/PDF 模板。');
+   }
    async function measure(signal){
      if(!sourceFile||!outputFile)throw Error('请选择原始文件和生成文件');
      if(sourceFile.size>10*1024*1024||outputFile.size>10*1024*1024)throw Error('版式验证文件各不得超过10MiB');
@@ -321,6 +328,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      h('p',{className:'tc-muted'},'管理员可将审核后的版式规则保存到已注册模板版本；智能体验证时会自动读取。DOCX 测量需要 LibreOffice，PDF 需要 Poppler。验证只读，不自动修正文档。'),
      label('保存规则所属模板',h('select',{value:selectedTemplateId,onChange:e=>{setSelectedTemplateId(e.target.value);setPolicyInfo(null);},disabled:busy,style:inputStyle},
        h('option',{value:''},'选择已注册 DOCX/PDF 模板'),...templates.map(item=>h('option',{key:item.id,value:item.id},item.category+' / '+item.name+' · v'+item.version+(item.layoutPolicyConfigured?' · 已有规则':''))))),
+     button('刷新已注册模板',()=>run(refreshTemplates),busy),
      button('读取该模板已保存规则',()=>run(loadSavedPolicy),busy||!selectedTemplateId),
      policyInfo?h('p',{className:'tc-muted'},policyInfo.hasPolicy?'已保存规则修订：'+policyInfo.revision+' · '+(policyInfo.savedAt??''):'当前模板尚无已保存规则'):null,
      templates.length===0?h('p',{className:'tc-muted'},'当前模板库暂无已注册的 DOCX/PDF 模板；可先在模板管理中发布模板。'):null,
