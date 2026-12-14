@@ -235,8 +235,8 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  function LayoutVerifyPanel({library,busy,run,status}){
    const [sourceFile,setSourceFile]=useState(null),[outputFile,setOutputFile]=useState(null);
    const [preview,setPreview]=useState(null),[anchors,setAnchors]=useState(''),[relations,setRelations]=useState('');
-   const [residual,setResidual]=useState(''),[pageCount,setPageCount]=useState('same'),[result,setResult]=useState(null);
-   useEffect(()=>{setSourceFile(null);setOutputFile(null);setPreview(null);setAnchors('');setRelations('');setResidual('');setResult(null);},[library]);
+   const [residual,setResidual]=useState(''),[pageCount,setPageCount]=useState('same'),[tolerance,setTolerance]=useState('2'),[result,setResult]=useState(null);
+   useEffect(()=>{setSourceFile(null);setOutputFile(null);setPreview(null);setAnchors('');setRelations('');setResidual('');setTolerance('2');setResult(null);},[library]);
    if(!library)return null;
    const format=name=>name?.toLowerCase().split('.').pop();
    async function measure(signal){
@@ -252,8 +252,9 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      if(!preview)throw Error('请先测量原稿和生成稿');
      const lines=anchors.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
      if(!lines.length||lines.length>80||new Set(lines).size!==lines.length||lines.some(x=>x.length>500))throw Error('固定锚点须为1至80条唯一文本，每条不超过500字符');
-     const sourceText=preview.source.pages.flatMap(p=>p.lines.map(l=>l.text));
-     const parsed=lines.map((text,i)=>({id:'anchor_'+(i+1),text,tolerance_pt:2,fixed:true}));
+     const tolerancePt=Number(tolerance);
+     if(!Number.isFinite(tolerancePt)||tolerancePt<0||tolerancePt>72)throw Error('坐标容差必须在0至72pt之间');
+     const parsed=lines.map((text,i)=>({id:'anchor_'+(i+1),text,tolerance_pt:tolerancePt,fixed:true}));
      const rules=relations.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(row=>{
        const parts=row.split(',').map(x=>x.trim());if(parts.length!==3)throw Error('相对位置规则格式：anchor_1,anchor_2,最小间距pt');
        const gap=Number(parts[2]);if(!Number.isFinite(gap))throw Error('相对位置间距须为数字');
@@ -280,6 +281,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('p',{className:'tc-muted'},'原稿 '+preview.source.pages.length+' 页；生成稿 '+preview.output.pages.length+' 页。字体、图形、剪裁及实际 Office/WPS 视觉仍需人工复核。'),
        h('details',null,h('summary',null,'可选原稿文本锚点（最多展示40条）'),...sourceLines.map((line,i)=>button('添加锚点：'+line.slice(0,42),()=>setAnchors(old=>old.split(/\r?\n/).includes(line)?old:(old?old+'\n':'')+line),busy,{key:'anchor-line-'+i}))),
        label('固定锚点（每行一条，文本必须在原稿中唯一出现）',h('textarea',{value:anchors,onChange:e=>setAnchors(e.target.value),disabled:busy,rows:4,style:inputStyle,placeholder:'例如：振华研究院\\n文件编号：2026-001'})),
+       label('固定锚点坐标容差（pt，应用于全部锚点）',h('input',{type:'number',min:0,max:72,step:0.25,value:tolerance,onChange:e=>setTolerance(e.target.value),disabled:busy,style:inputStyle})),
        label('页数规则',h('select',{value:pageCount,onChange:e=>setPageCount(e.target.value),disabled:busy,style:inputStyle},h('option',{value:'same'},'要求页数一致'),h('option',{value:'allow_change'},'允许页数变化'))),
        label('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',h('textarea',{value:relations,onChange:e=>setRelations(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'anchor_1,anchor_2,12'})),
        label('禁止残留文本（每行一条，生成稿中出现即失败）',h('textarea',{value:residual,onChange:e=>setResidual(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'旧项目名称\\n旧文号'})),
