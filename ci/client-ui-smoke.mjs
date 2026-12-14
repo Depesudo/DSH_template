@@ -368,7 +368,7 @@ try{
   const makePdf=async(second)=>execFileSync('python3',['-I','-B','-c',[
     'import sys',
     'second=sys.argv[1]',
-    'stream=(b"BT /F1 14 Tf 72 740 Td (Fixed heading) Tj 0 -36 Td ("+second.encode()+b") Tj ET")',
+    'stream=(b"BT /F1 14 Tf 72 740 Td (Fixed heading) Tj 0 -36 Td ("+second.encode()+b") Tj 0 -36 Td (Shared body) Tj ET")',
     'objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\\nstream\\n"+stream+b"\\nendstream"]',
     'out=bytearray(b"%PDF-1.4\\n"); offsets=[]',
     'for i,o in enumerate(objs,1): offsets.append(len(out)); out.extend(str(i).encode()+b" 0 obj\\n"+o+b"\\nendobj\\n")',
@@ -384,6 +384,8 @@ try{
   assert.equal(await m3Panel.locator('img[alt="原稿第一页预览"]').count(),1);
   assert.equal(await m3Panel.locator('img[alt="生成稿第一页预览"]').count(),1);
   await m3Panel.getByLabel('固定锚点（每行一条，文本必须在原稿中唯一出现）',{exact:true}).fill('Fixed heading');
+  await m3Panel.getByLabel('流动内容锚点（每行一条；原稿和生成稿均需出现，但允许位置变化）',{exact:true}).fill('Shared body');
+  await m3Panel.getByLabel('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',{exact:true}).fill('anchor_1,flow_1,0');
   await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('Old report');
   await m3Panel.getByLabel('固定锚点坐标容差（pt，应用于全部锚点）',{exact:true}).fill('3.5');
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
