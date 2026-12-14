@@ -399,7 +399,7 @@ try{
   await m3Panel.getByRole('button',{name:'保存为模板版式规则',exact:true}).click();
   await m3Panel.getByText(/已保存规则修订：1/).waitFor({timeout:20000});
   await m3Panel.getByRole('button',{name:'读取该模板已保存规则',exact:true}).click();
-  assert.equal(await m3Panel.getByLabel('流动内容锚点（每行一条；原稿和生成稿均需出现，但允许位置变化）',{exact:true}).inputValue(),'Shared body');
+  assert.equal(await m3Panel.locator('textarea').nth(1).inputValue(),'Shared body');
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
   await m3Panel.getByText('验证结果：通过',{exact:true}).waitFor({timeout:30000});
   await m3Panel.locator('textarea').last().fill('New report');
