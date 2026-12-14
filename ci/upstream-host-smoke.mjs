@@ -243,6 +243,13 @@ try{
     assert(result&&!result.isError,name+': '+JSON.stringify(result));
     return result.value;
   }
+  async function expectToolError(name,args,fragment){
+    const batch=await ctx.tools.execute({calls:[{type:'tool-call',id:'compat-'+(++counter),name,arguments:JSON.stringify(args)}],signal:new AbortController().signal});
+    const result=batch.results[0]?.result;
+    assert(result?.isError,name+' unexpectedly succeeded: '+JSON.stringify(result));
+    if(fragment)assert(JSON.stringify(result).includes(fragment),name+' error did not include '+fragment+': '+JSON.stringify(result));
+    return result;
+  }
   const skills=await ctx.skills.list();assert(skills.some(s=>s.name==='enterprise-template'),'Bundled Skill not registered in real host');
   const skill=await ctx.skills.get('enterprise-template');assert.match(skill.content,/template_generate/);
   const health=await call('template_health');
@@ -336,6 +343,16 @@ try{
   const qr=JSON.parse(await readFile(derived.quality_path,'utf8'));assert.equal(qr.validation.protected_markup_preserved,true);assert.equal(qr.mode,'derive');
   const checkDoc=spawnSync(health.python.executable,['-I','-B','-c','import zipfile,sys; x=zipfile.ZipFile(sys.argv[1]).read("word/document.xml"); assert b"Fixed" in x and b"NEW_REPORT" in x and b"Old report" not in x',derived.path],{windowsHide:true,timeout:10000});
   assert.equal(checkDoc.status,0,String(checkDoc.stderr));console.log('M1 REAL HARNESS '+version+': owner approval and actual native derive dispatch passed.');
+  // M3 template_verify must accept only template_generate output carrying its
+  // matching quality-report sidecar, and must fail closed when local Poppler
+  // is not configured on this host.
+  const verifyPolicy={schema:1,source_sha256:derivedItem.sha256,page_count:'same',
+    anchors:[{id:'fixed',text:'Fixed',tolerance_pt:2,fixed:true}],relations:[],forbidden_text:[]};
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path,policy:verifyPolicy},'pdfTextPath');
+  const outside=join(dir,'outside-generated.docx');await writeFile(outside,await readFile(derived.path));
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:outside,policy:verifyPolicy},'输出目录');
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:2,outputPath:derived.path,policy:verifyPolicy},'版本');
+  console.log('M3 REAL HARNESS '+version+': template_verify tool dispatch, quality provenance and fail-closed path/version checks passed.');
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
 
 }finally{
