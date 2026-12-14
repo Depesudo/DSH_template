@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+from pathlib import PurePosixPath
 import re
 import runpy
 import subprocess
@@ -32,15 +33,24 @@ def inspect_docx(data):
     from io import BytesIO
     with zipfile.ZipFile(BytesIO(data)) as z:
         infos=z.infolist()
-        if len(infos)>5000 or sum(x.file_size for x in infos)>100*1024*1024 or z.testzip() is not None:
+        listed=[x.filename for x in infos]
+        if len(infos)>5000 or len(set(listed))!=len(listed) or sum(x.file_size for x in infos)>100*1024*1024 or z.testzip() is not None:
             raise ValueError("DOCX package invalid or too large")
-        names={x.filename for x in infos}
+        for info in infos:
+            path=PurePosixPath(info.filename)
+            if path.is_absolute() or ".." in path.parts or "\\\\" in info.filename or info.flag_bits&1:
+                raise ValueError("Unsafe DOCX package entry")
+        names=set(listed)
         if "[Content_Types].xml" not in names or "word/document.xml" not in names:
             raise ValueError("Not a DOCX document")
         if any("vbaproject.bin" in n.lower() or n.startswith("word/embeddings/") for n in names):
             raise ValueError("Macros and embedded objects are not supported")
+        rel_size=0
         for name in names:
             if name.endswith(".rels"):
+                info=z.getinfo(name);rel_size+=info.file_size
+                if info.file_size>1024*1024 or rel_size>4*1024*1024:
+                    raise ValueError("DOCX relationship metadata exceeds limit")
                 root=ET.fromstring(z.read(name))
                 for rel in root:
                     if rel.attrib.get("TargetMode","").lower()=="external":
