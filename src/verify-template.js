@@ -10,7 +10,7 @@ export async function verifyGeneratedTemplate(config,args){
  if(!['docx','pdf'].includes(source.item.format))throw Error('M3 实测版式验证当前仅支持 DOCX/PDF');
  if(typeof args.outputPath!=='string'||!isAbsolute(args.outputPath))throw Error('请传入 template_generate 返回的绝对输出路径');
  const entry=await lstat(args.outputPath);
- if(!entry.isFile()||entry.isSymbolicLink())throw Error('生成结果必须是输出目录中的普通文件');
+ if(!entry.isFile()||entry.isSymbolicLink()||entry.size<1||entry.size>10*1024*1024)throw Error('生成结果必须是10MiB以内的普通文件');
  const outputPath=await realpath(args.outputPath),rel=relative(dirs.output,outputPath);
  if(!rel||rel==='..'||rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))||isAbsolute(rel))throw Error('生成结果必须位于插件配置的输出目录内');
  const output=await readFile(outputPath);
