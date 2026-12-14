@@ -384,8 +384,7 @@ try{
   assert(m3RegisteredSnapshot.items.some(item=>item.id===registeredM3.id),'registered M3 source must be visible to the management API');
   await m3.reload();await m3.locator('[data-template-categories]').waitFor();await m3Panel.waitFor();
   await m3Panel.getByRole('button',{name:'刷新已注册模板',exact:true}).click();
-  await m3Panel.getByLabel('保存规则所属模板',{exact:true}).locator('option[value="'+registeredM3.id+'"]').waitFor({timeout:20000});
-  await m3Panel.getByLabel('保存规则所属模板',{exact:true}).selectOption(registeredM3.id);
+  await m3Panel.getByLabel('保存规则所属模板',{exact:true}).selectOption(registeredM3.id,{timeout:20000});
   await m3Panel.locator('input[type=file]').nth(0).setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:m3Source});
   await m3Panel.locator('input[type=file]').nth(1).setInputFiles({name:'output.pdf',mimeType:'application/pdf',buffer:m3Output});
   await m3Panel.getByRole('button',{name:'测量并读取版式证据',exact:true}).click();
