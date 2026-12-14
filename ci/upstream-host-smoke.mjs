@@ -343,16 +343,25 @@ try{
   const qr=JSON.parse(await readFile(derived.quality_path,'utf8'));assert.equal(qr.validation.protected_markup_preserved,true);assert.equal(qr.mode,'derive');
   const checkDoc=spawnSync(health.python.executable,['-I','-B','-c','import zipfile,sys; x=zipfile.ZipFile(sys.argv[1]).read("word/document.xml"); assert b"Fixed" in x and b"NEW_REPORT" in x and b"Old report" not in x',derived.path],{windowsHide:true,timeout:10000});
   assert.equal(checkDoc.status,0,String(checkDoc.stderr));console.log('M1 REAL HARNESS '+version+': owner approval and actual native derive dispatch passed.');
-  // M3 template_verify must accept only template_generate output carrying its
-  // matching quality-report sidecar, and must fail closed when local Poppler
-  // is not configured on this host.
+  // M3: owner-approved layout policy is stored on the exact template version.
   const verifyPolicy={schema:1,source_sha256:derivedItem.sha256,page_count:'same',
     anchors:[{id:'fixed',text:'Fixed',tolerance_pt:2,fixed:true}],relations:[],forbidden_text:[]};
-  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path,policy:verifyPolicy},'pdfTextPath');
+  const savePolicyArgs={action:'layout-policy-save',library,id:derivedItem.id,expectedVersion:1,policy:verifyPolicy,confirm:true};
+  await manage(savePolicyArgs,403,{principal:{kind:'test-non-owner'}});
+  await manage({...savePolicyArgs,confirm:false},400);
+  const savedLayout=await manage(savePolicyArgs);
+  assert.deepEqual(savedLayout.layoutPolicy,verifyPolicy);assert.equal(savedLayout.layoutPolicyRevision,1);
+  const loadedLayout=await manage({action:'layout-policy-get',library,id:derivedItem.id,expectedVersion:1});
+  assert.deepEqual(loadedLayout.policy,verifyPolicy);assert.equal(loadedLayout.revision,1);
+  const detailWithLayout=await call('template_detail',{id:derivedItem.id});
+  assert.deepEqual(detailWithLayout.layoutPolicy,verifyPolicy);
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path},'pdfTextPath');
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path,
+    policy:{...verifyPolicy,forbidden_text:['different']}},'不一致');
   const outside=join(dir,'outside-generated.docx');await writeFile(outside,await readFile(derived.path));
-  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:outside,policy:verifyPolicy},'输出目录');
-  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:2,outputPath:derived.path,policy:verifyPolicy},'版本');
-  console.log('M3 REAL HARNESS '+version+': template_verify tool dispatch, quality provenance and fail-closed path/version checks passed.');
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:outside},'输出目录');
+  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:2,outputPath:derived.path},'版本');
+  console.log('M3 REAL HARNESS '+version+': owner-approved version-bound layout policy, saved-policy template_verify, quality provenance and path/version guards passed.');
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
 
 }finally{
