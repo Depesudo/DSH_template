@@ -114,7 +114,8 @@ def apply(data,policy):
     if not isinstance(corrections,list) or not 1<=len(corrections)<=MAX_CORRECTIONS:
         raise ValueError("1–80 explicit corrections are required")
     doc,paragraphs=parse_doc(data)
-    prefix=doc.documentElement.lookupPrefix(W) or "w"
+    root_name=doc.documentElement.tagName
+    prefix=root_name.split(":",1)[0] if ":" in root_name else "w"
     seen=set()
     applied=[]
     allowed={"paragraph","text_sha256","alignment","space_before_pt","space_after_pt","left_indent_pt","right_indent_pt"}
