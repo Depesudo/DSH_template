@@ -32,6 +32,7 @@ def pdf(lines):
 with tempfile.TemporaryDirectory() as d:
     root=pathlib.Path(d);a=root/"source.pdf";b=root/"output.pdf"
     raw=pdf(["Agency","Document 001"]);a.write_bytes(raw);b.write_bytes(pdf(["Agency","Document 001"]))
+    (root/"a").mkdir();(root/"b").mkdir()
     e1=render(raw,"source.pdf",root/"a",None,sys.argv[1],None)
     e2=render(b.read_bytes(),"output.pdf",root/"b",None,sys.argv[1],None)
     assert e1["source_sha256"]==hashlib.sha256(raw).hexdigest()
@@ -43,6 +44,7 @@ with tempfile.TemporaryDirectory() as d:
     for path,body in ((source,"Original heading"),(generated,"Original heading")):
         doc=Document();p=doc.add_paragraph(body);p.style="Heading 1";p.paragraph_format.space_after=Pt(18);doc.add_paragraph("Body");doc.save(path)
     office=sys.argv[2]
+    (root/"c").mkdir();(root/"d").mkdir()
     d1=render(source.read_bytes(),"source.docx",root/"c",office,sys.argv[1],None)
     d2=render(generated.read_bytes(),"generated.docx",root/"d",office,sys.argv[1],None)
     assert d1["source_sha256"]==hashlib.sha256(source.read_bytes()).hexdigest()
