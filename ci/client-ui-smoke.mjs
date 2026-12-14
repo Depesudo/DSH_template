@@ -383,6 +383,7 @@ try{
   await m3Panel.getByText(/原稿 1 页；生成稿 1 页/).waitFor({timeout:30000});
   await m3Panel.getByLabel('固定锚点（每行一条，文本必须在原稿中唯一出现）',{exact:true}).fill('Fixed heading');
   await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('Old report');
+  await m3Panel.getByLabel('固定锚点坐标容差（pt，应用于全部锚点）',{exact:true}).fill('3.5');
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
   await m3Panel.getByText('验证结果：通过',{exact:true}).waitFor({timeout:30000});
   await m3Panel.locator('textarea').last().fill('New report');

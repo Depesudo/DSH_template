@@ -23,9 +23,9 @@ export async function layoutEvidence(config,source,sourceName,output,outputName,
  if(!Buffer.isBuffer(source)||!Buffer.isBuffer(output)||!source.length||!output.length||source.length>MAX||output.length>MAX)throw Error('版式验证文件须各不超过10MiB');
  const sourceExt=String(sourceName).toLowerCase().split('.').pop(),outputExt=String(outputName).toLowerCase().split('.').pop();
  if(!['pdf','docx'].includes(sourceExt)||sourceExt!==outputExt)throw Error('请选择格式相同的 PDF 或 DOCX 文件');
- const python=await resolvePython(config);if(!python.ready)throw Error('本地 Python 不可用：'+python.reason);
  const text=await approved(config,'pdfTextPath'),fonts=await approved(config,'pdfFontsPath',false);
  const soffice=sourceExt==='docx'?await approved(config,'sofficePath'):null;
+ const python=await resolvePython(config);if(!python.ready)throw Error('本地 Python 不可用：'+python.reason);
  const work=await mkdtemp(join(tmpdir(),'dsh-layout-verify-'));
  try{
   const sourcePath=join(work,'source.'+sourceExt),outputPath=join(work,'output.'+outputExt),resultPath=join(work,'evidence.json');

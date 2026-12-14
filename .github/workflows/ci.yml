@@ -534,6 +534,12 @@ jobs:
           deps="$RUNNER_TEMP/template-client-smoke"
           mkdir -p "$deps"
           npm install --prefix "$deps" --ignore-scripts --no-audit --no-fund --save-exact react@19.2.0 react-dom@19.2.0 esbuild@0.25.12 playwright@1.56.1
+          # A broken optional Microsoft apt feed must not block Chromium setup.
+          sudo mkdir -p "$RUNNER_TEMP/apt-disabled"
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            [ -f "$source" ] || continue
+            if grep -q "packages.microsoft.com" "$source"; then sudo mv "$source" "$RUNNER_TEMP/apt-disabled/"; fi
+          done
           node "$deps/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Real Chromium interaction test for plugin detail management
         run: |
