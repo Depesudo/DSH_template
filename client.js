@@ -60,7 +60,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'})),
      label('Python 路径（可选）',field(python,P,{disabled,placeholder:'留空自动定位；或填写 Python 3.10+ 绝对路径'})),
      label('版式测量渲染器（M3，可选）',field(soffice,setSoffice,{disabled,placeholder:'管理员批准的 LibreOffice soffice 绝对路径；DOCX 实测必需'})),
-     label('PDF 线条证据工具（可选）',field(pdfCairo,setPdfCairo,{disabled,placeholder:'管理员批准的 pdftocairo 绝对路径'})),
+     label('PDF 线条证据与第一页预览工具（可选）',field(pdfCairo,setPdfCairo,{disabled,placeholder:'管理员批准的 pdftocairo 绝对路径'})),
      label('PDF 字体清单工具（可选）',field(pdfFonts,setPdfFonts,{disabled,placeholder:'管理员批准的 pdffonts 绝对路径'})),
      label('PDF 正文解析器（可选）',field(pdfText,setPdfText,{disabled,placeholder:'管理员批准的 pdftotext 可执行文件绝对路径'})),
      label('PDF 字体路径（可选）',field(pdfFont,setPdfFont,{disabled,placeholder:'经许可的 TTF/OTF 绝对路径；留空使用标准西文字体'})),

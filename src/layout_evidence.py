@@ -189,6 +189,11 @@ def main():
             "DOCX measurements depend on the configured LibreOffice version and installed fonts.",
             "Missing text layers, unsupported content, clipping, graphics and Office/WPS rendering require manual review."]}
         raw=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+        if len(raw)>MAX_JSON:
+            for evidence in (source,output):
+                if evidence.pop("visual_preview_png_base64",None) is not None:
+                    evidence["visual_preview_status"]="omitted_result_size"
+            raw=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf-8")
         if len(raw)>MAX_JSON:raise ValueError("Layout evidence JSON exceeds limit")
         pathlib.Path(a.result).write_bytes(raw)
 

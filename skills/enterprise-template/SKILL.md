@@ -32,7 +32,7 @@ description: 使用企业批准的本地模板完成文档生成：检索模板�
 
 
 ## 实测版式验证（M3）
-仅当管理员已经提供并审核来源哈希绑定的 policy 时，才可调用 `template_verify`。先用 `template_generate` 生成文档，随后传入相同的 template id、sha256、version、生成结果返回的绝对 output path，以及管理员提供的 policy。output path 必须来自本插件输出目录；不可传任意本机文件路径。policy 包含 source_sha256、page_count、anchors、relations、forbidden_text；不得自行猜测锚点、容差或旧文本。DOCX 需管理员配置可信本地 LibreOffice soffice，PDF/DOCX 测量均需本地 Poppler pdftotext；工具不自动安装、不联网。结果 pass/fail/not_verified：缺少文本层、锚点不唯一、渲染器/解析器不同或证据不足时不得报告通过。验证为只读，不自动修复、不发布、不替代 Office/WPS 视觉及业务审核。若无管理员 policy 或测量依赖，说明无法验证并请管理员配置。
+仅当管理员已经提供并审核来源哈希绑定的 policy 时，才可调用 `template_verify`。先用 `template_generate` 生成文档，随后传入相同的 template id、sha256、version、生成结果返回的绝对 output path，以及管理员提供的 policy。output path 必须来自本插件输出目录；不可传任意本机文件路径。policy 包含 source_sha256、page_count、anchors、relations、forbidden_text；不得自行猜测锚点、容差或旧文本。DOCX 需管理员配置可信本地 LibreOffice soffice，PDF/DOCX 测量均需本地 Poppler pdftotext；管理页可选配置 pdftocairo 显示第一页栅格预览。预览不是像素差分或验收结论。工具不自动安装、不联网。结果 pass/fail/not_verified：缺少文本层、锚点不唯一、渲染器/解析器不同或证据不足时不得报告通过。验证为只读，不自动修复、不发布、不替代 Office/WPS 视觉及业务审核。若无管理员 policy 或测量依赖，说明无法验证并请管理员配置。
 
 
 ## 管理员受控版式修正

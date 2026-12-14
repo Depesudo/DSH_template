@@ -39,7 +39,7 @@
 
 - 模板目录与输出目录不得重叠；候选字段和派生区域需人工审核发布。
 - Excel 公式由 Office/WPS 重算；静态或扫描 PDF 不自动填表；中文表单需配置获准字体。
-- M3 测量需本地 Poppler `pdftotext`；DOCX 还需 LibreOffice `soffice`。两者不随离线包分发，也不会自动下载。
+- M3 测量需本地 Poppler `pdftotext`；DOCX 还需 LibreOffice `soffice`。`pdftocairo` 可选，用于第一页预览。工具不随离线包分发，也不会自动下载。
 - 仅用可信模板。插件无需外网；生成后核对旧内容、字体和实际版式。
 
 ## 安装、升级与排错
@@ -51,4 +51,4 @@
 
 兼容 Harness：0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。
 
-详细操作、回退及高级字段示例见离线套件中的 [使用手册（docs/user-guide.md）](docs/user-guide.md)。
+详细操作见 [使用手册](docs/user-guide.md)；M3 见 [版式验证指南](docs/m3-layout-verification.md)。
