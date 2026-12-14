@@ -29,11 +29,13 @@ test('M3 fixed anchor drift, page count and residual text fail',()=>{
  const extra={...evidence([['Agency',40],['Document No. 001',80],['Body text',140]]),pages:[...evidence([['Agency',40],['Document No. 001',80],['Body text',140]]).pages,{page:2,width:595,height:842,lines:[{id:'p2-l1',text:'extra',bbox:[1,1,20,10]}]}]};
  assert(verifyLayout(policy,source,extra).checks.some(x=>x.id==='page_count'&&x.status==='fail'));
 });
-test('M3 ambiguous or missing evidence returns not_verified, never pass',()=>{
+test('M3 missing output anchors fail and ambiguous source evidence is not_verified',()=>{
  const missing=evidence([['Agency',40],['Body text',140]]);
  let r=verifyLayout(policy,source,missing);
- assert.equal(r.status,'not_verified');
- assert(r.checks.some(x=>x.id==='number'&&x.status==='not_verified'));
+ assert.equal(r.status,'fail');
+ assert(r.checks.some(x=>x.id==='number'&&x.status==='fail'));
+ const ambiguous=evidence([['Agency',40],['Agency',60],['Document No. 001',80],['Body text',140]]);
+ assert.equal(verifyLayout(policy,ambiguous,source).status,'not_verified');
  const duplicate=evidence([['Agency',40],['Agency',60],['Document No. 001',80],['Body text',140]]);
  assert.equal(verifyLayout(policy,duplicate,source).status,'not_verified');
  const noText={...source,status:'no_text_layer'};
