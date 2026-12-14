@@ -134,7 +134,6 @@ def main():
         fonts=fonts.resolve(strict=True)
     src=bounded(a.source,MAX_INPUT);out=bounded(a.output,MAX_INPUT)
     with tempfile.TemporaryDirectory(prefix="dsh-layout-evidence-") as work:
-        source=render_input(src,a.source_name,work+"/source",a.soffice,text,fonts) if False else None
         # Separate private roots prevent LibreOffice profiles and output names colliding.
         roots=[]
         for label in ("source","output"):
