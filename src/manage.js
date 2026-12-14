@@ -4,7 +4,7 @@
 // is the authority for the template library.
 import {createHash} from 'node:crypto';
 import {roots,scan,load,analyzeTemplate} from './core.js';
-import {publish,history,rollback,registeredLoad,registered,deletedTemplates,deleteTemplate,restoreTemplate} from './registry.js';
+import {publish,history,rollback,registeredLoad,registered,deletedTemplates,deleteTemplate,restoreTemplate,saveLayoutPolicy,getLayoutPolicy} from './registry.js';
 import {health} from './health.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './analysis.js';
 import {pdfSkeleton} from './pdf-skeleton.js';
@@ -135,6 +135,18 @@ export function createManagementHandler(config){
           const result=await layoutCorrection(config,bytes,b.policy);
           request.signal.throwIfAborted();
           return json({name:name.replace(/\.docx$/i,'')+'-corrected.docx',data:result.bytes.toString('base64'),report:result.report,registered:false,visual_review_required:true});
+        }
+        case 'layout-policy-get':{
+          record(b,['action','library','id','expectedVersion']);
+          if(!managedId(b.id)||!positive(b.expectedVersion))throw Error('注册模板或版本无效');
+          return json(await getLayoutPolicy(source,b));
+        }
+        case 'layout-policy-save':{
+          record(b,['action','library','id','expectedVersion','policy','confirm']);
+          if(!managedId(b.id)||!positive(b.expectedVersion)||b.confirm!==true||
+             !b.policy||typeof b.policy!=='object'||Array.isArray(b.policy))throw Error('保存版式规则必须指定模板版本、审核规则并由管理员明确确认');
+          request.signal.throwIfAborted();
+          return json(await saveLayoutPolicy(source,b));
         }
         case 'layout-preview':
         case 'layout-verify':{

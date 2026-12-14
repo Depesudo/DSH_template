@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyLayout} from '../src/layout-verify.js';
+import {verifyLayout,validateLayoutPolicy} from '../src/layout-verify.js';
 const hash='a'.repeat(64),signature='LibreOffice test | pdftotext version 24.0';
 function evidence(lines,sourceHash=hash){
  return {status:'text_layer_preview',source_sha256:sourceHash,coordinate_system:'poppler_bbox_top_left_pt',parser:'pdftotext version 24.0',parser_signature:signature,
@@ -50,4 +50,11 @@ test('M3 rejects stale source hashes, invalid tolerances, unknown IDs and render
  assert.throws(()=>verifyLayout({...policy,relations:[{above:'x',below:'body',min_gap_pt:1}]},source,source),/Invalid relation/);
  const other={...evidence([['Agency',40],['Document No. 001',80],['Body text',140]]),parser_signature:'Different renderer'};
  assert.equal(verifyLayout(policy,source,other).status,'not_verified');
+});
+
+test('M3 policy normalization binds source hash and rejects unknown metadata',()=>{
+ const canonical=validateLayoutPolicy(policy,hash);
+ assert.deepEqual(canonical,policy);
+ assert.throws(()=>validateLayoutPolicy(policy,'b'.repeat(64)),/Invalid reviewed policy/);
+ assert.throws(()=>validateLayoutPolicy({...policy,reviewer:'model'},hash),/Invalid verification record/);
 });

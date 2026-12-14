@@ -3,17 +3,24 @@ import {join,dirname,isAbsolute,relative,basename} from 'node:path';
 import {createHash} from 'node:crypto';
 import {roots,load} from './core.js';
 import {layoutEvidence} from './layout-evidence.js';
+import {validateLayoutPolicy} from './layout-verify.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const inside=(root,path)=>{
  const rel=relative(root,path);
  return !!rel&&rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))&&!isAbsolute(rel);
 };
 export async function verifyGeneratedTemplate(config,args){
- if(!args||typeof args!=='object'||!args.policy||!Number.isSafeInteger(args.version)||args.version<1)throw Error('版式验证参数无效');
+ if(!args||typeof args!=='object'||!Number.isSafeInteger(args.version)||args.version<1)throw Error('版式验证参数无效');
  const dirs=await roots(config),source=await load(dirs.source,args.id);
  if(!source.item.registered)throw Error('版式验证仅允许已注册并审核的模板');
  if(source.sha256!==args.sha256||source.item.version!==args.version)throw Error('模板版本或摘要已变化，请重新读取并确认');
  if(!['docx','pdf'].includes(source.item.format))throw Error('M3 实测版式验证当前仅支持 DOCX/PDF');
+ if(!source.item.layoutPolicy)throw Error('当前模板尚未保存管理员审核的版式规则；请在模板管理页完成审核并保存');
+ const policy=validateLayoutPolicy(source.item.layoutPolicy,source.sha256);
+ if(args.policy!==undefined){
+  const supplied=validateLayoutPolicy(args.policy,source.sha256);
+  if(JSON.stringify(supplied)!==JSON.stringify(policy))throw Error('传入策略与模板已保存的审核规则不一致');
+ }
  if(typeof args.outputPath!=='string'||!isAbsolute(args.outputPath))throw Error('请传入 template_generate 返回的绝对输出路径');
  const outputRoot=await realpath(dirs.output);
  const initial=await lstat(args.outputPath);
@@ -36,5 +43,5 @@ export async function verifyGeneratedTemplate(config,args){
     !['byte_copy_verified','structural_pass'].includes(report.status)){
   throw Error('质量报告与当前注册模板、版本或生成文件不匹配');
  }
- return layoutEvidence(config,source.bytes,source.item.name,output,basename(outputPath),args.policy);
+ return layoutEvidence(config,source.bytes,source.item.name,output,basename(outputPath),policy);
 }

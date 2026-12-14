@@ -7,6 +7,7 @@ import {office,officeFormats} from './office.js';
 import {fillPdf} from './pdf.js';
 import {buildQuality} from './quality.js';
 import {validateDerivePolicy,validateEdits} from './derive.js';
+import {validateLayoutPolicy} from './layout-verify.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,bindingsFor,valuesFor,advancedTypes} from './analysis.js';
 const types = new Set(['.docx','.xlsx','.pptx','.pdf','.md','.txt']);
 const max = 25 * 1024 * 1024;
@@ -123,6 +124,15 @@ export async function detail(config,id){
  if(item.derivePolicy){policy=validateDerivePolicy(report,item.derivePolicy,definitions);if(policy.regions.length)modes.push('derive');}
  }
  catch(e){warning=e.message;}
- const {derivePolicy:storedPolicy,...publicItem}=item;
- return {...publicItem,sha256,fields:keys,fieldDefinitions:definitions,modes,...(layout??{}),...(policy?{derivePolicy:policy}:{}),...(warning?{warning}:{})};
+ const {derivePolicy:storedPolicy,layoutPolicy:storedLayoutPolicy,...publicItem}=item;
+ let reviewedLayoutPolicy;
+ if(storedLayoutPolicy){
+  try{reviewedLayoutPolicy=validateLayoutPolicy(storedLayoutPolicy,sha256);}
+  catch(e){warning='已保存版式规则无效，需管理员重新审核：'+e.message;}
+ }
+ return {...publicItem,sha256,fields:keys,fieldDefinitions:definitions,modes,...(layout??{}),
+  ...(policy?{derivePolicy:policy}:{}),
+  ...(reviewedLayoutPolicy?{layoutPolicy:reviewedLayoutPolicy,layoutPolicyRevision:item.layoutPolicyRevision??1,
+    ...(item.layoutPolicySavedAt?{layoutPolicySavedAt:item.layoutPolicySavedAt}:{})}:{}),
+  ...(warning?{warning}:{})};
 }

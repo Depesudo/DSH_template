@@ -3,6 +3,7 @@ import {join,extname,basename} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {normalizeDefinitions} from './analysis.js';
 import {normalizeDerivePolicy} from './derive.js';
+import {validateLayoutPolicy} from './layout-verify.js';
 export const digest=b=>createHash('sha256').update(b).digest('hex');
 const formats=new Set(['docx','xlsx','pptx','pdf','md','txt']);
 const limit=25*1024*1024;
@@ -22,7 +23,7 @@ async function mutate(source,fn){const dir=await state(source),lock=join(dir,'wr
 function record(r,id,{deleted=false}={}){if(typeof id!=='string'||!idPattern.test(id))throw Error('注册模板ID无效');const x=(deleted?r.trash:r.records).find(x=>x.id===id);if(!x)throw Error(deleted?'回收站模板不存在':'注册模板不存在或已删除');return x;}
 function latest(x){return x.versions.at(-1);}
 function item(x,v=latest(x)){return {id:x.id,...v.meta,relativePath:v.meta.category+'/'+v.meta.name,size:v.size,sha256:v.sha256,version:v.version,registered:true,publishedAt:v.publishedAt};}
-function listedItem(x,v=latest(x)){const {derivePolicy,...rest}=item(x,v);return {...rest,...(derivePolicy?.regions?.length?{deriveRegionCount:derivePolicy.regions.length}:{})};}
+function listedItem(x,v=latest(x)){const {derivePolicy,layoutPolicy,layoutPolicyRevision,layoutPolicySavedAt,...rest}=item(x,v);return {...rest,...(derivePolicy?.regions?.length?{deriveRegionCount:derivePolicy.regions.length}:{}),layoutPolicyConfigured:!!layoutPolicy,layoutPolicyRevision:layoutPolicyRevision??0,...(layoutPolicySavedAt?{layoutPolicySavedAt}:{})};}
 function version(x,meta,sha256,size,note){if(x.versions.length>=100)throw Error('版本数达到100，请管理员归档');const v={version:x.versions.length+1,meta,sha256,size,publishedAt:new Date().toISOString(),note:text(note??'',300)};x.versions.push(v);return item(x,v);}
 export async function registered(source){let dir;try{dir=join(await realpath(source),'.template-center');if(!(await lstat(dir)).isDirectory()||await realpath(dir)!==dir)throw Error('注册中心路径异常');}catch(e){if(e.code==='ENOENT')return [];throw e;}return (await readState(dir)).records.map(x=>listedItem(x));}
 export const registrationKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
@@ -30,6 +31,11 @@ export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDe
  const m=metadata(meta);if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>limit)throw Error('上传大小须为1字节至25MiB');
  return mutate(source,async(r,dir)=>{let x;if(id){x=record(r,id);if(latest(x).version!==expectedVersion)throw Error('版本冲突，请刷新后重试');if(latest(x).meta.format!==m.format)throw Error('不能变更原模板格式，请新建');}else{if(r.records.length>=1000)throw Error('注册数量达到1000');if(uniqueNew&&r.records.some(row=>{const old=latest(row).meta;return registrationKey(old.category,old.name)===registrationKey(m.category,m.name);}))throw Error('同分类下已有同名注册模板，请改名、调整分类或使用批量替换');x={id:'managed-'+randomUUID(),versions:[]};r.records.push(x);}
  const sha=digest(bytes);
+ if(id&&latest(x).sha256===sha&&latest(x).meta.layoutPolicy){
+  m.layoutPolicy=latest(x).meta.layoutPolicy;
+  m.layoutPolicyRevision=latest(x).meta.layoutPolicyRevision??1;
+  m.layoutPolicySavedAt=latest(x).meta.layoutPolicySavedAt;
+ }
  if(fieldDefinitions!==undefined)m.fieldDefinitions=normalizeDefinitions(fieldDefinitions);
  else if(id&&latest(x).meta.fieldDefinitions!==undefined){
    if(latest(x).sha256!==sha)throw Error('已配置字段的模板必须在插件详情页重新解析并确认后更新');
@@ -46,6 +52,31 @@ export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDe
  }
  const objects=await checkedDir(join(dir,'objects')),p=join(objects,sha);try{await object(dir,{sha256:sha,size:bytes.length});}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(objects,'tmp-'+randomUUID());try{await writeFile(tmp,bytes,{flag:'wx',mode:0o600});await rename(tmp,p);}finally{await rm(tmp,{force:true});}}
  return version(x,m,sha,bytes.length,note);});
+}
+export async function saveLayoutPolicy(source,{id,expectedVersion,policy}){
+ if(!Number.isSafeInteger(expectedVersion)||expectedVersion<1)throw Error('模板版本无效');
+ return mutate(source,async r=>{
+  const x=record(r,id),v=latest(x);
+  if(v.version!==expectedVersion)throw Error('版本冲突，请刷新后重试');
+  if(!['docx','pdf'].includes(v.meta.format))throw Error('仅 DOCX/PDF 模板支持版式规则');
+  const reviewed=validateLayoutPolicy(policy,v.sha256);
+  v.meta.layoutPolicy=reviewed;
+  const revision=v.meta.layoutPolicyRevision??0;
+  if(!Number.isSafeInteger(revision)||revision<0)throw Error('版式规则修订号无效');
+  v.meta.layoutPolicyRevision=revision+1;
+  v.meta.layoutPolicySavedAt=new Date().toISOString();
+  return item(x,v);
+ });
+}
+export async function getLayoutPolicy(source,{id,expectedVersion}){
+ if(!Number.isSafeInteger(expectedVersion)||expectedVersion<1)throw Error('模板版本无效');
+ const dir=await state(source),x=record(await readState(dir),id),v=latest(x);
+ if(v.version!==expectedVersion)throw Error('版本冲突，请刷新后重试');
+ const policy=v.meta.layoutPolicy?validateLayoutPolicy(v.meta.layoutPolicy,v.sha256):null;
+ const revision=v.meta.layoutPolicyRevision??0;
+ if(!Number.isSafeInteger(revision)||revision<0)throw Error('版式规则修订号无效');
+ return {id:x.id,version:v.version,sha256:v.sha256,policy,
+  revision,savedAt:v.meta.layoutPolicySavedAt??null};
 }
 export async function history(source,id){const dir=await state(source),x=record(await readState(dir),id);return x.versions.map(v=>({...listedItem(x,v),note:v.note})).reverse();}
 async function object(dir,v){if(!hex.test(v.sha256)||v.size>limit)throw Error('资源标识异常');const p=join(dir,'objects',v.sha256),s=await lstat(p);if(!s.isFile()||s.size!==v.size||s.size>limit||await realpath(p)!==p)throw Error('资源文件异常');const bytes=await readFile(p);if(digest(bytes)!==v.sha256)throw Error('资源校验失败');return bytes;}

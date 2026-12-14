@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,realpath,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {publish,registeredLoad} from '../src/registry.js';
 import {createManagementHandler,MANAGEMENT_PATH} from '../src/manage.js';
 
 async function fixture(t){
@@ -239,4 +240,24 @@ test('P1 structural preview and field-label retrieval preserve the review contra
  assert.deepEqual(existing.fieldDefinitions,definitions);assert.equal(existing.sha256,report.sha256);
  const pdf=await call({action:'analyze-upload',library,name:'form.pdf',data:Buffer.from('%PDF-1.4').toString('base64')});
  assert.equal(pdf.status,'copy_only');assert.equal(pdf.suggestions.length,0);assert(pdf.warnings.some(x=>x.includes('只支持原样复制')));
+});
+
+test('M3 management persists and reads administrator-reviewed layout rules with version guards',async t=>{
+ const {config,call}=await fixture(t);
+ const initial=await call({action:'list'});
+ const first=await publish(config.templateDir,{meta:{name:'layout.pdf',category:'reviewed'},bytes:Buffer.from('%PDF-policy-route')});
+ const policy={schema:1,source_sha256:first.sha256,page_count:'same',
+  anchors:[{id:'heading',text:'Agency heading',tolerance_pt:2,fixed:true}],
+  relations:[],forbidden_text:[]};
+ assert.match((await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,policy},400)).error,/确认/);
+ const saved=await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,policy,confirm:true});
+ assert.deepEqual(saved.layoutPolicy,policy);assert.equal(saved.layoutPolicyRevision,1);
+ const read=await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:1});
+ assert.deepEqual(read.policy,policy);assert.equal(read.revision,1);
+ assert.match((await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:2},400)).error,/冲突/);
+ const changed=await publish(config.templateDir,{id:first.id,expectedVersion:1,
+  meta:{name:'layout.pdf',category:'reviewed'},bytes:Buffer.from('%PDF-policy-route-v2')});
+ assert.equal((await registeredLoad(config.templateDir,first.id)).item.layoutPolicy,undefined);
+ assert.match((await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:1},400)).error,/冲突/);
+ assert.equal(changed.version,2);
 });

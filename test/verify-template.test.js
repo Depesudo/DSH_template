@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {roots} from '../src/core.js';
-import {publish,registeredLoad} from '../src/registry.js';
+import {publish,registeredLoad,saveLayoutPolicy} from '../src/registry.js';
 import {verifyGeneratedTemplate} from '../src/verify-template.js';
 
 function pdf(){
@@ -35,7 +35,10 @@ test('template_verify accepts only a matching template_generate quality report a
   template_sha256:registered.sha256,format:'pdf',mode:'copy',output_sha256:(await import('node:crypto')).createHash('sha256').update(bytes).digest('hex')};
  const qualityPath=join(task,'quality-report.json');await writeFile(qualityPath,JSON.stringify(report));
  const policy={schema:1,source_sha256:registered.sha256,page_count:'same',anchors:[{id:'agency',text:'Agency heading',tolerance_pt:2,fixed:true}],relations:[],forbidden_text:[]};
- await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath,policy}),/pdfTextPath/);
+ await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath}),/版式规则/);
+ await saveLayoutPolicy(dirs.source,{id:registered.item.id,expectedVersion:1,policy});
+ await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath}),/pdfTextPath/);
+ await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath,policy:{...policy,forbidden_text:['not saved']}}),/不一致/);
  report.output_sha256='0'.repeat(64);await writeFile(qualityPath,JSON.stringify(report));
  await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath,policy}),/质量报告与当前注册模板/);
  await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:2,outputPath,policy}),/版本或摘要已变化/);

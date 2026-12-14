@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {publish,history,rollback,registeredLoad,deleteTemplate,restoreTemplate,deletedTemplates} from '../src/registry.js';import {scan,search,detail,generate} from '../src/core.js';import {startAdmin} from '../admin.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {publish,history,rollback,registeredLoad,deleteTemplate,restoreTemplate,deletedTemplates,saveLayoutPolicy,getLayoutPolicy} from '../src/registry.js';import {scan,search,detail,generate} from '../src/core.js';import {startAdmin} from '../admin.js';
 async function fixture(t){const base=await mkdtemp(join(tmpdir(),'reg-'));t.after(()=>rm(base,{recursive:true,force:true}));const templateDir=join(base,'templates'),outputDir=join(base,'out');await mkdir(templateDir);return {templateDir,outputDir};}
 const meta={name:'会议.md',category:'行政',aliases:['纪要'],description:'会议讨论'};
 const publishOne=(dir,opts={})=>publish(dir,{meta,bytes:Buffer.from('{{topic}}'),...opts});
@@ -31,4 +31,32 @@ test('loopback deletion and restoration require authenticated owner token',async
  assert.equal((await send('/api/delete',true)).status,200);
  assert.equal((await send('/api/restore-deleted',false)).status,401);
  const restored=await (await send('/api/restore-deleted',true)).json();assert.notEqual(restored.id,v.id);assert.equal(restored.version,1);
+});
+
+test('M3 reviewed layout policy is version-bound, hidden from browse rows and preserved only for identical bytes',async t=>{
+ const c=await fixture(t),bytes=Buffer.from('%PDF-layout-policy-v1');
+ const first=await publish(c.templateDir,{meta:{name:'policy.pdf',category:'行政'},bytes});
+ const policy={schema:1,source_sha256:first.sha256,page_count:'same',
+  anchors:[{id:'title',text:'Agency',tolerance_pt:2,fixed:true}],
+  relations:[],forbidden_text:['Old title']};
+ const saved=await saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,policy});
+ assert.deepEqual(saved.layoutPolicy,policy);
+ assert.equal(saved.layoutPolicyRevision,1);
+ assert.ok(saved.layoutPolicySavedAt);
+ assert.deepEqual((await getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1})).policy,policy);
+ await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:2,policy}),/冲突/);
+ await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,policy:{...policy,source_sha256:'b'.repeat(64)}}),/Invalid reviewed policy/);
+ await assert.rejects(getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:2}),/冲突/);
+ const row=(await (await import('../src/registry.js')).registered(c.templateDir)).find(x=>x.id===first.id);
+ assert.equal(row.layoutPolicyConfigured,true);assert.equal(row.layoutPolicyRevision,1);
+ assert.equal(Object.hasOwn(row,'layoutPolicy'),false);
+ const metadataOnly=await publish(c.templateDir,{id:first.id,expectedVersion:1,
+  meta:{name:'policy.pdf',category:'updated'},bytes});
+ assert.equal(metadataOnly.version,2);assert.deepEqual(metadataOnly.layoutPolicy,policy);
+ const changed=await publish(c.templateDir,{id:first.id,expectedVersion:2,
+  meta:{name:'policy.pdf',category:'updated'},bytes:Buffer.from('%PDF-layout-policy-v2')});
+ assert.equal(changed.version,3);assert.equal(changed.layoutPolicy,undefined);
+ const restored=await rollback(c.templateDir,{id:first.id,targetVersion:2,expectedVersion:3});
+ assert.equal(restored.version,4);assert.deepEqual(restored.layoutPolicy,policy);
+ assert.equal((await getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:4})).revision,1);
 });
