@@ -282,12 +282,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      const data=await api({action:'layout-policy-get',library,id:selected.id,expectedVersion:selected.version},signal);
      signal.throwIfAborted();
      if(data.policy){
-       setAnchors(data.policy.anchors.filter(a=>a.fixed).map(a=>a.text).join('\\n'));
-       setFlowAnchors(data.policy.anchors.filter(a=>!a.fixed).map(a=>a.text).join('\\n'));
+       setAnchors(data.policy.anchors.filter(a=>a.fixed).map(a=>a.text).join('\n'));
+       setFlowAnchors(data.policy.anchors.filter(a=>!a.fixed).map(a=>a.text).join('\n'));
        setTolerance(String(data.policy.anchors.find(a=>a.fixed)?.tolerance_pt??2));
        setPageCount(data.policy.page_count);
-       setRelations(data.policy.relations.map(r=>[r.above,r.below,r.min_gap_pt].join(',')).join('\\n'));
-       setResidual(data.policy.forbidden_text.join('\\n'));
+       setRelations(data.policy.relations.map(r=>[r.above,r.below,r.min_gap_pt].join(',')).join('\n'));
+       setResidual(data.policy.forbidden_text.join('\n'));
      }else{
        setAnchors('');setFlowAnchors('');setTolerance('2');setPageCount('same');setRelations('');setResidual('');
      }
