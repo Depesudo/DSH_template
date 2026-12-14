@@ -8,6 +8,7 @@ import {publish,history,rollback,registeredLoad,registered,deletedTemplates,dele
 import {health} from './health.js';
 import {analyzeBytes,defaultDefinitions,validateDefinitions,sameKeys} from './analysis.js';
 import {pdfSkeleton} from './pdf-skeleton.js';
+import {layoutEvidence} from './layout-evidence.js';
 import {validateDerivePolicy} from './derive.js';
 
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
@@ -117,6 +118,17 @@ export function createManagementHandler(config){
       // Never apply a stale page's write to a newly selected library.
       if(b.library!==library)throw Error('模板目录已变化，请刷新模板列表后重试');
       switch(b.action){
+        case 'layout-preview':
+        case 'layout-verify':{
+          const verifying=b.action==='layout-verify';
+          record(b,verifying?['action','library','sourceName','sourceData','outputName','outputData','policy']:['action','library','sourceName','sourceData','outputName','outputData']);
+          const sourceName=validateText(b.sourceName,180,true),outputName=validateText(b.outputName,180,true);
+          const sourceData=fileBytes(b.sourceData),outputData=fileBytes(b.outputData);
+          if(sourceData.length>10*1024*1024||outputData.length>10*1024*1024)throw Error('版式验证文件各不得超过10MiB');
+          const result=await layoutEvidence(config,sourceData,sourceName,outputData,outputName,verifying?b.policy:undefined);
+          request.signal.throwIfAborted();
+          return json(result);
+        }
         case 'pdf-skeleton-preview':
         case 'pdf-skeleton-generate':{
           const generating=b.action==='pdf-skeleton-generate';
