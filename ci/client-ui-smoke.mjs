@@ -401,7 +401,11 @@ try{
   await correctPanel.locator('input[type=file]').setInputFiles({name:'m3-correct-source.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
   await correctPanel.getByRole('button',{name:'读取段落及文本校验值',exact:true}).click();
   await correctPanel.getByText(/顶层段落：2/).waitFor({timeout:20000});
-  await correctPanel.locator('textarea').fill(JSON.stringify(correctionPolicy));
+  await correctPanel.getByLabel('段落对齐',{exact:true}).selectOption('center');
+  await correctPanel.getByLabel('段后间距（pt）',{exact:true}).fill('12');
+  await correctPanel.getByRole('button',{name:'加入当前段落修正规则',exact:true}).click();
+  const guidedPolicy=JSON.parse(await correctPanel.locator('textarea').inputValue());
+  assert.deepEqual(guidedPolicy.corrections,[correctionPolicy.corrections[0]]);
   const correctionDownloadPromise=correctPage.waitForEvent('download');
   await correctPanel.getByRole('button',{name:'应用修正并下载新 DOCX',exact:true}).click();
   const correctionDownload=await correctionDownloadPromise;

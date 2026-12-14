@@ -299,14 +299,35 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
 
  function LayoutCorrectPanel({library,busy,run,status}){
    const [file,setFile]=useState(null),[preview,setPreview]=useState(null),[policyText,setPolicyText]=useState(''),[report,setReport]=useState(null);
-   useEffect(()=>{setFile(null);setPreview(null);setPolicyText('');setReport(null);},[library]);
+   const [selectedParagraph,setSelectedParagraph]=useState('1'),[alignment,setAlignment]=useState(''),[spaceBefore,setSpaceBefore]=useState(''),[spaceAfter,setSpaceAfter]=useState(''),[leftIndent,setLeftIndent]=useState(''),[rightIndent,setRightIndent]=useState('');
+   useEffect(()=>{setFile(null);setPreview(null);setPolicyText('');setReport(null);setSelectedParagraph('1');setAlignment('');setSpaceBefore('');setSpaceAfter('');setLeftIndent('');setRightIndent('');},[library]);
    if(!library)return null;
    async function inspect(signal){
      if(!file||file.size>10*1024*1024)throw Error('请选择10MiB以内的 DOCX');
      const data=await api({action:'layout-correct-preview',library,name:file.name,data:await encodeFile(file)},signal);
-     signal.throwIfAborted();setPreview(data);setReport(null);
+     signal.throwIfAborted();setPreview(data);setReport(null);setSelectedParagraph('1');
      setPolicyText(JSON.stringify({schema:1,source_sha256:data.source_sha256,corrections:[]},null,2));
      status('DOCX 段落审核材料已读取；请选择明确允许调整的段落格式属性。');
+   }
+   function addCorrection(){
+     if(!preview)throw Error('请先读取 DOCX 段落');
+     let policy;try{policy=JSON.parse(policyText);}catch{throw Error('修正规则必须是有效 JSON');}
+     if(!Array.isArray(policy.corrections))throw Error('修正规则 corrections 必须是数组');
+     const index=Number(selectedParagraph),paragraph=preview.paragraphs.find(p=>p.paragraph===index);
+     if(!paragraph)throw Error('请选择有效的正文段落');
+     if(policy.corrections.some(c=>c.paragraph===index))throw Error('该段落已添加修正规则；请在 JSON 中编辑原规则');
+     const correction={paragraph:index,text_sha256:paragraph.text_sha256};
+     if(alignment)correction.alignment=alignment;
+     for(const [key,value,min,max] of [['space_before_pt',spaceBefore,0,72],['space_after_pt',spaceAfter,0,72],['left_indent_pt',leftIndent,0,144],['right_indent_pt',rightIndent,0,144]]){
+       if(value==='')continue;
+       const number=Number(value);
+       if(!Number.isFinite(number)||number<min||number>max)throw Error(key+' 必须在 '+min+' 至 '+max+'pt 之间');
+       correction[key]=number;
+     }
+     if(Object.keys(correction).length===2)throw Error('请至少选择一种格式属性');
+     policy.corrections.push(correction);
+     setPolicyText(JSON.stringify(policy,null,2));
+     status('已将段落 '+index+' 的格式规则加入待审核清单。');
    }
    async function correct(signal){
      if(!preview||!file)throw Error('请先读取 DOCX 段落');
@@ -328,7 +349,15 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          h('strong',null,'段落 '+p.paragraph),
          h('p',null,p.text||'（空段落）'),
          h('small',null,p.text_sha256)))),
-       label('管理员审核的 JSON 修正规则',h('textarea',{value:policyText,onChange:e=>setPolicyText(e.target.value),disabled:busy,rows:8,style:inputStyle,placeholder:'{"schema":1,"source_sha256":"...","corrections":[{"paragraph":1,"text_sha256":"...","alignment":"center","space_after_pt":12}]}'})),
+       label('段落编号',h('select',{value:selectedParagraph,onChange:e=>setSelectedParagraph(e.target.value),disabled:busy,style:inputStyle},...preview.paragraphs.map(p=>h('option',{key:p.paragraph,value:String(p.paragraph)},'段落 '+p.paragraph+' · '+(p.text||'（空段落）').slice(0,36)))),
+       label('段落对齐',h('select',{value:alignment,onChange:e=>setAlignment(e.target.value),disabled:busy,style:inputStyle},h('option',{value:''},'保持不变'),h('option',{value:'left'},'左对齐'),h('option',{value:'center'},'居中'),h('option',{value:'right'},'右对齐'),h('option',{value:'both'},'两端对齐'))),
+       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:8}},
+         label('段前间距（pt）',h('input',{type:'number',min:0,max:72,step:0.25,value:spaceBefore,onChange:e=>setSpaceBefore(e.target.value),disabled:busy,style:inputStyle})),
+         label('段后间距（pt）',h('input',{type:'number',min:0,max:72,step:0.25,value:spaceAfter,onChange:e=>setSpaceAfter(e.target.value),disabled:busy,style:inputStyle})),
+         label('左缩进（pt）',h('input',{type:'number',min:0,max:144,step:0.25,value:leftIndent,onChange:e=>setLeftIndent(e.target.value),disabled:busy,style:inputStyle})),
+         label('右缩进（pt）',h('input',{type:'number',min:0,max:144,step:0.25,value:rightIndent,onChange:e=>setRightIndent(e.target.value),disabled:busy,style:inputStyle}))),
+       button('加入当前段落修正规则',addCorrection,busy),
+       label('管理员审核的 JSON 修正规则（可继续核对或编辑）',h('textarea',{value:policyText,onChange:e=>setPolicyText(e.target.value),disabled:busy,rows:8,style:inputStyle,placeholder:'{"schema":1,"source_sha256":"...","corrections":[{"paragraph":1,"text_sha256":"...","alignment":"center","space_after_pt":12}]}'})),
        h('p',{className:'tc-muted'},'每项需提供 paragraph、text_sha256，并至少指定 alignment、space_before_pt、space_after_pt、left_indent_pt、right_indent_pt 之一。间距最大72pt，缩进最大144pt。'),
        button('应用修正并下载新 DOCX',()=>run(correct),busy)):null,
      report?h('p',{className:'tc-status'},'修正完成：'+report.corrections.length+' 个段落；正文未改变，其他 OOXML 部件保持不变。'):null);
