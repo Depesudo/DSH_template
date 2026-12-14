@@ -10,6 +10,7 @@ import {join,resolve} from 'node:path';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {generate} from '../src/core.js';
+import {publish as publishRegistry} from '../src/registry.js';
 import {createManagementHandler,MANAGEMENT_PATH} from '../src/manage.js';
 
 const deps=resolve(process.argv[2]);
@@ -377,6 +378,10 @@ try{
     'out.extend(f"trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n{x}\\n%%EOF\\n".encode());sys.stdout.buffer.write(out)'
   ].join('\n'),second]);
   const m3Source=await makePdf('Old report'),m3Output=await makePdf('New report');
+  const m3Library=(await publish({action:'list'})).library;
+  const registeredM3=await publishRegistry(config.templateDir,{meta:{name:'m3-layout-source.pdf',category:'M3'},bytes:m3Source});
+  await m3.reload();await m3Panel.waitFor();
+  await m3Panel.getByLabel('保存规则所属模板',{exact:true}).selectOption(registeredM3.id);
   await m3Panel.locator('input[type=file]').nth(0).setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:m3Source});
   await m3Panel.locator('input[type=file]').nth(1).setInputFiles({name:'output.pdf',mimeType:'application/pdf',buffer:m3Output});
   await m3Panel.getByRole('button',{name:'测量并读取版式证据',exact:true}).click();
@@ -388,6 +393,10 @@ try{
   await m3Panel.getByLabel('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',{exact:true}).fill('anchor_1,flow_1,0');
   await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('Old report');
   await m3Panel.getByLabel('固定锚点坐标容差（pt，应用于全部锚点）',{exact:true}).fill('3.5');
+  await m3Panel.getByRole('button',{name:'保存为模板版式规则',exact:true}).click();
+  await m3Panel.getByText(/已保存规则修订：1/).waitFor({timeout:20000});
+  await m3Panel.getByRole('button',{name:'读取该模板已保存规则',exact:true}).click();
+  assert.equal(await m3Panel.getByLabel('流动内容锚点（每行一条；原稿和生成稿均需出现，但允许位置变化）',{exact:true}).inputValue(),'Shared body');
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
   await m3Panel.getByText('验证结果：通过',{exact:true}).waitFor({timeout:30000});
   await m3Panel.locator('textarea').last().fill('New report');
