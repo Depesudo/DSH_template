@@ -405,8 +405,8 @@ try{
   await correctPanel.getByRole('button',{name:'应用修正并下载新 DOCX',exact:true}).click();
   const correctionDownload=await correctionDownloadPromise;
   assert.equal(correctionDownload.suggestedFilename(),'m3-correct-source-corrected.docx');
-  const correctionReadback=JSON.parse(execFileSync('python3',['-I','-B','-c','from docx import Document; import json,sys; d=Document(sys.argv[1]); p=d.paragraphs[0]; print(json.dumps({"text":p.text,"alignment":int(p.alignment),"after":p.paragraph_format.space_after.pt}))',await correctionDownload.path()]).toString());
-  assert.equal(correctionReadback.text,'固定红头');assert.equal(correctionReadback.alignment,1);assert(Math.abs(correctionReadback.after-12)<0.1);
+  const correctionReadback=JSON.parse(execFileSync('python3',['-I','-B','-c','import zipfile,xml.etree.ElementTree as ET,json,sys; r=ET.fromstring(zipfile.ZipFile(sys.argv[1]).read("word/document.xml")); n={"w":"http://schemas.openxmlformats.org/wordprocessingml/2006/main"}; p=r.find(".//w:body/w:p",n); ppr=p.find("w:pPr",n); jc=ppr.find("w:jc",n); sp=ppr.find("w:spacing",n); text="".join(t.text or "" for t in p.findall(".//w:t",n)); print(json.dumps({"text":text,"alignment":jc.attrib.get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val"),"after":int(sp.attrib["{http://schemas.openxmlformats.org/wordprocessingml/2006/main}after"])/20}))',await correctionDownload.path()]).toString());
+  assert.equal(correctionReadback.text,'固定红头');assert.equal(correctionReadback.alignment,'center');assert(Math.abs(correctionReadback.after-12)<0.1);
   assert(!(await publish({action:'batch-candidates'})).items.some(x=>x.name==='m3-correct-source-corrected.docx'));
   await correctPage.close();console.log('M3 REAL CHROMIUM: explicit DOCX correction, independent read-back and no auto-publish PASS');
   // A narrower host settings pane should not cause page-wide horizontal overflow.
