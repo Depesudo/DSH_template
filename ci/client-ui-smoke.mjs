@@ -389,6 +389,26 @@ try{
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
   await m3Panel.getByText('验证结果：失败',{exact:true}).waitFor({timeout:30000});
   await m3.close();console.log('M3 REAL CHROMIUM: measured PDF evidence, fixed anchor and forbidden residual pass/fail verified.');
+  // M3: owner-reviewed, hash-bound DOCX paragraph formatting correction.
+  const correctionLibrary=(await publish({action:'list'})).library;
+  const correctionPreview=await publish({action:'layout-correct-preview',library:correctionLibrary,name:'m3-correct-source.docx',data:deriveDocx.toString('base64')});
+  assert.equal(correctionPreview.paragraph_count,2);
+  const correctionPolicy={schema:1,source_sha256:correctionPreview.source_sha256,corrections:[{paragraph:1,text_sha256:correctionPreview.paragraphs[0].text_sha256,alignment:'center',space_after_pt:12}]};
+  const correctPage=await browser.newPage();correctPage.on('dialog',d=>d.accept());correctPage.on('pageerror',e=>errors.push(String(e)));
+  await correctPage.goto(origin);await correctPage.locator('[data-template-categories]').waitFor();
+  const correctPanel=correctPage.locator('[data-layout-correct]');
+  await correctPanel.locator('input[type=file]').setInputFiles({name:'m3-correct-source.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
+  await correctPanel.getByRole('button',{name:'读取段落及文本校验值',exact:true}).click();
+  await correctPanel.getByText(/顶层段落：2/).waitFor({timeout:20000});
+  await correctPanel.getByLabel('管理员审核的 JSON 修正规则',{exact:true}).fill(JSON.stringify(correctionPolicy));
+  const correctionDownloadPromise=correctPage.waitForEvent('download');
+  await correctPanel.getByRole('button',{name:'应用修正并下载新 DOCX',exact:true}).click();
+  const correctionDownload=await correctionDownloadPromise;
+  assert.equal(correctionDownload.suggestedFilename(),'m3-correct-source-corrected.docx');
+  const correctionReadback=JSON.parse(execFileSync('python3',['-I','-B','-c','from docx import Document; import json,sys; d=Document(sys.argv[1]); p=d.paragraphs[0]; print(json.dumps({"text":p.text,"alignment":int(p.alignment),"after":p.paragraph_format.space_after.pt}))',await correctionDownload.path()]).toString());
+  assert.equal(correctionReadback.text,'固定红头');assert.equal(correctionReadback.alignment,1);assert(Math.abs(correctionReadback.after-12)<0.1);
+  assert(!(await publish({action:'batch-candidates'})).items.some(x=>x.name==='m3-correct-source-corrected.docx'));
+  await correctPage.close();console.log('M3 REAL CHROMIUM: explicit DOCX correction, independent read-back and no auto-publish PASS');
   // A narrower host settings pane should not cause page-wide horizontal overflow.
   await page.setViewportSize({width:520,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));

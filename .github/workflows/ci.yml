@@ -472,6 +472,8 @@ jobs:
       - name: M3 real PDF and DOCX render evidence
         if: matrix.os == 'ubuntu-24.04'
         run: python test/real_layout_evidence.py "$(command -v pdftotext)" "$(command -v soffice)"
+      - name: M3 controlled DOCX correction regression
+        run: python test/real_layout_correct.py
 
   upstream-harness:
     needs: windows-self-contained

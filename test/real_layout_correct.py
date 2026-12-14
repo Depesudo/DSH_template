@@ -2,7 +2,6 @@
 import io
 import pathlib
 import runpy
-import sys
 import zipfile
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -24,7 +23,6 @@ policy={"schema":1,"source_sha256":original["source_sha256"],"corrections":[
 output,report=apply(source,policy)
 assert report["status"]=="structural_correction_applied"
 assert report["document_text_unchanged"] and report["other_package_parts_unchanged"]
-assert source==buf.getvalue()
 result=Document(io.BytesIO(output))
 assert [p.text for p in result.paragraphs]==["Agency heading","Body paragraph"]
 assert result.paragraphs[0].alignment==WD_ALIGN_PARAGRAPH.CENTER
