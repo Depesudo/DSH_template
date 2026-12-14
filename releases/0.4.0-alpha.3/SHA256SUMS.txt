@@ -1,0 +1,3 @@
+d62e6485440a48b99306917f0c7631cc19d57039608e9b3dc02fa7017cdfc235  dsh-template-center-0.4.0-alpha.3-windows-x64-self-contained-preview-attempt-1.zip
+b508ad289a654e1ea2db03088afe700ddafd6fda5f513833ef54829d85a18245  dsh-template-center-0.4.0-alpha.3-linux-preinstalled-preview-attempt-1.zip
+954d7b697e4a13e461d607de3712fd042e77a97f0168c2f04bfa0c4e351d3acb  dsh-template-center-0.4.0-alpha.3-linux-x64-self-contained-attempt-1.zip

@@ -1,0 +1,41 @@
+{
+  "repository": "Depesudo/DSH_template",
+  "version": "0.4.0-alpha.3",
+  "stage": "M3",
+  "tag": "v0.4.0-alpha.3",
+  "source_commit": "5961bec43b6528c194423105812cb752c56dd3c0",
+  "source_branch": "feat/0.4.0-alpha.3-m3-layout-verification",
+  "workflow_run_id": 49201238992,
+  "workflow_run_attempt": 1,
+  "verified_jobs": 17,
+  "ci_number": 186,
+  "ci_result": "17/17 success",
+  "universal_tgz_sha256": "efdb4112deca36d00caa967c6e9d06f43c9ed4c542253541df547fe6a1901961",
+  "field_acceptance": "pending enterprise offline desktop and actual Office/WPS visual/business review; geometry verification is text-layer based and not pixel-level certification",
+  "artifacts": [
+    {
+      "id": 16712926245,
+      "artifact": "dsh-template-center-0.4.0-alpha.3-windows-x64-self-contained-preview-attempt-1",
+      "filename": "dsh-template-center-0.4.0-alpha.3-windows-x64-self-contained-preview-attempt-1.zip",
+      "size": 74207871,
+      "sha256": "d62e6485440a48b99306917f0c7631cc19d57039608e9b3dc02fa7017cdfc235",
+      "expires_at": "2027-03-14T02:51:14Z"
+    },
+    {
+      "id": 16712628035,
+      "artifact": "dsh-template-center-0.4.0-alpha.3-linux-preinstalled-preview-attempt-1",
+      "filename": "dsh-template-center-0.4.0-alpha.3-linux-preinstalled-preview-attempt-1.zip",
+      "size": 6660230,
+      "sha256": "b508ad289a654e1ea2db03088afe700ddafd6fda5f513833ef54829d85a18245",
+      "expires_at": "2027-03-14T02:51:14Z"
+    },
+    {
+      "id": 16712492282,
+      "artifact": "dsh-template-center-0.4.0-alpha.3-linux-x64-self-contained-attempt-1",
+      "filename": "dsh-template-center-0.4.0-alpha.3-linux-x64-self-contained-attempt-1.zip",
+      "size": 188207487,
+      "sha256": "954d7b697e4a13e461d607de3712fd042e77a97f0168c2f04bfa0c4e351d3acb",
+      "expires_at": "2027-03-14T02:51:14Z"
+    }
+  ]
+}
