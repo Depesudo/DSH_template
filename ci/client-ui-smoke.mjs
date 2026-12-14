@@ -400,7 +400,7 @@ try{
   await correctPanel.locator('input[type=file]').setInputFiles({name:'m3-correct-source.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
   await correctPanel.getByRole('button',{name:'读取段落及文本校验值',exact:true}).click();
   await correctPanel.getByText(/顶层段落：2/).waitFor({timeout:20000});
-  await correctPanel.getByLabel('管理员审核的 JSON 修正规则',{exact:true}).fill(JSON.stringify(correctionPolicy));
+  await correctPanel.locator('textarea').fill(JSON.stringify(correctionPolicy));
   const correctionDownloadPromise=correctPage.waitForEvent('download');
   await correctPanel.getByRole('button',{name:'应用修正并下载新 DOCX',exact:true}).click();
   const correctionDownload=await correctionDownloadPromise;
