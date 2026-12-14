@@ -59,7 +59,7 @@ try{
   const status=message=>page.getByText(message,{exact:true}).waitFor({timeout:20000});
   await page.goto(origin);
   await status('已加载 0 个模板');
-  await page.locator('input[type=file]').setInputFiles({name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('{{topic}}')});
+  await page.locator('input[type=file]').last().setInputFiles({name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('{{topic}}')});
   await page.getByLabel('分类',{exact:true}).fill('办公');
   await page.getByLabel('别名（逗号分隔）',{exact:true}).fill('会议纪要');
   await page.getByLabel('用途说明',{exact:true}).fill('初版会议模板');
@@ -80,7 +80,7 @@ try{
   assert.equal(await readFile(await download.path(),'utf8'),'{{topic}}');
   await status('已请求下载 meeting.md');
   // File replacement creates another version, then restore the first one.
-  await page.locator('input[type=file]').setInputFiles({name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('v3 {{topic}}')});
+  await page.locator('input[type=file]').last().setInputFiles({name:'meeting.md',mimeType:'text/markdown',buffer:Buffer.from('v3 {{topic}}')});
   await button('解析模板').click();
   await status('解析完成，请核对字段定义和候选区域');
   assert.equal(await page.getByLabel('字段名称 1',{exact:true}).inputValue(),'会议主题');
@@ -273,7 +273,7 @@ try{
   const reviewButton=name=>reviewPage.getByRole('button',{name,exact:true});
   await reviewPage.goto(origin);
   await reviewPage.locator('[data-template-categories]').waitFor();
-  await reviewPage.locator('input[type=file]').setInputFiles({name:'p1-project.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:fixtureDocx});
+  await reviewPage.locator('input[type=file]').last().setInputFiles({name:'p1-project.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:fixtureDocx});
   await reviewPage.getByLabel('分类',{exact:true}).fill('P1审核');
   await reviewButton('解析模板').click();
   await reviewPage.getByText('解析完成，请核对字段定义和候选区域',{exact:true}).waitFor({timeout:20000});
@@ -314,7 +314,7 @@ try{
   const derivePage=await browser.newPage();derivePage.on('dialog',d=>d.accept());derivePage.on('pageerror',e=>errors.push(String(e)));
   const deriveButton=name=>derivePage.getByRole('button',{name,exact:true});
   await derivePage.goto(origin);await derivePage.locator('[data-template-categories]').waitFor();
-  await derivePage.locator('input[type=file]').setInputFiles({name:'m1-existing.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
+  await derivePage.locator('input[type=file]').last().setInputFiles({name:'m1-existing.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
   await derivePage.getByLabel('分类',{exact:true}).fill('M1派生');await deriveButton('解析模板').click();
   await derivePage.getByText('解析完成，请核对字段定义和候选区域',{exact:true}).waitFor({timeout:20000});
   const loc='word/document.xml#paragraph:2',region=derivePage.getByLabel('派生区域 '+loc,{exact:true});
