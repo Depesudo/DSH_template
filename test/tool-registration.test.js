@@ -15,4 +15,6 @@ test('M3 template_verify is registered with explicit source-bound policy contrac
  assert(tool.parameters.required.includes('outputPath'));
  assert(tool.parameters.required.includes('policy'));
  await assert.rejects(tool.execute({}),/参数无效/);
+ await assert.rejects(tool.execute({id:'x',sha256:'x',version:1,outputPath:'/tmp/output.pdf'}),/参数无效/);
+ await assert.rejects(tool.execute({id:'x',sha256:'x',version:'1',outputPath:'/tmp/output.pdf',policy:{}}),/参数无效/);
 });

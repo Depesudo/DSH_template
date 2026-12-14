@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {roots} from '../src/paths.js';
+import {roots} from '../src/core.js';
 import {publish,registeredLoad} from '../src/registry.js';
 import {verifyGeneratedTemplate} from '../src/verify-template.js';
 
