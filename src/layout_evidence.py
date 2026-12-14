@@ -71,7 +71,8 @@ def command(args,cwd,timeout=60,limit=65536):
                     child.kill()
                     child.wait()
             if child.returncode:
-                raise ValueError("Document renderer failed")
+                err.seek(0);detail=err.read(4096).decode("utf-8",errors="replace")
+                raise ValueError("Document renderer failed: "+detail[:1000])
             if out.tell()>limit or err.tell()>limit:
                 raise ValueError("Document renderer output limit")
             out.seek(0);err.seek(0)
@@ -100,7 +101,7 @@ def render_input(data,name,work,soffice,pdftotext,pdffonts):
         if not office.is_absolute() or not office.is_file():
             raise ValueError("Invalid soffice executable")
         office=office.resolve(strict=True)
-        version_of(office,r"LibreOffice",work,"--version")
+        office_version=version_of(office,r"LibreOffice",work,"--version")
         outdir=pathlib.Path(work)/"rendered"
         outdir.mkdir()
         profile=pathlib.Path(work)/"lo-profile"
@@ -110,7 +111,7 @@ def render_input(data,name,work,soffice,pdftotext,pdffonts):
         pdf=outdir/(source.stem+".pdf")
         if not pdf.is_file() or pdf.stat().st_size<8 or pdf.stat().st_size>MAX_PDF:
             raise ValueError("LibreOffice PDF output missing or exceeds limit")
-        renderer="LibreOffice "+version_of(office,r"LibreOffice",work)
+        renderer="LibreOffice "+office_version
     else:
         if not data.startswith(b"%PDF-"):
             raise ValueError("Invalid PDF header")
