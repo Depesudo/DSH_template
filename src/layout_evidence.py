@@ -1,0 +1,153 @@
+"""M3 local, bounded PDF evidence for PDF or DOCX page geometry."""
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import re
+import runpy
+import subprocess
+import tempfile
+import time
+import zipfile
+import xml.etree.ElementTree as ET
+
+MAX_INPUT=10*1024*1024
+MAX_PDF=25*1024*1024
+MAX_JSON=10*1024*1024
+module=runpy.run_path(str(pathlib.Path(__file__).with_name("pdf_skeleton.py")))
+extract_pdf=module["extract_pdf"]
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def bounded(path,limit):
+    with pathlib.Path(path).open("rb") as f:
+        data=f.read(limit+1)
+    if not data or len(data)>limit:
+        raise ValueError("Input size invalid")
+    return data
+
+def inspect_docx(data):
+    from io import BytesIO
+    with zipfile.ZipFile(BytesIO(data)) as z:
+        infos=z.infolist()
+        if len(infos)>5000 or sum(x.file_size for x in infos)>100*1024*1024 or z.testzip() is not None:
+            raise ValueError("DOCX package invalid or too large")
+        names={x.filename for x in infos}
+        if "[Content_Types].xml" not in names or "word/document.xml" not in names:
+            raise ValueError("Not a DOCX document")
+        if any("vbaproject.bin" in n.lower() or n.startswith("word/embeddings/") for n in names):
+            raise ValueError("Macros and embedded objects are not supported")
+        for name in names:
+            if name.endswith(".rels"):
+                root=ET.fromstring(z.read(name))
+                for rel in root:
+                    if rel.attrib.get("TargetMode","").lower()=="external":
+                        raise ValueError("External DOCX relationships are not allowed in layout verification")
+
+def command(args,cwd,timeout=60,limit=65536):
+    with tempfile.TemporaryFile(dir=cwd) as out,tempfile.TemporaryFile(dir=cwd) as err:
+        env={"HOME":cwd,"TMPDIR":cwd,"TEMP":cwd,"TMP":cwd,"PATH":os.environ.get("PATH",""),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8"}
+        with subprocess.Popen(args,cwd=cwd,env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=err,shell=False) as child:
+            deadline=time.monotonic()+timeout
+            try:
+                while child.poll() is None:
+                    if time.monotonic()>deadline or out.tell()>limit or err.tell()>limit:
+                        raise ValueError("Document renderer timeout or output limit")
+                    time.sleep(.05)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+            if child.returncode:
+                raise ValueError("Document renderer failed")
+            if out.tell()>limit or err.tell()>limit:
+                raise ValueError("Document renderer output limit")
+            out.seek(0);err.seek(0)
+            return out.read(limit+1),err.read(limit+1)
+
+def version_of(exe,pattern,cwd):
+    a,b=command([str(exe),"-v"],cwd,timeout=5)
+    rows=(a+b).decode("utf-8",errors="replace").splitlines()
+    if not rows or not re.search(pattern,rows[0],re.I):
+        raise ValueError("Unexpected renderer identity")
+    return rows[0][:200]
+
+def render_input(data,name,work,soffice,pdftotext,pdffonts):
+    ext=pathlib.Path(name).suffix.lower()
+    if ext not in (".pdf",".docx"):
+        raise ValueError("Only PDF and DOCX are supported for measured verification")
+    original_sha=sha(data)
+    source=pathlib.Path(work)/(("source"+ext))
+    source.write_bytes(data)
+    renderer="PDF"
+    if ext==".docx":
+        inspect_docx(data)
+        if soffice is None:
+            raise ValueError("Administrator must configure a trusted LibreOffice soffice executable")
+        office=pathlib.Path(soffice)
+        if not office.is_absolute() or not office.is_file():
+            raise ValueError("Invalid soffice executable")
+        office=office.resolve(strict=True)
+        version_of(office,r"LibreOffice",work)
+        outdir=pathlib.Path(work)/"rendered"
+        outdir.mkdir()
+        profile=pathlib.Path(work)/"lo-profile"
+        profile.mkdir()
+        profile_uri=profile.as_uri()
+        command([str(office),"-env:UserInstallation="+profile_uri,"--headless","--nologo","--nodefault","--norestore","--convert-to","pdf","--outdir",str(outdir),str(source)],work,timeout=60,limit=1024*1024)
+        pdf=outdir/(source.stem+".pdf")
+        if not pdf.is_file() or pdf.stat().st_size<8 or pdf.stat().st_size>MAX_PDF:
+            raise ValueError("LibreOffice PDF output missing or exceeds limit")
+        renderer="LibreOffice "+version_of(office,r"LibreOffice",work)
+    else:
+        if not data.startswith(b"%PDF-"):
+            raise ValueError("Invalid PDF header")
+        pdf=source
+    report=extract_pdf(pdf,pdftotext,pdffonts,None)
+    report["source_sha256"]=original_sha
+    report["renderer"]=renderer
+    report["parser_signature"]=renderer+" | "+report["parser"]
+    report["status"]="text_layer_preview" if report["status"]=="text_layer_preview" else "no_text_layer"
+    return report
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--source",required=True)
+    p.add_argument("--source-name",required=True)
+    p.add_argument("--output",required=True)
+    p.add_argument("--output-name",required=True)
+    p.add_argument("--soffice")
+    p.add_argument("--pdftotext",required=True)
+    p.add_argument("--pdffonts")
+    p.add_argument("--result",required=True)
+    a=p.parse_args()
+    text=pathlib.Path(a.pdftotext)
+    if not text.is_absolute() or not text.is_file():
+        raise ValueError("Explicit approved pdftotext executable required")
+    text=text.resolve(strict=True)
+    fonts=None
+    if a.pdffonts:
+        fonts=pathlib.Path(a.pdffonts)
+        if not fonts.is_absolute() or not fonts.is_file():raise ValueError("Invalid pdffonts executable")
+        fonts=fonts.resolve(strict=True)
+    src=bounded(a.source,MAX_INPUT);out=bounded(a.output,MAX_INPUT)
+    with tempfile.TemporaryDirectory(prefix="dsh-layout-evidence-") as work:
+        source=render_input(src,a.source_name,work+"/source",a.soffice,text,fonts) if False else None
+        # Separate private roots prevent LibreOffice profiles and output names colliding.
+        roots=[]
+        for label in ("source","output"):
+            root=pathlib.Path(work)/label;root.mkdir();roots.append(root)
+        source=render_input(src,a.source_name,roots[0],a.soffice,text,fonts)
+        output=render_input(out,a.output_name,roots[1],a.soffice,text,fonts)
+        result={"schema":1,"source":source,"output":output,"limitations":[
+            "Measured evidence is Poppler text-layer geometry, not pixel-level visual comparison.",
+            "DOCX measurements depend on the configured LibreOffice version and installed fonts.",
+            "Missing text layers, unsupported content, clipping, graphics and Office/WPS rendering require manual review."]}
+        raw=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+        if len(raw)>MAX_JSON:raise ValueError("Layout evidence JSON exceeds limit")
+        pathlib.Path(a.result).write_bytes(raw)
+
+if __name__=="__main__":
+    main()
