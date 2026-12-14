@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [source,S]=useState(snapshot.value?.templateDir??'');
    const [output,O]=useState(snapshot.value?.outputDir??'');
    const [python,P]=useState(snapshot.value?.pythonPath??'');
+   const [soffice,setSoffice]=useState(snapshot.value?.sofficePath??'');
    const [pdfCairo,setPdfCairo]=useState(snapshot.value?.pdfCairoPath??'');
    const [pdfFonts,setPdfFonts]=useState(snapshot.value?.pdfFontsPath??'');
    const [pdfText,setPdfText]=useState(snapshot.value?.pdfTextPath??'');
@@ -49,7 +50,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    return h('form',{className:'tc-card',onSubmit:async e=>{
      e.preventDefault();if(disabled)return;B(true);
      try{
-       const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()},{op:'set',path:['pdfFontPath'],value:pdfFont.trim()},{op:'set',path:['pdfTextPath'],value:pdfText.trim()},{op:'set',path:['pdfFontsPath'],value:pdfFonts.trim()},{op:'set',path:['pdfCairoPath'],value:pdfCairo.trim()}],snapshot.revision);
+       const ok=await form.mutate([{op:'set',path:['templateDir'],value:source.trim()},{op:'set',path:['outputDir'],value:output.trim()},{op:'set',path:['pythonPath'],value:python.trim()},{op:'set',path:['sofficePath'],value:soffice.trim()},{op:'set',path:['pdfFontPath'],value:pdfFont.trim()},{op:'set',path:['pdfTextPath'],value:pdfText.trim()},{op:'set',path:['pdfFontsPath'],value:pdfFonts.trim()},{op:'set',path:['pdfCairoPath'],value:pdfCairo.trim()}],snapshot.revision);
        T(ok?'配置已保存':'保存被拒绝，请重新打开配置');
      }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);}
    }},
@@ -58,6 +59,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
      label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'})),
      label('Python 路径（可选）',field(python,P,{disabled,placeholder:'留空自动定位；或填写 Python 3.10+ 绝对路径'})),
+     label('版式测量渲染器（M3，可选）',field(soffice,setSoffice,{disabled,placeholder:'管理员批准的 LibreOffice soffice 绝对路径；DOCX 实测必需'})),
      label('PDF 线条证据工具（可选）',field(pdfCairo,setPdfCairo,{disabled,placeholder:'管理员批准的 pdftocairo 绝对路径'})),
      label('PDF 字体清单工具（可选）',field(pdfFonts,setPdfFonts,{disabled,placeholder:'管理员批准的 pdffonts 绝对路径'})),
      label('PDF 正文解析器（可选）',field(pdfText,setPdfText,{disabled,placeholder:'管理员批准的 pdftotext 可执行文件绝对路径'})),
@@ -229,6 +231,69 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        }))),
        button('生成并下载待审核 Word 骨架',()=>run(generate),busy||!valid)):null);
  }
+
+ function LayoutVerifyPanel({library,busy,run,status}){
+   const [sourceFile,setSourceFile]=useState(null),[outputFile,setOutputFile]=useState(null);
+   const [preview,setPreview]=useState(null),[anchors,setAnchors]=useState(''),[relations,setRelations]=useState('');
+   const [residual,setResidual]=useState(''),[pageCount,setPageCount]=useState('same'),[result,setResult]=useState(null);
+   useEffect(()=>{setSourceFile(null);setOutputFile(null);setPreview(null);setAnchors('');setRelations('');setResidual('');setResult(null);},[library]);
+   if(!library)return null;
+   const format=name=>name?.toLowerCase().split('.').pop();
+   async function measure(signal){
+     if(!sourceFile||!outputFile)throw Error('请选择原始文件和生成文件');
+     if(sourceFile.size>10*1024*1024||outputFile.size>10*1024*1024)throw Error('版式验证文件各不得超过10MiB');
+     if(format(sourceFile.name)!==format(outputFile.name)||!['pdf','docx'].includes(format(sourceFile.name)))throw Error('原始文件与生成文件必须为相同格式的 PDF 或 DOCX');
+     const data=await api({action:'layout-preview',library,sourceName:sourceFile.name,sourceData:await encodeFile(sourceFile),outputName:outputFile.name,outputData:await encodeFile(outputFile)},signal);
+     signal.throwIfAborted();setPreview(data);setResult(null);
+     const count=data.source.pages.reduce((n,p)=>n+p.lines.length,0);
+     status('测量完成：原稿 '+data.source.pages.length+' 页、生成稿 '+data.output.pages.length+' 页、原稿文字行 '+count+'。请配置审核规则。');
+   }
+   function makePolicy(){
+     if(!preview)throw Error('请先测量原稿和生成稿');
+     const lines=anchors.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+     if(!lines.length||lines.length>80||new Set(lines).size!==lines.length||lines.some(x=>x.length>500))throw Error('固定锚点须为1至80条唯一文本，每条不超过500字符');
+     const sourceText=preview.source.pages.flatMap(p=>p.lines.map(l=>l.text));
+     const parsed=lines.map((text,i)=>({id:'anchor_'+(i+1),text,tolerance_pt:2,fixed:true}));
+     const rules=relations.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(row=>{
+       const parts=row.split(',').map(x=>x.trim());if(parts.length!==3)throw Error('相对位置规则格式：anchor_1,anchor_2,最小间距pt');
+       const gap=Number(parts[2]);if(!Number.isFinite(gap))throw Error('相对位置间距须为数字');
+       return {above:parts[0],below:parts[1],min_gap_pt:gap};
+     });
+     return {schema:1,source_sha256:preview.source.source_sha256,page_count:pageCount,anchors:parsed,relations:rules,forbidden_text:residual.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   }
+   async function verify(signal){
+     const policy=makePolicy();
+     if(!globalThis.confirm('确认按当前锚点、页数、相对位置和残留规则验证？验证不会修改文档。'))return;
+     const data=await api({action:'layout-verify',library,sourceName:sourceFile.name,sourceData:await encodeFile(sourceFile),outputName:outputFile.name,outputData:await encodeFile(outputFile),policy},signal);
+     signal.throwIfAborted();setResult(data.verification);
+     status('版式验证完成：'+({pass:'通过',fail:'失败',not_verified:'无法验证'}[data.verification.status]??data.verification.status)+'；不会自动修改或发布文件。');
+   }
+   const sourceLines=preview?.source.pages.flatMap(p=>p.lines.map(l=>l.text)).filter((x,i,a)=>x&&x.length<=500&&a.indexOf(x)===i).slice(0,40)??[];
+   return h('section',{className:'tc-card','aria-label':'M3 版式验证','data-layout-verify':''},
+     h('h4',null,'M3 版式验证与差异检查'),
+     h('p',{className:'tc-muted'},'选择原始 PDF/DOCX 与生成 PDF/DOCX。DOCX 测量需要管理员配置 LibreOffice；PDF 需要 Poppler。验证只读，不自动修正文档。'),
+     label('原始文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setSourceFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
+     label('生成文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setOutputFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
+     button('测量并读取版式证据',()=>run(measure),busy||!sourceFile||!outputFile),
+     preview?h('div',null,
+       h('p',{className:'tc-muted'},'解析器：'+preview.source.parser_signature),
+       h('p',{className:'tc-muted'},'原稿 '+preview.source.pages.length+' 页；生成稿 '+preview.output.pages.length+' 页。字体、图形、剪裁及实际 Office/WPS 视觉仍需人工复核。'),
+       h('details',null,h('summary',null,'可选原稿文本锚点（最多展示40条）'),...sourceLines.map((line,i)=>button('添加锚点：'+line.slice(0,42),()=>setAnchors(old=>old.split(/\r?\n/).includes(line)?old:(old?old+'\n':'')+line),busy,{key:'anchor-line-'+i}))),
+       label('固定锚点（每行一条，文本必须在原稿中唯一出现）',h('textarea',{value:anchors,onChange:e=>setAnchors(e.target.value),disabled:busy,rows:4,style:inputStyle,placeholder:'例如：振华研究院\\n文件编号：2026-001'})),
+       label('页数规则',h('select',{value:pageCount,onChange:e=>setPageCount(e.target.value),disabled:busy,style:inputStyle},h('option',{value:'same'},'要求页数一致'),h('option',{value:'allow_change'},'允许页数变化'))),
+       label('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',h('textarea',{value:relations,onChange:e=>setRelations(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'anchor_1,anchor_2,12'})),
+       label('禁止残留文本（每行一条，生成稿中出现即失败）',h('textarea',{value:residual,onChange:e=>setResidual(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'旧项目名称\\n旧文号'})),
+       button('执行只读版式验证',()=>run(verify),busy||!anchors.trim())):null,
+     result?h('div',{'data-layout-result':''},
+       h('strong',null,'验证结果：'+({pass:'通过',fail:'失败',not_verified:'无法验证'}[result.status]??result.status)),
+       ...result.checks.map((check,i)=>h('article',{className:'tc-item',key:i},
+         h('strong',null,check.id+' · '+({pass:'通过',fail:'失败',not_verified:'无法验证'}[check.status]??check.status)),
+         check.delta_pt?h('p',null,'坐标差：'+check.delta_pt.join(', ')+' pt'):null,
+         check.gap_pt!==undefined?h('p',null,'实测间距：'+check.gap_pt+' pt'):null,
+         check.reason?h('p',{className:'tc-muted'},check.reason):null)),
+       h('p',{className:'tc-muted'},result.limitations)):null);
+ }
+
  const initialBrowse={view:'categories',category:'',query:'',format:'',sourceType:''};
  function Library(){
    const [query,Q]=useState(''),[format,F]=useState(''),[sourceType,setSourceType]=useState('');
@@ -343,6 +408,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        button(trash===null?'模板回收站':'刷新回收站',()=>run(loadTrash),busy||!list),
        button('健康检查',()=>run(async signal=>{const result=await api({action:'health'},signal);signal.throwIfAborted();R(result);T('健康检查已完成');}),busy)),
      h('div',{role:'status','aria-live':'polite',className:'tc-status'},busy?'处理中… '+status:status),
+     h(LayoutVerifyPanel,{library:list?.library,busy,run,status:T}),
      list?h('details',{className:'tc-paths'},h('summary',null,'当前模板目录与输出目录'),h('div',null,'模板目录：'+list.template_dir),h('div',null,'输出目录：'+list.output_dir)):null,
      ready?h('div',{style:panel,className:'tc-card','data-template-health':''},
        h('strong',null,'运行状态'),
