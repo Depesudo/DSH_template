@@ -122,7 +122,7 @@ export function createManagementHandler(config){
         case 'layout-correct-preview':{
           record(b,['action','library','name','data']);
           const name=validateText(b.name,180,true);
-          if(!/\\.docx$/i.test(name))throw Error('受控格式修正仅支持 DOCX');
+          if(!/\.docx$/i.test(name))throw Error('受控格式修正仅支持 DOCX');
           const bytes=fileBytes(b.data);if(bytes.length>10*1024*1024)throw Error('DOCX 超过10MiB');
           return json(await layoutCorrection(config,bytes));
         }
@@ -130,11 +130,11 @@ export function createManagementHandler(config){
           record(b,['action','library','name','data','policy','confirm']);
           if(b.confirm!==true)throw Error('必须由管理员明确确认受控修正');
           const name=validateText(b.name,180,true);
-          if(!/\\.docx$/i.test(name))throw Error('受控格式修正仅支持 DOCX');
+          if(!/\.docx$/i.test(name))throw Error('受控格式修正仅支持 DOCX');
           const bytes=fileBytes(b.data);if(bytes.length>10*1024*1024)throw Error('DOCX 超过10MiB');
           const result=await layoutCorrection(config,bytes,b.policy);
           request.signal.throwIfAborted();
-          return json({name:name.replace(/\\.docx$/i,'')+'-corrected.docx',data:result.bytes.toString('base64'),report:result.report,registered:false,visual_review_required:true});
+          return json({name:name.replace(/\.docx$/i,'')+'-corrected.docx',data:result.bytes.toString('base64'),report:result.report,registered:false,visual_review_required:true});
         }
         case 'layout-preview':
         case 'layout-verify':{
