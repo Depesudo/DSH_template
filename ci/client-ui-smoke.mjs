@@ -345,7 +345,7 @@ try{
   ].join('\n')]);
   const m2=await browser.newPage();m2.on('dialog',d=>d.accept());m2.on('pageerror',e=>errors.push(String(e)));
   await m2.goto(origin);await m2.locator('[data-template-categories]').waitFor();
-  await m2.locator('input[type=file]').setInputFiles({name:'m2-source.pdf',mimeType:'application/pdf',buffer:m2Pdf});
+  await m2.locator('input[type=file]').last().setInputFiles({name:'m2-source.pdf',mimeType:'application/pdf',buffer:m2Pdf});
   await m2.getByRole('button',{name:'解析 PDF 正文',exact:true}).click();
   await m2.getByLabel('区域 p1-l1',{exact:true}).waitFor({timeout:30000});
   const m2Generate=m2.getByRole('button',{name:'生成并下载待审核 Word 骨架',exact:true});
