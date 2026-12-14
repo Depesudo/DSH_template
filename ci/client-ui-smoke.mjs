@@ -18,7 +18,7 @@ const esbuild=req('esbuild'),{chromium}=req('playwright');
 const dir=await mkdtemp(join(tmpdir(),'template-ui-'));
 let browser,server;
 try{
-  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:'',pdfTextPath:process.env.M2_PDFTEXT??'',pdfFontsPath:process.env.M2_PDFFONTS??''};
+  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:'',pdfTextPath:process.env.M2_PDFTEXT??'',pdfFontsPath:process.env.M2_PDFFONTS??'',sofficePath:process.env.M3_SOFFICE??''};
   const handler=createManagementHandler(config);
   const client=await readFile(new URL('../client.js',import.meta.url),'utf8');
   const fixture=[
@@ -361,6 +361,34 @@ try{
   assert(m2Xml.includes('Fixed heading')&&m2Xml.includes('{{report}}')&&!m2Xml.includes('Old report'));
   assert(!(await publish({action:'batch-candidates'})).items.some(x=>x.name.startsWith('m2-source')));
   await m2.close();console.log('M2 REAL CHROMIUM: actual PDF preview, explicit review, download and no auto-publish PASS');
+  // M3: measured layout preview and explicit rule verification; no edits.
+  const m3=await browser.newPage();m3.on('dialog',d=>d.accept());m3.on('pageerror',e=>errors.push(String(e)));
+  await m3.goto(origin);await m3.locator('[data-layout-verify]').waitFor();
+  const m3Panel=m3.locator('[data-layout-verify]');
+  const makePdf=async(second)=>execFileSync('python3',['-I','-B','-c',[
+    'import sys',
+    'second=sys.argv[1]',
+    'stream=(b"BT /F1 14 Tf 72 740 Td (Fixed heading) Tj 0 -36 Td ("+second.encode()+b") Tj ET")',
+    'objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\\\\nstream\\\\n"+stream+b"\\\\nendstream"]',
+    'out=bytearray(b"%PDF-1.4\\\\n"); offsets=[]',
+    'for i,o in enumerate(objs,1): offsets.append(len(out)); out.extend(str(i).encode()+b" 0 obj\\\\n"+o+b"\\\\nendobj\\\\n")',
+    'x=len(out);out.extend(b"xref\\\\n0 6\\\\n0000000000 65535 f \\\\n")',
+    'for pos in offsets: out.extend(f"{pos:010d} 00000 n \\\\n".encode())',
+    'out.extend(f"trailer\\\\n<< /Size 6 /Root 1 0 R >>\\\\nstartxref\\\\n{x}\\\\n%%EOF\\\\n".encode());sys.stdout.buffer.write(out)'
+  ].join('\n'),second]);
+  const m3Source=await makePdf('Old report'),m3Output=await makePdf('New report');
+  await m3Panel.locator('input[type=file]').nth(0).setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:m3Source});
+  await m3Panel.locator('input[type=file]').nth(1).setInputFiles({name:'output.pdf',mimeType:'application/pdf',buffer:m3Output});
+  await m3Panel.getByRole('button',{name:'测量并读取版式证据',exact:true}).click();
+  await m3Panel.getByText(/原稿 1 页；生成稿 1 页/).waitFor({timeout:30000});
+  await m3Panel.getByLabel('固定锚点（每行一条，文本必须在原稿中唯一出现）',{exact:true}).fill('Fixed heading');
+  await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('Old report');
+  await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
+  await m3Panel.getByText('验证结果：通过',{exact:true}).waitFor({timeout:30000});
+  await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('New report');
+  await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
+  await m3Panel.getByText('验证结果：失败',{exact:true}).waitFor({timeout:30000});
+  await m3.close();console.log('M3 REAL CHROMIUM: measured PDF evidence, fixed anchor and forbidden residual pass/fail verified.');
   // A narrower host settings pane should not cause page-wide horizontal overflow.
   await page.setViewportSize({width:520,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
