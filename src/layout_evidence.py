@@ -38,7 +38,7 @@ def inspect_docx(data):
             raise ValueError("DOCX package invalid or too large")
         for info in infos:
             path=PurePosixPath(info.filename)
-            if path.is_absolute() or ".." in path.parts or "\\\\" in info.filename or info.flag_bits&1:
+            if path.is_absolute() or ".." in path.parts or chr(92) in info.filename or info.flag_bits&1:
                 raise ValueError("Unsafe DOCX package entry")
         names=set(listed)
         if "[Content_Types].xml" not in names or "word/document.xml" not in names:
