@@ -78,8 +78,8 @@ def command(args,cwd,timeout=60,limit=65536):
             out.seek(0);err.seek(0)
             return out.read(limit+1),err.read(limit+1)
 
-def version_of(exe,pattern,cwd,flag="-v"):
-    a,b=command([str(exe),flag],cwd,timeout=5)
+def version_of(exe,pattern,cwd,flags=("-v",)):
+    a,b=command([str(exe),*flags],cwd,timeout=5)
     rows=(a+b).decode("utf-8",errors="replace").splitlines()
     if not rows or not re.search(pattern,rows[0],re.I):
         raise ValueError("Unexpected renderer identity")
@@ -101,7 +101,7 @@ def render_input(data,name,work,soffice,pdftotext,pdffonts):
         if not office.is_absolute() or not office.is_file():
             raise ValueError("Invalid soffice executable")
         office=office.resolve(strict=True)
-        office_version=version_of(office,r"LibreOffice",work,"--version")
+        office_version=version_of(office,r"LibreOffice",work,("--headless","--version"))
         outdir=pathlib.Path(work)/"rendered"
         outdir.mkdir()
         profile=pathlib.Path(work)/"lo-profile"
