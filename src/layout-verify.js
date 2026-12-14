@@ -29,7 +29,7 @@ export function verifyLayout(policy,source,output){
  const report=()=>({schema:1,status:checks.some(c=>c.status==='fail')?'fail':checks.some(c=>c.status==='not_verified')||!checks.length?'not_verified':'pass',checks,visual_review_required:true,business_review_required:true,limitations:'Text-layer geometry only; fonts, graphics, clipping and actual Office/WPS rendering remain unverified.'});
  if(!evidence(source)||!evidence(output)){add('measured_evidence','not_verified');return report();}
  if(source.source_sha256!==policy.source_sha256)throw Error('Reviewed source hash mismatch');
- if(source.parser!==output.parser||typeof source.parser!=='string'||!source.parser){add('parser_consistency','not_verified');return report();}
+ if(source.parser!==output.parser||typeof source.parser!=='string'||!source.parser||source.parser_signature!==output.parser_signature||typeof source.parser_signature!=='string'||!source.parser_signature){add('parser_consistency','not_verified');return report();}
  if(policy.page_count==='same')add('page_count',source.pages.length===output.pages.length?'pass':'fail',{expected:source.pages.length,actual:output.pages.length});
  const locate=(e,t)=>e.pages.flatMap(p=>p.lines.filter(l=>l.text===t).map(l=>({page:p.page,bbox:l.bbox,width:p.width,height:p.height})));
  const found=new Map();
