@@ -128,7 +128,7 @@ export function createManagementHandler(config){
         }
         case 'layout-correct':{
           record(b,['action','library','name','data','policy','confirm']);
-          if(b.confirm!==true)throw Error('必须由管理员明确确认受控修正');
+          if(b.confirm!==true||!b.policy||typeof b.policy!=='object'||Array.isArray(b.policy))throw Error('必须提供审核规则并由管理员明确确认受控修正');
           const name=validateText(b.name,180,true);
           if(!/\.docx$/i.test(name))throw Error('受控格式修正仅支持 DOCX');
           const bytes=fileBytes(b.data);if(bytes.length>10*1024*1024)throw Error('DOCX 超过10MiB');
