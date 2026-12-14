@@ -7,13 +7,14 @@ function strict(v,fields){if(!obj(v)||Object.keys(v).some(k=>!fields.includes(k)
 function point(v){return finite(v)&&Math.abs(v)<=20000;}
 export function verifyLayout(policy,source,output){
  strict(policy,['schema','source_sha256','page_count','anchors','relations','forbidden_text']);
- if(policy.schema!==1||!sha.test(policy.source_sha256)||!['same','allow_change'].includes(policy.page_count)||!Array.isArray(policy.anchors)||policy.anchors.length>80||!Array.isArray(policy.relations)||policy.relations.length>100||!Array.isArray(policy.forbidden_text)||policy.forbidden_text.length>80)throw Error('Invalid reviewed policy');
+ if(typeof policy.schema!=='number'||!Number.isInteger(policy.schema)||policy.schema!==1||!sha.test(policy.source_sha256)||!['same','allow_change'].includes(policy.page_count)||!Array.isArray(policy.anchors)||policy.anchors.length<1||policy.anchors.length>80||!Array.isArray(policy.relations)||policy.relations.length>100||!Array.isArray(policy.forbidden_text)||policy.forbidden_text.length>80)throw Error('Invalid reviewed policy');
  const ids=new Set();
  for(const a of policy.anchors){
   strict(a,['id','text','tolerance_pt','fixed']);
   if(typeof a.id!=='string'||!key.test(a.id)||ids.has(a.id)||typeof a.text!=='string'||!a.text.trim()||a.text.length>500||!finite(a.tolerance_pt)||a.tolerance_pt<0||a.tolerance_pt>72||typeof a.fixed!=='boolean')throw Error('Invalid anchor');
   ids.add(a.id);
  }
+ if(!policy.anchors.some(a=>a.fixed))throw Error('At least one fixed anchor is required for a layout pass');
  for(const r of policy.relations){
   strict(r,['above','below','min_gap_pt']);
   if(!ids.has(r.above)||!ids.has(r.below)||r.above===r.below||!finite(r.min_gap_pt)||r.min_gap_pt<0||r.min_gap_pt>200)throw Error('Invalid relation');

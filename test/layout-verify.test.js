@@ -43,6 +43,9 @@ test('M3 missing output anchors fail and ambiguous source evidence is not_verifi
 });
 test('M3 rejects stale source hashes, invalid tolerances, unknown IDs and renderer mismatch',()=>{
  assert.throws(()=>verifyLayout({...policy,source_sha256:'b'.repeat(64)},source,source),/hash mismatch/);
+ assert.throws(()=>verifyLayout({...policy,anchors:[]},source,source),/Invalid reviewed policy/);
+ assert.throws(()=>verifyLayout({...policy,schema:true},source,source),/Invalid reviewed policy/);
+ assert.throws(()=>verifyLayout({...policy,anchors:policy.anchors.map(a=>({...a,fixed:false}))},source,source),/fixed anchor/);
  assert.throws(()=>verifyLayout({...policy,anchors:[{...policy.anchors[0],tolerance_pt:100}]},source,source),/Invalid anchor/);
  assert.throws(()=>verifyLayout({...policy,relations:[{above:'x',below:'body',min_gap_pt:1}]},source,source),/Invalid relation/);
  const other={...evidence([['Agency',40],['Document No. 001',80],['Body text',140]]),parser_signature:'Different renderer'};

@@ -108,7 +108,7 @@ def ensure_prop(doc,ppr,name,prefix):
 def apply(data,policy):
     source=preview(data)
     strict(policy,["schema","source_sha256","corrections"])
-    if policy.get("schema")!=1 or policy.get("source_sha256")!=source["source_sha256"]:
+    if isinstance(policy.get("schema"),bool) or not isinstance(policy.get("schema"),int) or policy.get("schema")!=1 or policy.get("source_sha256")!=source["source_sha256"]:
         raise ValueError("Correction policy is stale or bound to another source")
     corrections=policy.get("corrections")
     if not isinstance(corrections,list) or not 1<=len(corrections)<=MAX_CORRECTIONS:
