@@ -369,12 +369,12 @@ try{
     'import sys',
     'second=sys.argv[1]',
     'stream=(b"BT /F1 14 Tf 72 740 Td (Fixed heading) Tj 0 -36 Td ("+second.encode()+b") Tj ET")',
-    'objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\\\\nstream\\\\n"+stream+b"\\\\nendstream"]',
-    'out=bytearray(b"%PDF-1.4\\\\n"); offsets=[]',
-    'for i,o in enumerate(objs,1): offsets.append(len(out)); out.extend(str(i).encode()+b" 0 obj\\\\n"+o+b"\\\\nendobj\\\\n")',
-    'x=len(out);out.extend(b"xref\\\\n0 6\\\\n0000000000 65535 f \\\\n")',
-    'for pos in offsets: out.extend(f"{pos:010d} 00000 n \\\\n".encode())',
-    'out.extend(f"trailer\\\\n<< /Size 6 /Root 1 0 R >>\\\\nstartxref\\\\n{x}\\\\n%%EOF\\\\n".encode());sys.stdout.buffer.write(out)'
+    'objs=[b"<< /Type /Catalog /Pages 2 0 R >>",b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",b"<< /Length "+str(len(stream)).encode()+b" >>\\nstream\\n"+stream+b"\\nendstream"]',
+    'out=bytearray(b"%PDF-1.4\\n"); offsets=[]',
+    'for i,o in enumerate(objs,1): offsets.append(len(out)); out.extend(str(i).encode()+b" 0 obj\\n"+o+b"\\nendobj\\n")',
+    'x=len(out);out.extend(b"xref\\n0 6\\n0000000000 65535 f \\n")',
+    'for pos in offsets: out.extend(f"{pos:010d} 00000 n \\n".encode())',
+    'out.extend(f"trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n{x}\\n%%EOF\\n".encode());sys.stdout.buffer.write(out)'
   ].join('\n'),second]);
   const m3Source=await makePdf('Old report'),m3Output=await makePdf('New report');
   await m3Panel.locator('input[type=file]').nth(0).setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:m3Source});
