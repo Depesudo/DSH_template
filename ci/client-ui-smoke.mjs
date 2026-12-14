@@ -385,7 +385,7 @@ try{
   await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('Old report');
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
   await m3Panel.getByText('验证结果：通过',{exact:true}).waitFor({timeout:30000});
-  await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('New report');
+  await m3Panel.locator('textarea').last().fill('New report');
   await m3Panel.getByRole('button',{name:'执行只读版式验证',exact:true}).click();
   await m3Panel.getByText('验证结果：失败',{exact:true}).waitFor({timeout:30000});
   await m3.close();console.log('M3 REAL CHROMIUM: measured PDF evidence, fixed anchor and forbidden residual pass/fail verified.');
