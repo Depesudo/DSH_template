@@ -236,7 +236,16 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const [sourceFile,setSourceFile]=useState(null),[outputFile,setOutputFile]=useState(null);
    const [preview,setPreview]=useState(null),[anchors,setAnchors]=useState(''),[flowAnchors,setFlowAnchors]=useState(''),[relations,setRelations]=useState('');
    const [residual,setResidual]=useState(''),[pageCount,setPageCount]=useState('same'),[tolerance,setTolerance]=useState('2'),[result,setResult]=useState(null);
-   useEffect(()=>{setSourceFile(null);setOutputFile(null);setPreview(null);setAnchors('');setFlowAnchors('');setRelations('');setResidual('');setTolerance('2');setResult(null);},[library]);
+   const [templates,setTemplates]=useState([]),[selectedTemplateId,setSelectedTemplateId]=useState(''),[policyInfo,setPolicyInfo]=useState(null);
+   useEffect(()=>{
+     let active=true;
+     setSourceFile(null);setOutputFile(null);setPreview(null);setAnchors('');setFlowAnchors('');setRelations('');setResidual('');setTolerance('2');setResult(null);
+     setSelectedTemplateId('');setPolicyInfo(null);setTemplates([]);
+     if(library)api({action:'batch-candidates'}).then(data=>{
+       if(active)setTemplates((data.items??[]).filter(item=>['docx','pdf'].includes(item.format)));
+     }).catch(error=>{if(active)status('读取已注册 DOCX/PDF 模板失败：'+String(error?.message??error));});
+     return()=>{active=false;};
+   },[library]);
    if(!library)return null;
    const format=name=>name?.toLowerCase().split('.').pop();
    async function measure(signal){
@@ -267,6 +276,38 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      });
      return {schema:1,source_sha256:preview.source.source_sha256,page_count:pageCount,anchors:parsed,relations:rules,forbidden_text:residual.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
    }
+   async function loadSavedPolicy(signal){
+     const selected=templates.find(item=>item.id===selectedTemplateId);
+     if(!selected)throw Error('请先选择已注册的 DOCX/PDF 模板');
+     const data=await api({action:'layout-policy-get',library,id:selected.id,expectedVersion:selected.version},signal);
+     signal.throwIfAborted();
+     if(data.policy){
+       setAnchors(data.policy.anchors.filter(a=>a.fixed).map(a=>a.text).join('\\n'));
+       setFlowAnchors(data.policy.anchors.filter(a=>!a.fixed).map(a=>a.text).join('\\n'));
+       setTolerance(String(data.policy.anchors.find(a=>a.fixed)?.tolerance_pt??2));
+       setPageCount(data.policy.page_count);
+       setRelations(data.policy.relations.map(r=>[r.above,r.below,r.min_gap_pt].join(',')).join('\\n'));
+       setResidual(data.policy.forbidden_text.join('\\n'));
+     }else{
+       setAnchors('');setFlowAnchors('');setTolerance('2');setPageCount('same');setRelations('');setResidual('');
+     }
+     setPolicyInfo({revision:data.revision,savedAt:data.savedAt,hasPolicy:!!data.policy});
+     setResult(null);
+     status(data.policy?'已读取模板已审核规则（修订 '+data.revision+'）。':'该模板尚未保存版式规则，可在测量原稿后审核并保存。');
+   }
+   async function savePolicy(signal){
+     const selected=templates.find(item=>item.id===selectedTemplateId);
+     if(!selected)throw Error('请先选择已注册的 DOCX/PDF 模板');
+     const policy=makePolicy();
+     if(selected.sha256!==preview.source.source_sha256)throw Error('原稿 SHA256 与所选模板不一致；请上传该模板的原始文件');
+     if(selected.format!==format(sourceFile.name))throw Error('所选模板格式与原稿格式不一致');
+     if(!globalThis.confirm('确认将当前版式规则保存到模板「'+selected.name+'」的第 '+selected.version+' 版？保存后智能体将默认使用该规则。'))return;
+     const saved=await api({action:'layout-policy-save',library,id:selected.id,expectedVersion:selected.version,policy,confirm:true},signal);
+     signal.throwIfAborted();
+     setPolicyInfo({revision:saved.layoutPolicyRevision,savedAt:saved.layoutPolicySavedAt,hasPolicy:true});
+     setTemplates(old=>old.map(item=>item.id===selected.id?{...item,layoutPolicyConfigured:true,layoutPolicyRevision:saved.layoutPolicyRevision,layoutPolicySavedAt:saved.layoutPolicySavedAt}:item));
+     status('版式规则已保存到模板版本 '+saved.version+'，修订 '+saved.layoutPolicyRevision+'。模板内容未改变。');
+   }
    async function verify(signal){
      const policy=makePolicy();
      if(!globalThis.confirm('确认按固定/流动锚点、页数、相对位置和残留规则验证？验证不会修改文档。'))return;
@@ -277,7 +318,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    const sourceLines=preview?.source.pages.flatMap(p=>p.lines.map(l=>l.text)).filter((x,i,a)=>x&&x.length<=500&&a.indexOf(x)===i).slice(0,40)??[];
    return h('section',{className:'tc-card','aria-label':'M3 版式验证','data-layout-verify':''},
      h('h4',null,'M3 版式验证与差异检查'),
-     h('p',{className:'tc-muted'},'选择原始 PDF/DOCX 与生成 PDF/DOCX。DOCX 测量需要管理员配置 LibreOffice；PDF 需要 Poppler。验证只读，不自动修正文档。'),
+     h('p',{className:'tc-muted'},'管理员可将审核后的版式规则保存到已注册模板版本；智能体验证时会自动读取。DOCX 测量需要 LibreOffice，PDF 需要 Poppler。验证只读，不自动修正文档。'),
+     label('保存规则所属模板',h('select',{value:selectedTemplateId,onChange:e=>{setSelectedTemplateId(e.target.value);setPolicyInfo(null);},disabled:busy,style:inputStyle},
+       h('option',{value:''},'选择已注册 DOCX/PDF 模板'),...templates.map(item=>h('option',{key:item.id,value:item.id},item.category+' / '+item.name+' · v'+item.version+(item.layoutPolicyConfigured?' · 已有规则':''))))),
+     button('读取该模板已保存规则',()=>run(loadSavedPolicy),busy||!selectedTemplateId),
+     policyInfo?h('p',{className:'tc-muted'},policyInfo.hasPolicy?'已保存规则修订：'+policyInfo.revision+' · '+(policyInfo.savedAt??''):'当前模板尚无已保存规则'):null,
+     templates.length===0?h('p',{className:'tc-muted'},'当前模板库暂无已注册的 DOCX/PDF 模板；可先在模板管理中发布模板。'):null,
      label('原始文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setSourceFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
      label('生成文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setOutputFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
      button('测量并读取版式证据',()=>run(measure),busy||!sourceFile||!outputFile),
@@ -296,6 +342,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        label('页数规则',h('select',{value:pageCount,onChange:e=>setPageCount(e.target.value),disabled:busy,style:inputStyle},h('option',{value:'same'},'要求页数一致'),h('option',{value:'allow_change'},'允许页数变化'))),
        label('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',h('textarea',{value:relations,onChange:e=>setRelations(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'anchor_1,flow_1,0'})),
        label('禁止残留文本（每行一条，生成稿中出现即失败）',h('textarea',{value:residual,onChange:e=>setResidual(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'旧项目名称\\n旧文号'})),
+       button('保存为模板版式规则',()=>run(savePolicy),busy||!selectedTemplateId||!anchors.trim()),
        button('执行只读版式验证',()=>run(verify),busy||!anchors.trim())):null,
      result?h('div',{'data-layout-result':''},
        h('strong',null,'验证结果：'+({pass:'通过',fail:'失败',not_verified:'无法验证'}[result.status]??result.status)),
