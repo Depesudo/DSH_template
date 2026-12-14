@@ -1,5 +1,6 @@
 """M3 local, bounded PDF evidence for PDF or DOCX page geometry."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ import xml.etree.ElementTree as ET
 MAX_INPUT=10*1024*1024
 MAX_PDF=25*1024*1024
 MAX_JSON=10*1024*1024
+MAX_PREVIEW_PNG=2*1024*1024
 module=runpy.run_path(str(pathlib.Path(__file__).with_name("pdf_skeleton.py")))
 extract_pdf=module["extract_pdf"]
 
@@ -88,7 +90,7 @@ def version_of(exe,pattern,cwd,flags=("-v",)):
         raise ValueError("Unexpected renderer identity")
     return rows[0][:200]
 
-def render_input(data,name,work,soffice,pdftotext,pdffonts):
+def render_input(data,name,work,soffice,pdftotext,pdffonts,pdftocairo=None):
     ext=pathlib.Path(name).suffix.lower()
     if ext not in (".pdf",".docx"):
         raise ValueError("Only PDF and DOCX are supported for measured verification")
@@ -124,6 +126,28 @@ def render_input(data,name,work,soffice,pdftotext,pdffonts):
     report["renderer"]=renderer
     report["parser_signature"]=renderer+" | "+report["parser"]
     report["status"]="text_layer_preview" if report["status"]=="text_layer_preview" else "no_text_layer"
+    if pdftocairo:
+        try:
+            cairo=pathlib.Path(pdftocairo)
+            if not cairo.is_absolute() or not cairo.is_file():
+                raise ValueError("Invalid pdftocairo executable")
+            cairo=cairo.resolve(strict=True)
+            cairo_version=version_of(cairo,r"pdftocairo version",work)
+            prefix=pathlib.Path(work)/"first-page-preview"
+            command([str(cairo),"-png","-f","1","-l","1","-singlefile","-scale-to","1200",str(pdf),str(prefix)],work,timeout=20,limit=65536)
+            image=prefix.with_suffix(".png")
+            if image.is_file() and 8<=image.stat().st_size<=MAX_PREVIEW_PNG:
+                png=image.read_bytes()
+                if png.startswith(b"\x89PNG\r\n\x1a\n"):
+                    report["visual_preview_png_base64"]=base64.b64encode(png).decode("ascii")
+                    report["visual_preview_status"]="available"
+                    report["visual_preview_renderer"]=cairo_version
+                else:
+                    report["visual_preview_status"]="unavailable"
+            else:
+                report["visual_preview_status"]="omitted_size_limit"
+        except Exception:
+            report["visual_preview_status"]="unavailable"
     return report
 
 def main():
@@ -135,6 +159,7 @@ def main():
     p.add_argument("--soffice")
     p.add_argument("--pdftotext",required=True)
     p.add_argument("--pdffonts")
+    p.add_argument("--pdftocairo")
     p.add_argument("--result",required=True)
     a=p.parse_args()
     text=pathlib.Path(a.pdftotext)
@@ -152,8 +177,13 @@ def main():
         roots=[]
         for label in ("source","output"):
             root=pathlib.Path(work)/label;root.mkdir();roots.append(root)
-        source=render_input(src,a.source_name,roots[0],a.soffice,text,fonts)
-        output=render_input(out,a.output_name,roots[1],a.soffice,text,fonts)
+        cairo=None
+        if a.pdftocairo:
+            cairo=pathlib.Path(a.pdftocairo)
+            if not cairo.is_absolute() or not cairo.is_file():raise ValueError("Invalid pdftocairo executable")
+            cairo=str(cairo.resolve(strict=True))
+        source=render_input(src,a.source_name,roots[0],a.soffice,text,fonts,cairo)
+        output=render_input(out,a.output_name,roots[1],a.soffice,text,fonts,cairo)
         result={"schema":1,"source":source,"output":output,"limitations":[
             "Measured evidence is Poppler text-layer geometry, not pixel-level visual comparison.",
             "DOCX measurements depend on the configured LibreOffice version and installed fonts.",

@@ -279,6 +279,11 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      preview?h('div',null,
        h('p',{className:'tc-muted'},'解析器：'+preview.source.parser_signature),
        h('p',{className:'tc-muted'},'原稿 '+preview.source.pages.length+' 页；生成稿 '+preview.output.pages.length+' 页。字体、图形、剪裁及实际 Office/WPS 视觉仍需人工复核。'),
+       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}},
+         preview.source.visual_preview_png_base64?h('figure',{style:{margin:0,minWidth:0}},h('figcaption',{className:'tc-muted'},'原稿 · 第1页'),h('img',{src:'data:image/png;base64,'+preview.source.visual_preview_png_base64,alt:'原稿第一页预览',style:{width:'100%',maxHeight:460,objectFit:'contain',background:'#fff',border:'1px solid var(--tc-line)',borderRadius:8}})):h('p',{className:'tc-muted'},'原稿第一页预览不可用'),
+         preview.output.visual_preview_png_base64?h('figure',{style:{margin:0,minWidth:0}},h('figcaption',{className:'tc-muted'},'生成稿 · 第1页'),h('img',{src:'data:image/png;base64,'+preview.output.visual_preview_png_base64,alt:'生成稿第一页预览',style:{width:'100%',maxHeight:460,objectFit:'contain',background:'#fff',border:'1px solid var(--tc-line)',borderRadius:8}})):h('p',{className:'tc-muted'},'生成稿第一页预览不可用')),
+       h('p',{className:'tc-muted'},'可选第一页栅格预览仅辅助人工并排查看，不计算像素差异，也不构成视觉验收。'),
+
        h('details',null,h('summary',null,'可选原稿文本锚点（最多展示40条）'),...sourceLines.map((line,i)=>button('添加锚点：'+line.slice(0,42),()=>setAnchors(old=>old.split(/\r?\n/).includes(line)?old:(old?old+'\n':'')+line),busy,{key:'anchor-line-'+i}))),
        label('固定锚点（每行一条，文本必须在原稿中唯一出现）',h('textarea',{value:anchors,onChange:e=>setAnchors(e.target.value),disabled:busy,rows:4,style:inputStyle,placeholder:'例如：振华研究院\\n文件编号：2026-001'})),
        label('固定锚点坐标容差（pt，应用于全部锚点）',h('input',{type:'number',min:0,max:72,step:0.25,value:tolerance,onChange:e=>setTolerance(e.target.value),disabled:busy,style:inputStyle})),

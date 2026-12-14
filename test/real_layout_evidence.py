@@ -33,8 +33,10 @@ with tempfile.TemporaryDirectory() as d:
     root=pathlib.Path(d);a=root/"source.pdf";b=root/"output.pdf"
     raw=pdf(["Agency","Document 001"]);a.write_bytes(raw);b.write_bytes(pdf(["Agency","Document 001"]))
     (root/"a").mkdir();(root/"b").mkdir()
-    e1=render(raw,"source.pdf",root/"a",None,sys.argv[1],None)
-    e2=render(b.read_bytes(),"output.pdf",root/"b",None,sys.argv[1],None)
+    e1=render(raw,"source.pdf",root/"a",None,sys.argv[1],None,sys.argv[3])
+    e2=render(b.read_bytes(),"output.pdf",root/"b",None,sys.argv[1],None,sys.argv[3])
+    assert e1["visual_preview_status"]=="available" and e2["visual_preview_status"]=="available"
+    assert __import__("base64").b64decode(e1["visual_preview_png_base64"]).startswith(bytes([137,80,78,71,13,10,26,10]))
     assert e1["source_sha256"]==hashlib.sha256(raw).hexdigest()
     assert e1["pages"][0]["lines"][0]["text"]=="Agency"
     assert e1["parser_signature"]==e2["parser_signature"]
@@ -45,8 +47,9 @@ with tempfile.TemporaryDirectory() as d:
         doc=Document();p=doc.add_paragraph(body);p.style="Heading 1";p.paragraph_format.space_after=Pt(18);doc.add_paragraph("Body");doc.save(path)
     office=sys.argv[2]
     (root/"c").mkdir();(root/"d").mkdir()
-    d1=render(source.read_bytes(),"source.docx",root/"c",office,sys.argv[1],None)
-    d2=render(generated.read_bytes(),"generated.docx",root/"d",office,sys.argv[1],None)
+    d1=render(source.read_bytes(),"source.docx",root/"c",office,sys.argv[1],None,sys.argv[3])
+    d2=render(generated.read_bytes(),"generated.docx",root/"d",office,sys.argv[1],None,sys.argv[3])
+    assert d1["visual_preview_status"]=="available" and d2["visual_preview_status"]=="available"
     assert d1["source_sha256"]==hashlib.sha256(source.read_bytes()).hexdigest()
     assert d1["renderer"].startswith("LibreOffice ")
     assert d1["parser_signature"]==d2["parser_signature"]

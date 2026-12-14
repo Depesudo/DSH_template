@@ -18,7 +18,7 @@ const esbuild=req('esbuild'),{chromium}=req('playwright');
 const dir=await mkdtemp(join(tmpdir(),'template-ui-'));
 let browser,server;
 try{
-  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:'',pdfTextPath:process.env.M2_PDFTEXT??'',pdfFontsPath:process.env.M2_PDFFONTS??'',sofficePath:process.env.M3_SOFFICE??''};
+  const config={templateDir:join(dir,'templates'),outputDir:join(dir,'output'),pythonPath:'',pdfTextPath:process.env.M2_PDFTEXT??'',pdfFontsPath:process.env.M2_PDFFONTS??'',sofficePath:process.env.M3_SOFFICE??'',pdfCairoPath:process.env.M3_PDFCAIRO??''};
   const handler=createManagementHandler(config);
   const client=await readFile(new URL('../client.js',import.meta.url),'utf8');
   const fixture=[
@@ -381,6 +381,8 @@ try{
   await m3Panel.locator('input[type=file]').nth(1).setInputFiles({name:'output.pdf',mimeType:'application/pdf',buffer:m3Output});
   await m3Panel.getByRole('button',{name:'测量并读取版式证据',exact:true}).click();
   await m3Panel.getByText(/原稿 1 页；生成稿 1 页/).waitFor({timeout:30000});
+  assert.equal(await m3Panel.locator('img[alt="原稿第一页预览"]').count(),1);
+  assert.equal(await m3Panel.locator('img[alt="生成稿第一页预览"]').count(),1);
   await m3Panel.getByLabel('固定锚点（每行一条，文本必须在原稿中唯一出现）',{exact:true}).fill('Fixed heading');
   await m3Panel.getByLabel('禁止残留文本（每行一条，生成稿中出现即失败）',{exact:true}).fill('Old report');
   await m3Panel.getByLabel('固定锚点坐标容差（pt，应用于全部锚点）',{exact:true}).fill('3.5');

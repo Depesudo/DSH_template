@@ -143,7 +143,7 @@ export function createManagementHandler(config){
           const sourceName=validateText(b.sourceName,180,true),outputName=validateText(b.outputName,180,true);
           const sourceData=fileBytes(b.sourceData),outputData=fileBytes(b.outputData);
           if(sourceData.length>10*1024*1024||outputData.length>10*1024*1024)throw Error('版式验证文件各不得超过10MiB');
-          const result=await layoutEvidence(config,sourceData,sourceName,outputData,outputName,verifying?b.policy:undefined);
+          const result=await layoutEvidence(config,sourceData,sourceName,outputData,outputName,verifying?b.policy:undefined,{includeVisual:true});
           request.signal.throwIfAborted();
           return json(result);
         }

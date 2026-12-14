@@ -19,12 +19,13 @@ async function approved(config,key,required=true){
  if(!(await stat(path)).isFile())throw Error(key+' 不可用');
  return path;
 }
-export async function layoutEvidence(config,source,sourceName,output,outputName,policy){
+export async function layoutEvidence(config,source,sourceName,output,outputName,policy,options={}){
  if(!Buffer.isBuffer(source)||!Buffer.isBuffer(output)||!source.length||!output.length||source.length>MAX||output.length>MAX)throw Error('版式验证文件须各不超过10MiB');
  const sourceExt=String(sourceName).toLowerCase().split('.').pop(),outputExt=String(outputName).toLowerCase().split('.').pop();
  if(!['pdf','docx'].includes(sourceExt)||sourceExt!==outputExt)throw Error('请选择格式相同的 PDF 或 DOCX 文件');
  const text=await approved(config,'pdfTextPath'),fonts=await approved(config,'pdfFontsPath',false);
  const soffice=sourceExt==='docx'?await approved(config,'sofficePath'):null;
+ const cairo=options.includeVisual?await approved(config,'pdfCairoPath',false):null;
  const python=await resolvePython(config);if(!python.ready)throw Error('本地 Python 不可用：'+python.reason);
  const work=await mkdtemp(join(tmpdir(),'dsh-layout-verify-'));
  try{
@@ -33,6 +34,7 @@ export async function layoutEvidence(config,source,sourceName,output,outputName,
   const args=['-I','-B',script,'--source',sourcePath,'--source-name',sourceName,'--output',outputPath,'--output-name',outputName,'--pdftotext',text,'--result',resultPath];
   if(soffice)args.push('--soffice',soffice);
   if(fonts)args.push('--pdffonts',fonts);
+  if(cairo)args.push('--pdftocairo',cairo);
   await exec(python.executable,args,{cwd:work,timeout:120000,maxBuffer:65536,windowsHide:true});
   const size=(await stat(resultPath)).size;if(!size||size>MAX_JSON)throw Error('版式证据输出超限');
   const evidence=JSON.parse((await readFile(resultPath,'utf8')));
