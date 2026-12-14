@@ -3,6 +3,7 @@ import io
 import pathlib
 import runpy
 import zipfile
+import xml.etree.ElementTree as ET
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
@@ -45,4 +46,36 @@ for bad in [
  try:apply(source,bad)
  except ValueError:pass
  else:raise AssertionError("Invalid correction policy must be rejected")
+
+# A valid default-namespace DOCX is also supported: newly created w:* nodes
+# must declare their prefix instead of emitting an unbound QName.
+with zipfile.ZipFile(io.BytesIO(source)) as z:
+ parts={name:z.read(name) for name in z.namelist()}
+xml=parts["word/document.xml"]
+xml=xml.replace(b'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',b'xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main"').replace(b'w:',b'')
+parts["word/document.xml"]=xml
+default_ns=io.BytesIO()
+with zipfile.ZipFile(default_ns,"w",zipfile.ZIP_DEFLATED) as z:
+ for name,data in parts.items():z.writestr(name,data)
+default_source=default_ns.getvalue()
+default_preview=preview(default_source)
+default_policy={"schema":1,"source_sha256":default_preview["source_sha256"],"corrections":[
+ {"paragraph":1,"text_sha256":default_preview["paragraphs"][0]["text_sha256"],"alignment":"center"}]}
+default_output,_=apply(default_source,default_policy)
+with zipfile.ZipFile(io.BytesIO(default_output)) as z:
+ root=ET.fromstring(z.read("word/document.xml"))
+ assert root.find(".//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}pPr/{http://schemas.openxmlformats.org/wordprocessingml/2006/main}jc").attrib["{http://schemas.openxmlformats.org/wordprocessingml/2006/main}val"]=="center"
+
+# Relationship metadata with DTD/entity declarations is rejected before parsing.
+with zipfile.ZipFile(io.BytesIO(source)) as z:
+ parts={name:z.read(name) for name in z.namelist()}
+rel_name="word/_rels/document.xml.rels"
+parts[rel_name]=b'<!DOCTYPE Relationships [<!ENTITY x "unsafe">]><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'
+bad_rel=io.BytesIO()
+with zipfile.ZipFile(bad_rel,"w",zipfile.ZIP_DEFLATED) as z:
+ for name,data in parts.items():z.writestr(name,data)
+try:preview(bad_rel.getvalue())
+except ValueError as ex:assert "declarations" in str(ex)
+else:raise AssertionError("DTD in relationships must be rejected")
+
 print("M3 controlled correction: source-bound paragraph formatting only; text and protected OOXML parts unchanged")

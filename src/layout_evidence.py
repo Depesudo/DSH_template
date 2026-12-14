@@ -52,7 +52,7 @@ def inspect_docx(data):
                 if info.file_size>1024*1024 or rel_size>4*1024*1024:
                     raise ValueError("DOCX relationship metadata exceeds limit")
                 relationship_xml=z.read(name)
-                if re.search(br"<!\\s*(DOCTYPE|ENTITY)",relationship_xml,re.I):
+                if re.search(br"<!\s*(DOCTYPE|ENTITY)",relationship_xml,re.I):
                     raise ValueError("DOCX relationship XML declarations are forbidden")
                 root=ET.fromstring(relationship_xml)
                 for rel in root:

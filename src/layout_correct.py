@@ -116,6 +116,8 @@ def apply(data,policy):
     doc,paragraphs=parse_doc(data)
     root_name=doc.documentElement.tagName
     prefix=root_name.split(":",1)[0] if ":" in root_name else "w"
+    if ":" not in root_name and not doc.documentElement.hasAttribute("xmlns:w"):
+        doc.documentElement.setAttribute("xmlns:w",W)
     seen=set()
     applied=[]
     allowed={"paragraph","text_sha256","alignment","space_before_pt","space_after_pt","left_indent_pt","right_indent_pt"}
