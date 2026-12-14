@@ -349,7 +349,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          h('strong',null,'段落 '+p.paragraph),
          h('p',null,p.text||'（空段落）'),
          h('small',null,p.text_sha256)))),
-       label('段落编号',h('select',{value:selectedParagraph,onChange:e=>setSelectedParagraph(e.target.value),disabled:busy,style:inputStyle},...preview.paragraphs.map(p=>h('option',{key:p.paragraph,value:String(p.paragraph)},'段落 '+p.paragraph+' · '+(p.text||'（空段落）').slice(0,36)))),
+       label('段落编号',h('select',{value:selectedParagraph,onChange:e=>setSelectedParagraph(e.target.value),disabled:busy,style:inputStyle},...preview.paragraphs.map(p=>h('option',{key:p.paragraph,value:String(p.paragraph)},'段落 '+p.paragraph+' · '+(p.text||'（空段落）').slice(0,36))))),
        label('段落对齐',h('select',{value:alignment,onChange:e=>setAlignment(e.target.value),disabled:busy,style:inputStyle},h('option',{value:''},'保持不变'),h('option',{value:'left'},'左对齐'),h('option',{value:'center'},'居中'),h('option',{value:'right'},'右对齐'),h('option',{value:'both'},'两端对齐'))),
        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:8}},
          label('段前间距（pt）',h('input',{type:'number',min:0,max:72,step:0.25,value:spaceBefore,onChange:e=>setSpaceBefore(e.target.value),disabled:busy,style:inputStyle})),
