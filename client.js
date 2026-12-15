@@ -240,7 +240,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    async function refresh(signal){
      const [c,f]=await Promise.all([api({action:'batch-candidates'},signal),api({action:'family-list',library},signal)]);
      signal.throwIfAborted();
-     setTemplates((c.items??[]).filter(x=>x.registered&&['docx','md','txt'].includes(x.format)));
+     setTemplates((c.items??[]).filter(x=>['docx','md','txt'].includes(x.format)));
      setFamilies(f.families??[]);
      status('已读取参考模板与已保存模板族。');
    }
