@@ -1,10 +1,10 @@
 # 企业模板中心使用手册
 
-适用于 0.4.0-alpha.1（增加已审核 Word 成稿派生、版式声明和字体探测；安装机制不变）。插件首页仅保留快速指南；此手册提供详细步骤、参数与限制。以下带旧版本号的回退示例用于历史包，不是本版下载文件名。
+适用于 0.4.0-alpha.3（包含 M1 Word 成稿派生、M2 PDF 正文骨架，以及 M3 版式实测、规则持久化和受控 DOCX 修正）。插件首页仅保留快速指南；此手册提供详细步骤、参数与限制。以下带旧版本号的回退示例用于历史包，不是本版下载文件名。
 
 - [安装与升级](#1-安装与升级) · [运行配置和健康检查](#2-运行配置和健康检查)
 - [模板管理](#3-模板管理) · [批量新增](#4-批量新增) · [批量替换](#5-批量替换)
-- [使用通用 Skill 生成文档](#6-使用通用-skill-生成文档) · [常见问题](#7-常见问题)
+- [使用通用 Skill 生成文档](#6-使用通用-skill-生成文档) · [M3 版式验证](#8-m3-版式验证) · [常见问题](#7-常见问题)
 - 高级操作见后文的分类浏览、智能模板审核、Word/Excel、PPT/PDF 与质量报告章节。
 
 ## 1. 安装与升级
@@ -45,7 +45,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.4.0-alpha.1-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.4.0-alpha.3-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
@@ -194,7 +194,7 @@ AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只
 可选视觉对照：管理员使用经批准的 LibreOffice/Poppler（独立安装）执行 `node tools/visual-review.mjs /absolute/source.docx /absolute/output.docx /absolute/review-parent /absolute/soffice /absolute/pdftoppm /absolute/pdfinfo 5`。PDF 时 soffice 参数可用 `-`；两份文档类型一致。独立临时 Office profile、只读源件、预览前1–20页，保存原始与生成页 PNG 及 visual-review.json，报告页数/尺寸变化及文件哈希，始终标记 manual_review_required。需在实际 WPS/Office 核对页面、字体、分页、表格/图表和公式显示。OCR 与视觉工具只使用可信源件及批准的本地程序，不自动安装或联网。
 
 
-## 原文档派生与版式（0.4.0-alpha.1）
+## 原文档派生与版式（M1，0.4.0-alpha.3）
 
 适合已有完整报告、申请书等 DOCX 底稿，不必先添加占位符。单份导入/编辑后点击「解析模板」，展开「原文档派生与版式」→「查看版式及字体」，对照原文档识别固定区域与业务正文。默认没有选中的可编辑区域；逐项勾选要改写的纯文本段落，填写区域名称及要求，再确认发布。每个选中区域都必须显式提供替换内容，未选中区域保留原文，因此管理员必须识别所有变化的业务内容，包括旧姓名、日期、编号、结论等。原文预览最长240字，过长时必须打开原件核对。
 
@@ -210,4 +210,15 @@ AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只
 
 styleProfile.schema=1 提供节尺寸、页边距（pt）、段落/字符原始属性、有限继承估计、段落边框和表格宽度等；最多80个段落、24个表格、32个节、每段8个 run、64KiB。未知值不推断成真实页面坐标，coordinates 为 not_measured。主题字体脚本回退、样式 toggle、表格条件样式等未完全求值。字体探测采用 Linux fontconfig 或 Windows GDI 系统清单，60秒缓存；requiredFonts.installed true/false/null 分别表示清单匹配、未匹配、探测未知，不证明实际渲染器的字体选择或字形覆盖。缺字体发 font_not_detected，未知/未完整解析发 font_inventory_incomplete；不自动安装、替换或分发字体。实际排版及分页需在企业 Office/WPS 确认。
 
-生成器只改 word/document.xml 中批准文本节点，并独立读回核对所有其他 XML 标记及非目标归档部件。质量报告标记 structural_pass / protected_markup_preserved，不是视觉通过；每次提醒核对未映射旧内容，同值替换另告警。只允许实际支持的模式，copy-only 文件不得由智能体凭空仿造后宣称原模板生成。静态 PDF 正文/版式骨架、实际几何测量、模板族与自动修正属于后续阶段。
+生成器只改 word/document.xml 中批准文本节点，并独立读回核对所有其他 XML 标记及非目标归档部件。质量报告标记 structural_pass / protected_markup_preserved，不是视觉通过；每次提醒核对未映射旧内容，同值替换另告警。只允许实际支持的模式，copy-only 文件不得由智能体凭空仿造后宣称原模板生成。M2 已支持 PDF 正文提取及待审核的可编辑 Word 骨架；M3 的文本几何验证与管理员受控 DOCX 段落格式修正见下文。复杂图形、表格视觉、字体度量和完整 Office/WPS 页面一致性仍须人工复核。
+
+
+## 8. M3 版式验证
+
+M3 版式验证仅适用于已注册的 DOCX/PDF 模板。管理员先在插件详情页打开「M3 版式验证与差异检查」，从「保存规则所属模板」选择模板，上传与该模板文件内容完全一致的原稿及生成稿，点击「测量并读取版式证据」。原稿 SHA256 必须与模板当前版本一致。
+
+管理员按原稿审核固定锚点、流动内容锚点、页数、相对间距及禁止残留文本；核对第一页并排预览（如已配置 pdftocairo）后，点击「保存为模板版式规则」并确认。规则保存到所选模板版本，带独立修订号和保存时间。之后可点击「读取该模板已保存规则」查看或复用。模板文件内容变化后，旧规则不会自动迁移，须重新测量审核；元数据更新且文件摘要不变时规则保留。
+
+智能体使用时先调用 template_detail 读取当前模板的 id、sha256、version 及 layoutPolicy，再调用 template_generate。随后调用 template_verify，只需传入同一模板的 id、sha256、version 和生成结果的绝对 outputPath；工具会自动读取该模板版本已保存的规则，并检查同一输出任务目录中的 quality-report.json 是否与模板版本、源摘要和输出文件 SHA256 匹配。不要让智能体自行编造锚点或容差。
+
+验证结果 pass 仅表示已配置的文本层规则通过，不代表视觉或业务验收。最终仍需在企业实际 Office/WPS 和 PDF 阅读器中检查分页、字体、图形、表格、裁切和遮挡。完整操作及限制见 [M3 版式验证指南](m3-layout-verification.md)。

@@ -1,4 +1,6 @@
-# 更新与全自包含离线部署（0.1.0-alpha.15.10）
+# 历史版本更新与离线部署说明（alpha.15.x）
+
+> 本文件保留 alpha.15.x 及早期候选版本的历史安装记录，不作为 0.4.0-alpha.3 的构建命令依据。当前源码构建、三种离线套件和 CI 产物说明请使用 [docs/build-offline.md](build-offline.md)；目标设备安装步骤请使用 [docs/user-guide.md](user-guide.md)。
 
 ## alpha.14 统一兼容矩阵（开发候选）
 

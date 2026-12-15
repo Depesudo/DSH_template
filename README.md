@@ -51,4 +51,4 @@
 
 兼容 Harness：0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。
 
-详细操作见 [使用手册](docs/user-guide.md)；M3 见 [版式验证指南](docs/m3-layout-verification.md)。
+详细操作见 [使用手册](docs/user-guide.md)；M3 见 [版式验证指南](docs/m3-layout-verification.md)。源码构建离线套件的流程见 [离线构建说明](docs/build-offline.md)。
