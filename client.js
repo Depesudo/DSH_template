@@ -289,7 +289,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      h('div',{style:{borderTop:'1px solid var(--tc-line)',marginTop:12,paddingTop:12}},
        h('h4',null,editing?'更新模板族':'新建模板族'),
        label('模板族名称',field(name,setName,{disabled:busy,maxLength:80,placeholder:'例如：公司行政公文'})),
-       label('用途说明',h('textarea',{value:description,onChange:e=>setDescription(e.target.value),disabled:busy,maxLength:500,rows:2,style:inputStyle})),
+       label('模板族用途说明',h('textarea',{value:description,onChange:e=>setDescription(e.target.value),disabled:busy,maxLength:500,rows:2,style:inputStyle})),
        label('检查预设',h('select',{value:preset,onChange:e=>{setPreset(e.target.value);setAnalysis(null);},disabled:busy,style:inputStyle},
          h('option',{value:'gongwen'},'公文（仅检查提示）'),h('option',{value:'technical_report'},'技术报告（仅检查提示）'),h('option',{value:'custom'},'自定义'))),
        h('p',{className:'tc-muted'},'预设不代表国家标准、法律要求或行业强制条款。首阶段支持 DOCX、MD、TXT；PDF 请先经 M2 生成并审核为 DOCX。'),

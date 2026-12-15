@@ -134,7 +134,8 @@ export async function getTemplateFamily(source,{id}){
  if(typeof id!=='string'||!familyIdPattern.test(id))throw Error('模板族标识无效');
  const state=await readState(await stateDir(source)),family=state.families.find(x=>x.id===id);
  if(!family)throw Error('模板族不存在');
- return {...family,sourceStatus:await freshness(source,family)};
+ const sourceStatus=await freshness(source,family);
+ return {...family,sourceStatus,stale:sourceStatus.some(s=>s.stale)};
 }
 export async function saveTemplateFamily(config,source,args){
  const {id,name,description='',preset='custom',members,analysisId,sections,exceptions=[],expectedRevision,confirm}=args;
