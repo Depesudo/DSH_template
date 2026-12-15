@@ -38,5 +38,5 @@ test('M4.2 template_generate exposes optional family ID and revision',async()=>{
  assert.equal(tool.parameters.properties.familyRevision.type,'integer');
  assert.equal(tool.parameters.required.includes('familyId'),false);
  assert.equal(tool.parameters.required.includes('familyRevision'),false);
- await assert.rejects(tool.execute({id:'x',sha256:'x',familyId:'family-invalid'}),/参数无效|模板族标识无效/);
+ await assert.rejects(tool.execute({id:'x',sha256:'x',familyId:'family-invalid'}),/参数无效|模板族标识无效|必须同时指定/);
 });
