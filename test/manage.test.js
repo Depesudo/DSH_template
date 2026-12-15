@@ -250,7 +250,7 @@ test('M3 management persists and reads administrator-reviewed layout rules with 
   anchors:[{id:'heading',text:'Agency heading',tolerance_pt:2,fixed:true}],
   relations:[],forbidden_text:[]};
  assert.match((await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,policy},400)).error,/确认/);
- const saved=await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,policy,confirm:true});
+ const saved=await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,expectedRevision:0,policy,confirm:true});
  assert.deepEqual(saved.layoutPolicy,policy);assert.equal(saved.layoutPolicyRevision,1);
  const read=await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:1});
  assert.deepEqual(read.policy,policy);assert.equal(read.revision,1);
@@ -264,8 +264,8 @@ test('M3 management persists and reads administrator-reviewed layout rules with 
 
 test('M4 owner management endpoints analyze, save and read approved template families',async t=>{
  const {config,call}=await fixture(t),initial=await call({action:'list'}),library=initial.library;
- const first=await publish(config.templateDir,{meta:{name:'office-a.md',category:'行政'},bytes:Buffer.from('# 一、项目概况\\n\\n项目背景\\n')});
- const second=await publish(config.templateDir,{meta:{name:'office-b.md',category:'研发'},bytes:Buffer.from('# 二、项目概况\\n\\n项目背景\\n')});
+ const first=await publish(config.templateDir,{meta:{name:'office-a.md',category:'行政'},bytes:Buffer.from('# 一、项目概况\n\n项目背景\n')});
+ const second=await publish(config.templateDir,{meta:{name:'office-b.md',category:'研发'},bytes:Buffer.from('# 二、项目概况\n\n项目背景\n')});
  const members=[first,second].map(x=>({id:x.id,version:x.version,sha256:x.sha256}));
  const analysis=await call({action:'family-analyze',library,members,preset:'gongwen'});
  const candidate=analysis.candidates.find(x=>x.kind==='section'&&x.label==='项目概况');

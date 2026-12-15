@@ -285,7 +285,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        h('strong',null,item.name+' · 修订 '+item.revision),
        h('p',{className:'tc-meta'},'来源 '+item.sourceCount+' 份 · 结构 '+item.sectionCount+' 项 · 必需 '+item.requiredCount+' 项 · 例外 '+item.exceptionCount+' 项'),
        item.stale?h('p',{className:'tc-muted'},'来源版本已变化，规范已过期。'):null,
-       button('载入并重新审核',()=>run(signal=>load(item,signal)),busy))):h('p',{className:'tc-muted'},'尚无已保存模板族。'),
+       button('载入并重新审核',()=>run(signal=>load(item,signal)),busy)))):h('p',{className:'tc-muted'},'尚无已保存模板族。'),
      h('div',{style:{borderTop:'1px solid var(--tc-line)',marginTop:12,paddingTop:12}},
        h('h4',null,editing?'更新模板族':'新建模板族'),
        label('模板族名称',field(name,setName,{disabled:busy,maxLength:80,placeholder:'例如：公司行政公文'})),
