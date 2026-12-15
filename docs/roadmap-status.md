@@ -2,9 +2,9 @@
 
 ## 最新文档能力状态
 
-- M1、M2、M3 开发侧功能已完成；M3 并发保护最终 CI #222（提交 6669b4b）17/17 全部通过，三个 DSH 版本、Windows/Linux x64、Linux ARM64、真实 Office 互操作及 Chromium 均通过。M4.1 模板族第一阶段 CI #232/#233（提交 ce2d93e）17/17 全部通过，69项单测通过。
-- 三种 CI #222 离线套件已生成并下载回验；当前正式 Release v0.4.0-alpha.3 仍指向旧提交 5961bec，不包含 CI #222 的最终并发保护修复，正式归档待处理。M4.1 alpha.4 的三个离线包已在 CI #232 构建并下载回验；M4.2 alpha.5 包待 CI #235。
-- M4.1 第一阶段已在 feat/0.4.0-alpha.4-m4-template-families 完成并通过 CI #232/#233；M4.2 正在 feat/0.4.0-alpha.5-m4-family-generation 开发：template_generate 可选绑定已审核模板族 ID/修订号，校验固定来源模板，生成质量报告记录必需章节/关键块检查和缺失项。CI #235 正在运行。
+- M1、M2、M3 开发侧功能已完成；M3 并发保护最终 CI #222（提交 6669b4b）17/17 全部通过。M4.1 模板族第一阶段 CI #232/#233（提交 ce2d93e）17/17、69项单测通过；M4.2 alpha.5 CI #236（提交 1e8bbe0）17/17、72项单测通过，最终 compatibility-gate 通过。Windows/Linux x64、Linux ARM64 及三个 DSH 版本真实宿主矩阵全部通过。
+- M3 CI #222 三种离线套件已生成并下载回验；正式 Release v0.4.0-alpha.3 仍指向旧提交 5961bec，正式归档待处理。M4.1 alpha.4 三包在 CI #232 构建并下载回验；M4.2 alpha.5 三包在 CI #236 构建并下载回验，artifact IDs：Windows 16851805729、Linux x64 16849184957、Linux 轻量 16851610325。它们目前是 Actions artifacts，正式 Release/Tag 尚待归档。
+- M4.1 第一阶段已在 feat/0.4.0-alpha.4-m4-template-families 完成并通过 CI #232/#233；M4.2 已在 feat/0.4.0-alpha.5-m4-family-generation 完成开发侧验证并通过 CI #236：template_generate 可选绑定已审核模板族 ID/修订号，校验固定来源模板，生成质量报告记录必需章节/关键块检查、例外和缺失项。
 - 真实 DSH 桌面 GUI、企业断网安装、企业样本及 Office/WPS 实际视觉验收仍需现场执行；CI 不替代现场验收。
 
 
@@ -39,7 +39,7 @@ alpha.15.10：按更正需求撤回 alpha.15.9 插件卸载功能（#84 真实�
 alpha.15.11：alpha.15.10 #85 17/17 成功，用户反馈现场验证可以。本轮只优化集成模板库分类概览及条件分页搜索，不改变安装、注册数据、智能体及批量工作流。新 CI 与现场 UI 待验收。
 
 ## 通用文档版式增强（更新至2026-12-15）
-P1-P4 已完成开发侧 CI；首页精简 alpha.5 CRLF 修复 #95 17/17。M1、M2、M3 开发侧实现完成；M3 并发保护最终 CI #222 17/17 通过。M4.1 模板族第一阶段已在 feat/0.4.0-alpha.4-m4-template-families 完成，CI #232/#233 17/17，69项单测通过。M4.2 在 feat/0.4.0-alpha.5-m4-family-generation 开发：template_generate 可选应用 familyId/familyRevision，检查来源模板版本、必需结构和质量报告；CI #235 运行中。企业真实样本、真实 DSH 桌面 GUI、Office/WPS 视觉验收仍需现场完成；正式 Release v0.4.0-alpha.3 尚未同步到 CI #222 最终源码。路线见 [layout-capability-roadmap.md](layout-capability-roadmap.md)。
+P1-P4 已完成开发侧 CI；M1、M2、M3 开发侧实现完成，M3 并发保护 CI #222 17/17 通过。M4.1 模板族第一阶段 CI #232/#233 17/17、69项单测通过；M4.2 alpha.5 在 feat/0.4.0-alpha.5-m4-family-generation 完成并通过 CI #236（17/17、72项单测、最终 compatibility-gate 全部通过）。真实 Windows/Linux x64/Linux ARM64 与三个 DSH 版本矩阵验证 family generation 和质量报告；三类离线包构建并下载回验。企业真实样本、真实 DSH 桌面 GUI、Office/WPS 视觉验收仍需现场完成；正式 GitHub Release/Tag 仍待归档。路线见 [layout-capability-roadmap.md](layout-capability-roadmap.md)。
 
 ## 文档能力阶段（2026-12-11 用户确认）
 用户授权自主推进 P2-P4。P1 #89 17/17；P2 0.3.0-alpha.2 #90 17/17；P3 0.3.0-alpha.3 #91 与 P4 0.3.0-alpha.4 独立分支按实际 CI 验收。P4 已实现结构质量报告和本地视觉对照，复杂任意文档/业务计算、真实企业样本及现场视觉仍有边界。

@@ -1,11 +1,12 @@
 # 开发进度
 
-## 2026-12-15 | M4.2 模板族生成闭环开发
+## 2026-12-15 | M4.2 模板族生成闭环（CI #236 已通过）
 
-- 从已通过 CI #232 的 M4.1 提交 ce2d93e 创建 feat/0.4.0-alpha.5-m4-family-generation；版本升级为 0.4.0-alpha.5，保留 M1/M2/M3/M4.1。
-- M4.2 开发：template_generate 可选接收 familyId/familyRevision；只允许使用未过期模板族中固定来源 ID/版本/SHA256 的已注册模板；生成质量报告附模板族来源与修订号、必需章节/关键块结构检查、缺失项和来源限定例外。生成前及写入质量报告前重新读取族状态，阻止并发更新后使用旧规范。未传模板族参数时保持旧生成行为。
-- 新增单测及真实 DSH 宿主矩阵验证：结构通过/缺失、例外、非成员模板、错误修订、来源过期、质量报告读回；完整 CI 待运行。
-- M4.2 仅核验现有解析器可识别的标题/段落/表格行，不声称语义正确、视觉一致或业务合规；缺少解析证据时返回 not_verified。企业样本与 Office/WPS 现场验收仍独立。
+- 从已通过 CI #232 的 M4.1 提交 ce2d93e 创建 feat/0.4.0-alpha.5-m4-family-generation；版本 0.4.0-alpha.5，保留 M1/M2/M3/M4.1。
+- M4.2：template_generate 可选接收 familyId/familyRevision；只允许使用未过期模板族中固定来源 ID/版本/SHA256 的注册模板；生成质量报告附模板族来源与修订号、必需章节/关键块结构检查、缺失项和来源限定例外。生成前及质量报告提交前重新检查族状态，阻止并发更新后误用旧规范。未传模板族参数时保持旧生成行为。
+- CI #236（提交 1e8bbe0，17/17 成功，最终 compatibility-gate 通过）；72/72 Node 单测通过。Windows x64、Linux x64、Linux ARM64 的三个真实宿主平台，分别验证 DSH 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3；M4 分析/管理员审核/生成 family_check/修订及成员保护/来源过期检查均通过。Windows/Linux Office 互操作、Chromium 和三类离线包均通过。
+- alpha.5 离线包已上传并下载回验：Windows x64 自包含 artifact 16851805729（SHA256 b20cf78f3e2909a9a766b238731a03344b736417392044a65cd1fc6df31c56a）；Linux x64 自包含 artifact 16849184957（SHA256 69305d170d2d7dc6091458094ac232b85aec1eb22dd04751c28c1c0a23b2a915）；Linux 通用轻量 artifact 16851610325（SHA256 d4e9e695b323a20d882579f0ee847d5bb594100306a1ccef47bfde0d0e9aa3e6）。包为 Actions workflow artifacts，正式 GitHub Release/Tag 尚待归档。
+- M4.2 只核验现有解析器可识别的标题/段落/表格行，不声称语义正确、视觉一致或业务合规；缺少解析证据时返回 not_verified。企业真实样本与 Office/WPS 现场验收仍独立。
 
 
 ## 2026-12-15 | M3 完整验证通过，M4 模板族第一阶段启动
