@@ -1,5 +1,14 @@
 # 开发进度
 
+## 2026-12-15 | M3 并发保护回归修复
+
+- CI #219（提交 c9286a5）17/17 成功；M3 规则版本持久化、真实 PDF/DOCX 测量、Chromium、三种离线包及三种 Harness 版本基线通过。
+- 为防止两个管理员页面覆盖彼此规则，新增 expectedRevision 乐观并发保护。CI #220 暴露一处旧单测 fixture 未传初始修订号；修正后 CI #221 的 Node 测试及三种离线包构建、ARM64 构建、Office 与 Chromium 均通过。
+- CI #221 的真实 DSH 宿主矩阵又发现集成脚本 ci/upstream-host-smoke.mjs 仍按旧 API 保存版式规则，未提交 expectedRevision: 0，导致三个 Harness 版本及 Linux/Windows 实际宿主检查失败；服务端按预期拒绝缺少修订号的请求。现已更新该真实宿主 fixture，需新 CI #222 重新验证完整矩阵。
+- CI #221 的三种构建包仅为 Actions artifacts（Windows x64 自包含、Linux x64 自包含、Linux 通用轻量），由于兼容性门禁失败，不能作为本轮完整通过版本交付；不得更新正式 Release/Tag。
+- M2/M3 功能和企业真实样本、真实桌面安装、Office/WPS 现场视觉验收仍分开记录；本次 API 并发加固尚待 #222 完整验证。
+
+
 ## 2026-12-15 | M2/M3 完成开发侧验证并继续加固
 
 - M2 0.4.0-alpha.2 已发布：静态 PDF 文本层/坐标解析、管理员审核和可编辑 DOCX 骨架；扫描 PDF 自动识别/填充及像素级复刻仍不承诺。
