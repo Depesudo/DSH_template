@@ -43,6 +43,7 @@ async function mutate(source,fn){
 }
 function canonical(value){
  return value.normalize('NFKC').toLocaleLowerCase('zh-CN')
+  .replace(/^\s*#{1,6}\s*/,'')
   .replace(/^\s*(?:(?:第[一二三四五六七八九十百千万0-9]+[章节部分条])|(?:[一二三四五六七八九十]+[、.．])|(?:[（(][一二三四五六七八九十0-9]+[）)]))\s*/,'')
   .replace(/\s+/g,' ').replace(/[，。；：、,.!?！？:;（）()【】\[\]{}<>《》“”"'\u00b7]/g,'').trim();
 }
@@ -81,7 +82,7 @@ export async function analyzeTemplateFamily(config,source,{members,preset='custo
    if(!entry||typeof entry.text!=='string'||!entry.text.trim())continue;
    const kind=entry.kind==='heading'?'section':entry.kind==='table_row'?'key_block':entry.kind==='paragraph'?'paragraph':null;
    if(!kind)continue;
-   const label=entry.text.trim().slice(0,240),normalized=canonical(label);
+   const label=(kind==='section'?entry.text.trim().replace(/^#{1,6}\s*/,''):entry.text.trim()).slice(0,240),normalized=canonical(label);
    if(normalized.length<2)continue;
    const key=(kind==='section'?'sec_':'blk_')+digest(kind+'\0'+normalized).slice(0,20);
    let group=groups.get(key);
