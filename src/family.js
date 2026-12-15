@@ -177,7 +177,8 @@ export async function saveTemplateFamily(config,source,args){
    state.families.push(family);
   }
   if(state.families.some(x=>x.id!==family.id&&x.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()))throw Error('模板族名称已存在');
-  Object.assign(family,{name:name.trim(),description:description.trim(),preset,sources:analysis.sources,
+  Object.assign(family,{name:name.trim(),description:description.trim(),preset,hints:analysis.hints,
+   analysisId:analysis.analysisId,analysisWarnings:analysis.warnings,sources:analysis.sources,
    sections:reviewed,exceptions:reviewedExceptions,revision:family.revision+1,updatedAt:savedAt});
   return family;
  });

@@ -30,6 +30,7 @@ test('M4 aggregates cross-template sections and repeated blocks without conflati
  assert.equal(saved.revision,1);assert.equal(saved.sources.length,2);assert.equal(saved.sections.length,2);
  assert.equal(saved.sections.find(x=>x.candidateKey===section.candidateKey).required,true);
  assert.equal(saved.exceptions[0].reason,'仅部分业务场景适用');
+ assert(saved.hints.some(x=>x.label==='主送机关'&&x.evidence===false));
  const listed=await listTemplateFamilies(templateDir);assert.equal(listed.length,1);assert.equal(listed[0].stale,false);
  const detail=await getTemplateFamily(templateDir,{id:saved.id});assert.equal(detail.sourceStatus.every(x=>!x.stale),true);
  await assert.rejects(saveTemplateFamily(config,templateDir,{id:saved.id,name:saved.name,description:saved.description,preset:'gongwen',

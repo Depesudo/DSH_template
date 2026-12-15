@@ -346,7 +346,7 @@ try{
   // M3: owner-approved layout policy is stored on the exact template version.
   const verifyPolicy={schema:1,source_sha256:derivedItem.sha256,page_count:'same',
     anchors:[{id:'fixed',text:'Fixed',tolerance_pt:2,fixed:true}],relations:[],forbidden_text:[]};
-  const savePolicyArgs={action:'layout-policy-save',library,id:derivedItem.id,expectedVersion:1,policy:verifyPolicy,confirm:true};
+  const savePolicyArgs={action:'layout-policy-save',library,id:derivedItem.id,expectedVersion:1,expectedRevision:0,policy:verifyPolicy,confirm:true};
   await manage(savePolicyArgs,403,{principal:{kind:'test-non-owner'}});
   await manage({...savePolicyArgs,confirm:false},400);
   const savedLayout=await manage(savePolicyArgs);
@@ -362,6 +362,39 @@ try{
   await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:outside},'输出目录');
   await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:2,outputPath:derived.path},'版本');
   console.log('M3 REAL HARNESS '+version+': owner-approved version-bound layout policy, saved-policy template_verify, quality provenance and path/version guards passed.');
+  // M4: aggregate multiple registered references into an administrator-reviewed family.
+  const familyDataA=Buffer.from('# 一、项目概况\n\n项目背景\n').toString('base64');
+  const familyDataB=Buffer.from('# 二、项目概况\n\n项目背景\n').toString('base64');
+  const familyA=await manage({action:'publish',library,meta:{name:'family-a.md',category:'行政'},data:familyDataA});
+  const familyB=await manage({action:'publish',library,meta:{name:'family-b.md',category:'研发'},data:familyDataB});
+  const familyMembers=[familyA,familyB].map(x=>({id:x.id,version:x.version,sha256:x.sha256}));
+  const familyAnalyzeArgs={action:'family-analyze',library,members:familyMembers,preset:'gongwen'};
+  await manage(familyAnalyzeArgs,403,{principal:{kind:'test-non-owner'}});
+  const familyAnalysis=await manage(familyAnalyzeArgs);
+  const familySection=familyAnalysis.candidates.find(x=>x.kind==='section'&&x.label==='项目概况');
+  assert(familySection,'M4 should normalize numbered heading variants across categories');
+  const familySaveArgs={action:'family-save',library,name:'Real Harness family',description:'M4 integration',preset:'gongwen',
+    members:familyMembers,analysisId:familyAnalysis.analysisId,
+    sections:[{candidateKey:familySection.candidateKey,required:true}],
+    exceptions:[{label:'专项说明',reason:'仅在适用业务场景中使用',sourceIds:[familyB.id]}],
+    expectedRevision:0,confirm:true};
+  await manage(familySaveArgs,403,{principal:{kind:'test-non-owner'}});
+  await manage({...familySaveArgs,confirm:false},400);
+  const familySaved=await manage(familySaveArgs);
+  assert.equal(familySaved.revision,1);
+  await manage({action:'family-list',library},403,{principal:{kind:'test-non-owner'}});
+  const familyList=await call('template_family_list');
+  assert(familyList.families.some(x=>x.id===familySaved.id&&!x.stale));
+  const familyDetail=await call('template_family_detail',{id:familySaved.id});
+  assert.equal(familyDetail.stale,false);assert.equal(familyDetail.sections[0].required,true);
+  assert(familyDetail.hints.some(x=>x.label==='主送机关'&&x.evidence===false));
+  const changedFamilyB=await manage({action:'publish',library,id:familyB.id,expectedVersion:1,
+    meta:{name:'family-b.md',category:'研发'},data:Buffer.from('# 三、项目概况\n\n项目背景更新\n').toString('base64')});
+  assert.equal(changedFamilyB.version,2);
+  const staleFamily=await call('template_family_detail',{id:familySaved.id});
+  assert.equal(staleFamily.stale,true,'M4 family must become stale when a pinned source version changes');
+  console.log('M4 REAL HARNESS '+version+': family analysis, owner-only review/save, read-only tools and stale-source detection passed.');
+
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
 
 }finally{
