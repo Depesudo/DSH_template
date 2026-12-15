@@ -1,5 +1,14 @@
 # 开发进度
 
+## 2026-12-15 | M3 完整验证通过，M4 模板族第一阶段启动
+
+- M3 并发保护加固已完成。CI #222（提交 6669b4b4c41a383f0392d4ac229554306866183e）17/17 成功；Windows x64、Linux x64、Linux 通用轻量包、Linux ARM64、Windows/Linux Office 互操作、Chromium、三个 Harness 精确版本矩阵及 compatibility-gate 全部通过。
+- 三个 CI #222 离线套件均已构建、上传并在 CI 中下载回验：Windows x64 自包含 artifact 16836844328（SHA256 96196782241c338c9c0ca9cc4850687d3ac71b2161eabb8c0dd888370911b325）；Linux x64 自包含 artifact 16835853470（SHA256 8fed4b9f336ebec8b9e086e142d763872f72272c587d5c081526b65f50fbc470）；Linux 通用轻量 artifact 16835923087（SHA256 ead7b468473a634cfdb053a655444451863efb48e9a22e5b66ec62e070b76577）。
+- 正式 Release v0.4.0-alpha.3 仍指向旧提交 5961bec，未包含 CI #222 的并发保护最终源码；不得把旧 Release 附件当作当前最新安装包。正式 Release/Tag 归档仍待处理；真实桌面 GUI 与企业 Office/WPS 视觉/业务验收仍待现场。
+- M4 第一阶段已在 feat/0.4.0-alpha.4-m4-template-families 启动：新增模板族与分类分离、2–20份 DOCX/MD/TXT 参考模板分析、章节/关键块/变体/频率候选、管理员审核必需项/例外、来源 ID/版本/SHA256 固定、来源变化 stale 检查、family 修订号并发保护、管理 UI 与只读 family 工具。公文/技术报告预设仅为检查提示；不自动推广为法定或行业标准。新版本和完整 CI 尚待完成。
+- M4 首阶段不纳入 PDF/XLSX/PPTX；PDF 需先经 M2 生成并审核为 DOCX。企业真实模板样本验收与现场 Office/WPS 仍独立记录。
+
+
 ## 2026-12-11 | M1 0.4.0-alpha.1 原生派生与版式（候选）
 - 依据用户实际模板技能反馈及 M1—M5 路线继续，alpha.5 Windows CRLF 修复 c0538a2f1e40d07ce9fe20bb34ee36f61df21fff，#95 全17项成功及三包生成；以该源码为新基线。保留旧版本、原安装机制、首页长度门禁与 P1-P4。
 - 实现 Word styleProfile 声明/有限继承估计、字体清单、owner 审核白名单、源/原文哈希绑定、显式 derive 模式、纯文本段落改写、非目标标记/归档读回及报告风险。未选区域保持原文；全部批准区域明确提交。只支持无占位符、无已审核填充字段、无保护的 DOCX；混合格式、插入/删除、实际坐标不在 M1 范围。列表仅策略计数；registry schema1 不变；全 profile 按需返回不持久化。

@@ -18,6 +18,7 @@
 | 运行配置 | 目录、Python、PDF 字体及版式工具 |
 | 版式验证 | PDF/DOCX 页数、文本位置、段间关系和残留检查；规则绑定模板版本 |
 | 受控修正 | 管理员审核后调整 DOCX 段落格式 |
+| 模板族 | 汇总多份参考模板的章节、关键块、变体及频率，管理员审核后形成通用规范 |
 
 ## 支持格式
 
@@ -51,4 +52,4 @@
 
 兼容 Harness：0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。
 
-详细操作见 [使用手册](docs/user-guide.md)；M3 见 [版式验证指南](docs/m3-layout-verification.md)。源码构建离线套件的流程见 [离线构建说明](docs/build-offline.md)。
+详细操作见 [使用手册](docs/user-guide.md)；M3 见 [版式验证指南](docs/m3-layout-verification.md)。M4 模板族首阶段仅分析已注册 DOCX、MD、TXT 模板，PDF 需先审核为 DOCX。源码构建离线套件的流程见 [离线构建说明](docs/build-offline.md)。

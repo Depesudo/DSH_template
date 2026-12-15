@@ -30,8 +30,8 @@ alpha.15.10：按更正需求撤回 alpha.15.9 插件卸载功能（#84 真实�
 
 alpha.15.11：alpha.15.10 #85 17/17 成功，用户反馈现场验证可以。本轮只优化集成模板库分类概览及条件分页搜索，不改变安装、注册数据、智能体及批量工作流。新 CI 与现场 UI 待验收。
 
-## 通用文档版式增强（2026-12-11）
-P1-P4 已完成开发侧 CI；首页精简 alpha.5 CRLF 修复 #95 17/17。用户反馈后开启 M1—M5，当前独立 M1 0.4.0-alpha.1 候选，Word 成稿派生/声明版式/字体探测；后续 PDF 骨架、几何、模板族及集成验收见 [layout-capability-roadmap.md](layout-capability-roadmap.md)。
+## 通用文档版式增强（更新至2026-12-15）
+P1-P4 已完成开发侧 CI；首页精简 alpha.5 CRLF 修复 #95 17/17。用户反馈后开启 M1—M5，M1、M2、M3 开发侧实现完成；M3 并发保护最终 CI #222 17/17 通过。M4 模板族第一阶段正在 feat/0.4.0-alpha.4-m4-template-families 开发。企业真实样本、真实 DSH 桌面 GUI、Office/WPS 视觉验收仍需现场完成；正式 Release v0.4.0-alpha.3 尚未同步到 CI #222 最终源码。路线见 [layout-capability-roadmap.md](layout-capability-roadmap.md)。
 
 ## 文档能力阶段（2026-12-11 用户确认）
 用户授权自主推进 P2-P4。P1 #89 17/17；P2 0.3.0-alpha.2 #90 17/17；P3 0.3.0-alpha.3 #91 与 P4 0.3.0-alpha.4 独立分支按实际 CI 验收。P4 已实现结构质量报告和本地视觉对照，复杂任意文档/业务计算、真实企业样本及现场视觉仍有边界。

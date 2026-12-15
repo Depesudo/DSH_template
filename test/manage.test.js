@@ -261,3 +261,21 @@ test('M3 management persists and reads administrator-reviewed layout rules with 
  assert.match((await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:1},400)).error,/冲突/);
  assert.equal(changed.version,2);
 });
+
+test('M4 owner management endpoints analyze, save and read approved template families',async t=>{
+ const {config,call}=await fixture(t),initial=await call({action:'list'}),library=initial.library;
+ const first=await publish(config.templateDir,{meta:{name:'office-a.md',category:'行政'},bytes:Buffer.from('# 一、项目概况\\n\\n项目背景\\n')});
+ const second=await publish(config.templateDir,{meta:{name:'office-b.md',category:'研发'},bytes:Buffer.from('# 二、项目概况\\n\\n项目背景\\n')});
+ const members=[first,second].map(x=>({id:x.id,version:x.version,sha256:x.sha256}));
+ const analysis=await call({action:'family-analyze',library,members,preset:'gongwen'});
+ const candidate=analysis.candidates.find(x=>x.kind==='section'&&x.label==='项目概况');
+ assert(candidate);
+ const saved=await call({action:'family-save',library,name:'公文参考族',description:'测试',preset:'gongwen',members,analysisId:analysis.analysisId,
+  sections:[{candidateKey:candidate.candidateKey,required:true}],exceptions:[],expectedRevision:0,confirm:true});
+ assert.equal(saved.revision,1);
+ const list=await call({action:'family-list',library});assert.equal(list.families.length,1);assert.equal(list.families[0].stale,false);
+ const detail=await call({action:'family-get',library,id:saved.id});assert.equal(detail.sections[0].required,true);
+ assert.match((await call({action:'family-save',library,id:saved.id,name:saved.name,description:'测试',preset:'gongwen',members,analysisId:analysis.analysisId,
+  sections:[{candidateKey:candidate.candidateKey,required:false}],exceptions:[],expectedRevision:0,confirm:true},400)).error,/其他管理员修改/);
+ await call({action:'family-list',library:'stale'},400);
+});
