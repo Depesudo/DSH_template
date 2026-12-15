@@ -36,7 +36,7 @@ test('template_verify accepts only a matching template_generate quality report a
  const qualityPath=join(task,'quality-report.json');await writeFile(qualityPath,JSON.stringify(report));
  const policy={schema:1,source_sha256:registered.sha256,page_count:'same',anchors:[{id:'agency',text:'Agency heading',tolerance_pt:2,fixed:true}],relations:[],forbidden_text:[]};
  await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath}),/版式规则/);
- await saveLayoutPolicy(dirs.source,{id:registered.item.id,expectedVersion:1,policy});
+ await saveLayoutPolicy(dirs.source,{id:registered.item.id,expectedVersion:1,expectedRevision:0,policy});
  await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath}),/pdfTextPath/);
  await assert.rejects(verifyGeneratedTemplate(config,{id:registered.item.id,sha256:registered.sha256,version:1,outputPath,policy:{...policy,forbidden_text:['not saved']}}),/不一致/);
  report.output_sha256='0'.repeat(64);await writeFile(qualityPath,JSON.stringify(report));
