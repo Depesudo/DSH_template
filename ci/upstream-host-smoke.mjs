@@ -388,12 +388,22 @@ try{
   const familyDetail=await call('template_family_detail',{id:familySaved.id});
   assert.equal(familyDetail.stale,false);assert.equal(familyDetail.sections[0].required,true);
   assert(familyDetail.hints.some(x=>x.label==='主送机关'&&x.evidence===false));
+  const familyOutputArgs={id:familyA.id,sha256:familyA.sha256,version:1,mode:'copy',familyId:familySaved.id,familyRevision:1};
+  const familyOutput=await call('template_generate',familyOutputArgs);
+  assert.equal(familyOutput.family_check.status,'pass');
+  assert.equal(familyOutput.template_family.id,familySaved.id);
+  const familyQuality=JSON.parse(await readFile(familyOutput.quality_path,'utf8'));
+  assert.equal(familyQuality.family_check.status,'pass');
+  assert.equal(familyQuality.template_family.revision,1);
+  await expectToolError('template_generate',{...familyOutputArgs,familyRevision:2},'修订号已变化');
+  await expectToolError('template_generate',{...familyOutputArgs,id:derivedItem.id,sha256:derivedItem.sha256,version:1},'不属于该模板族');
   const changedFamilyB=await manage({action:'publish',library,id:familyB.id,expectedVersion:1,
     meta:{name:'family-b.md',category:'研发'},data:Buffer.from('# 三、项目概况\n\n项目背景更新\n').toString('base64')});
   assert.equal(changedFamilyB.version,2);
   const staleFamily=await call('template_family_detail',{id:familySaved.id});
   assert.equal(staleFamily.stale,true,'M4 family must become stale when a pinned source version changes');
-  console.log('M4 REAL HARNESS '+version+': family analysis, owner-only review/save, read-only tools and stale-source detection passed.');
+  await expectToolError('template_generate',familyOutputArgs,'来源版本已变化');
+  console.log('M4 REAL HARNESS '+version+': family analysis, owner-only review/save, generation quality checks, revision/member guards and stale-source detection passed.');
 
   console.log('REAL HARNESS '+version+': local TGZ CLI offline add, actual compatibility evaluator, actual Cordis plugin mount and native tool dispatch passed.');
 

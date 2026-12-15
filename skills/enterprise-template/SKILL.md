@@ -40,4 +40,4 @@ description: 使用企业批准的本地模板完成文档生成：检索模板�
 
 
 ## 模板族与通用版式规范（M4）
-模板族与模板分类不同：分类用于检索分组；模板族用于汇总多份已注册 DOCX/MD/TXT 参考模板的共性章节、重复关键块、变体及出现频率。只有管理员审核保存的模板族规则才可作为生成提示。先调用 `template_family_list`，再按需调用 `template_family_detail`。核对 sourceStatus；任何来源 stale 时，不沿用该族规范。必需章节仅按已批准 sections.required 判断；exceptions 是明确例外。预设 gongwen / technical_report 只提供检查提示，不代表国家标准、法律要求或行业强制条款。模板族不自动改写或发布原模板，也不能代替选择具体模板、读取模板字段和 template_generate。M4 首阶段仅支持已注册 DOCX、MD、TXT 参考模板；PDF 应先经 M2 生成并由管理员审核注册为 DOCX 后再纳入。
+模板族与模板分类不同：分类用于检索分组；模板族用于汇总多份已注册 DOCX/MD/TXT 参考模板的共性章节、重复关键块、变体及出现频率。只有管理员审核保存的模板族规则才可作为生成提示。先调用 `template_family_list`，再按需调用 `template_family_detail`。核对 sourceStatus；任何来源 stale 时，不沿用该族规范。必需章节仅按已批准 sections.required 判断；exceptions 是明确例外。预设 gongwen / technical_report 只提供检查提示，不代表国家标准、法律要求或行业强制条款。若用户明确要求应用模板族规范，读取未过期的 family detail，选择其中一个已固定来源模板，并在 `template_generate` 传入 `familyId` 与 `familyRevision`。生成后的质量报告会包含 `family_check`：`pass` 表示可解析的必需结构存在，`fail` 列出缺失结构，`not_applicable` 表示没有适用必需项，`not_verified` 表示解析证据不足；不得把结构检查说成语义或视觉合规。若没有要求应用模板族，不要擅自选择 family。模板族不自动改写或发布原模板，也不能代替选择具体模板、读取模板字段和 template_generate。M4 首阶段仅支持已注册 DOCX、MD、TXT 参考模板；PDF 应先经 M2 生成并由管理员审核注册为 DOCX 后再纳入。

@@ -70,7 +70,7 @@ export function render(text,values) {
   const result=text.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g,(_,k)=>values[k]);
   if(Buffer.byteLength(result)>max) throw Error('生成结果过大'); return result;
 }
-export async function generate(config,args) {
+export async function generate(config,args,options={}) {
   const {source,output}=await roots(config); const {item,bytes,sha256}=await load(source,args.id);
   if(args.sha256!==sha256 || (item.registered&&args.version!==item.version)) throw Error('模板版本发生变化或缺少注册版本号，请重新读取并确认');
   let result=bytes,renderer,fieldCount=0,fontStatus;
@@ -105,7 +105,11 @@ export async function generate(config,args) {
     }else throw Error('不支持的文档格式');
   }
   // No output directory or report exists for an unsuccessful render.
-  const quality=buildQuality({item,source:bytes,output:result,templateSha:sha256,mode,fieldCount,renderer,fontStatus});
+  let quality=buildQuality({item,source:bytes,output:result,templateSha:sha256,mode,fieldCount,renderer,fontStatus});
+  if(typeof options?.augmentQuality==='function'){
+    const extra=await options.augmentQuality({item,source:bytes,output:result,templateSha:sha256,quality});
+    if(extra&&typeof extra==='object'&&!Array.isArray(extra))quality={...quality,...extra};
+  }
   const dir=await mkdtemp(join(output,'task-')),path=join(dir,item.name),qualityPath=join(dir,'quality-report.json');
   try{
     await writeFile(path,result,{flag:'wx'});
@@ -113,7 +117,7 @@ export async function generate(config,args) {
     if(hash(await readFile(path))!==quality.output_sha256)throw Error('输出写入校验失败');
     if(JSON.parse(await readFile(qualityPath,'utf8')).output_sha256!==quality.output_sha256)throw Error('质量报告写入校验失败');
   }catch(e){await rm(dir,{recursive:true,force:true});throw e;}
-  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode,output_sha256:quality.output_sha256,quality_path:qualityPath,quality_status:quality.status,quality_warnings:quality.warnings,visual_review_required:quality.visual_review_required,...(fontStatus??{})};
+  return {path,template_id:item.id,template_sha256:sha256,template_version:item.version??null,mode,output_sha256:quality.output_sha256,quality_path:qualityPath,quality_status:quality.status,quality_warnings:quality.warnings,visual_review_required:quality.visual_review_required,...(quality.template_family?{template_family:quality.template_family}:{}),...(quality.family_check?{family_check:quality.family_check}:{}),...(fontStatus??{})};
 }
 
 export async function analyzeTemplate(config,id){const {item,bytes}=await load((await roots(config)).source,id);const report=await analyzeBytes(config,item.format,bytes);const definitions=item.fieldDefinitions===undefined?defaultDefinitions(report):validateDefinitions(report,item.fieldDefinitions);return {...report,id:item.id,version:item.version??null,fieldDefinitions:definitions,...(item.derivePolicy?{derivePolicy:validateDerivePolicy(report,item.derivePolicy,definitions)}:{})};}

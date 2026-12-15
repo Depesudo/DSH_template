@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {publish} from '../src/registry.js';
-import {analyzeTemplateFamily,saveTemplateFamily,getTemplateFamily,listTemplateFamilies} from '../src/family.js';
+import {analyzeTemplateFamily,saveTemplateFamily,getTemplateFamily,listTemplateFamilies,generateWithFamily} from '../src/family.js';
 
 async function fixture(t){
  const base=await mkdtemp(join(tmpdir(),'template-family-'));
@@ -54,4 +54,54 @@ test('M4 rejects insufficient sources, unregistered sources and invented candida
  const members=[first,second].map(x=>({id:x.id,version:x.version,sha256:x.sha256}));
  const a=await analyzeTemplateFamily(config,templateDir,{members});
  await assert.rejects(saveTemplateFamily(config,templateDir,{name:'bad',members,analysisId:a.analysisId,sections:[{candidateKey:'sec_forged',required:true}],exceptions:[],expectedRevision:0,confirm:true}),/候选/);
+});
+
+test('M4.2 applies an approved family to generation, reports missing required structure and honors source-scoped exceptions',async t=>{
+ const {templateDir,config}=await fixture(t);
+ const noHeading=await publish(templateDir,{meta:{name:'plain.md',category:'行政'},bytes:Buffer.from('项目编号：{{project_id}}\n正文 {{topic}}\n')});
+ const withHeading=await publish(templateDir,{meta:{name:'project.md',category:'研发'},bytes:Buffer.from('# 一、项目概况\n\n项目编号：{{project_id}}\n正文 {{topic}}\n')});
+ const members=[noHeading,withHeading].map(x=>({id:x.id,version:x.version,sha256:x.sha256}));
+ const analysis=await analyzeTemplateFamily(config,templateDir,{members,preset:'technical_report'});
+ const required=analysis.candidates.find(x=>x.kind==='section'&&x.label==='项目概况');
+ const requiredBlock=analysis.candidates.find(x=>x.kind==='key_block'&&x.label==='项目编号：{{project_id}}');
+ assert(required&&requiredBlock);
+ const family=await saveTemplateFamily(config,templateDir,{name:'项目报告族',description:'生成时检查已审核结构',preset:'technical_report',
+  members,analysisId:analysis.analysisId,sections:[{candidateKey:required.candidateKey,required:true},{candidateKey:requiredBlock.candidateKey,required:true}],exceptions:[],expectedRevision:0,confirm:true});
+ const base={familyId:family.id,familyRevision:1,mode:'fill',values:{topic:'测试主题',project_id:'P-2026-01'}};
+ await assert.rejects(generateWithFamily(config,{...base,id:noHeading.id,version:1,sha256:'0'.repeat(64)}),/版本/);
+ await assert.rejects(generateWithFamily(config,{...base,id:noHeading.id,version:1,sha256:noHeading.sha256,familyRevision:2}),/修订号已变化/);
+ const missing=await generateWithFamily(config,{...base,id:noHeading.id,version:1,sha256:noHeading.sha256});
+ assert.equal(missing.family_check.status,'fail');
+ assert.deepEqual(missing.family_check.missing_required.map(x=>x.label),['项目概况']);
+ assert.equal(missing.family_check.matched_count,1,'placeholder-backed key blocks should match after field values change');
+ assert.equal(missing.template_family.id,family.id);
+ const quality=JSON.parse(await readFile(missing.quality_path,'utf8'));
+ assert.equal(quality.family_check.status,'fail');
+ assert.equal(quality.template_family.revision,1);
+ assert(quality.warnings.some(x=>x.code==='family_required_structure_missing'));
+ const present=await generateWithFamily(config,{...base,id:withHeading.id,version:1,sha256:withHeading.sha256});
+ assert.equal(present.family_check.status,'pass');
+ assert.equal(present.family_check.matched_count,2);
+ const updated=await saveTemplateFamily(config,templateDir,{id:family.id,name:family.name,description:family.description,preset:family.preset,
+  members,analysisId:analysis.analysisId,sections:[{candidateKey:required.candidateKey,required:true},{candidateKey:requiredBlock.candidateKey,required:true}],
+  exceptions:[{label:'项目概况',reason:'行政模板采用简版，不要求此章节',sourceIds:[noHeading.id]},
+   {label:'项目编号：{{project_id}}',reason:'该简版不要求项目编号',sourceIds:[noHeading.id]}],
+  expectedRevision:1,confirm:true});
+ assert.equal(updated.revision,2);
+ const excepted=await generateWithFamily(config,{...base,familyRevision:2,id:noHeading.id,version:1,sha256:noHeading.sha256});
+ assert.equal(excepted.family_check.status,'not_applicable');
+ assert.deepEqual(excepted.family_check.excepted_required,['项目概况','项目编号：{{project_id}}']);
+ const other=await publish(templateDir,{meta:{name:'other.md',category:'其他'},bytes:Buffer.from('其他内容')});
+ await assert.rejects(generateWithFamily(config,{...base,familyRevision:2,id:other.id,version:1,sha256:other.sha256}),/不属于该模板族/);
+ const changed=await publish(templateDir,{id:withHeading.id,expectedVersion:1,meta:{name:'project.md',category:'研发'},
+  bytes:Buffer.from('# 二、项目概况\n\n更新内容')});
+ assert.equal(changed.version,2);
+ await assert.rejects(generateWithFamily(config,{...base,familyRevision:2,id:noHeading.id,version:1,sha256:noHeading.sha256}),/来源版本已变化/);
+});
+test('M4.2 generation without family arguments preserves the legacy template_generate path',async t=>{
+ const {templateDir,config}=await fixture(t);
+ const item=await publish(templateDir,{meta:{name:'plain.md',category:'x'},bytes:Buffer.from('正文 {{topic}}')});
+ const output=await generateWithFamily(config,{id:item.id,version:1,sha256:item.sha256,mode:'fill',values:{topic:'不启用模板族'}});
+ assert.equal(output.family_check,undefined);
+ assert.equal(await readFile(output.path,'utf8'),'正文 不启用模板族');
 });

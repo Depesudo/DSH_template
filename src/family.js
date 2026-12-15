@@ -3,6 +3,7 @@ import {join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {registered,registeredLoad} from './registry.js';
 import {analyzeBytes} from './analysis.js';
+import {generate,roots} from './core.js';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const clean=(value,max,required=false)=>typeof value==='string'&&value.length<=max&&(!required||!!value.trim())&&!/[\x00-\x1f\x7f]/.test(value);
@@ -182,4 +183,79 @@ export async function saveTemplateFamily(config,source,args){
    sections:reviewed,exceptions:reviewedExceptions,revision:family.revision+1,updatedAt:savedAt});
   return family;
  });
+}
+
+
+function familyCandidateKey(kind,label){
+ const normalized=canonical(label);
+ return (kind==='section'?'sec_':'blk_')+digest(kind+'\0'+normalized).slice(0,20);
+}
+function familyStructureEntries(report){
+ return (report.structure??[]).slice(0,200).filter(entry=>entry&&typeof entry.text==='string'&&entry.text.trim()).map(entry=>{
+  const kind=entry.kind==='heading'?'section':entry.kind==='table_row'||entry.kind==='paragraph'?'key_block':null;
+  const label=kind==='section'?entry.text.trim().replace(/^#{1,6}\s*/,''):entry.text.trim();
+  return kind&&canonical(label).length>=2?{kind,label,key:familyCandidateKey(kind,label)}:null;
+ }).filter(Boolean);
+}
+function familyStructureMatches(entries,section){
+ if(entries.some(entry=>entry.kind===section.kind&&entry.key===section.candidateKey))return true;
+ if(section.kind!=='key_block')return false;
+ // For reviewed paragraphs containing {{field}} placeholders, compare the
+ // stable literal fragments while allowing generated field values to differ.
+ const variants=(section.variants??[]).map(v=>v.text).filter(x=>typeof x==='string');
+ return variants.some(pattern=>{
+  const fragments=pattern.split(/\{\{[A-Za-z_][A-Za-z0-9_]{0,63}\}\}/g).map(canonical).filter(x=>x.length>=2);
+  return fragments.length>0&&entries.some(entry=>entry.kind==='key_block'&&fragments.every(fragment=>canonical(entry.label).includes(fragment)));
+ });
+}
+export async function generateWithFamily(config,args){
+ const hasFamilyId=args.familyId!==undefined,hasFamilyRevision=args.familyRevision!==undefined;
+ if(!hasFamilyId&&!hasFamilyRevision)return generate(config,args);
+ if(!hasFamilyId||!Number.isSafeInteger(args.familyRevision)||args.familyRevision<1)throw Error('应用模板族必须同时指定模板族 ID 和有效修订号');
+ const source=(await roots(config)).source;
+ const family=await getTemplateFamily(source,{id:args.familyId});
+ if(family.stale)throw Error('模板族来源版本已变化，请管理员重新分析并审核后再使用');
+ if(family.revision!==args.familyRevision)throw Error('模板族修订号已变化，请重新读取模板族详情');
+ const member=family.sources.find(s=>s.id===args.id);
+ if(!member||member.version!==args.version||member.sha256!==args.sha256)throw Error('所选模板不属于该模板族的当前来源版本');
+ return generate(config,args,{augmentQuality:async({output,quality})=>{
+  const latest=await getTemplateFamily(source,{id:family.id});
+  if(latest.stale||latest.revision!==family.revision)throw Error('生成期间模板族来源或修订号发生变化，请刷新后重试');
+  const current=latest.sources.find(s=>s.id===member.id);
+  if(!current||current.version!==member.version||current.sha256!==member.sha256)throw Error('生成期间参考模板版本发生变化，请刷新后重试');
+  const declaredRequired=family.sections.filter(s=>s.required);
+  const exceptions=family.exceptions.filter(e=>!e.sourceIds?.length||e.sourceIds.includes(member.id));
+  const required=declaredRequired.filter(section=>!exceptions.some(exception=>canonical(exception.label)===canonical(section.label)));
+  const excepted=declaredRequired.filter(section=>!required.includes(section));
+  let check;
+  if(!required.length){
+   check={status:'not_applicable',declared_required_count:declaredRequired.length,required_count:0,matched_count:0,
+    missing_required:[],excepted_required:excepted.map(s=>s.label)};
+  }else{
+   try{
+    const report=await analyzeBytes(config,member.format,output);
+    const entries=familyStructureEntries(report);
+    const missing=required.filter(section=>!familyStructureMatches(entries,section));
+    check={status:missing.length?'fail':'pass',declared_required_count:declaredRequired.length,
+     required_count:required.length,matched_count:required.length-missing.length,
+     missing_required:missing.map(s=>({candidateKey:s.candidateKey,kind:s.kind,label:s.label})),
+     excepted_required:excepted.map(s=>s.label)};
+   }catch(error){
+    check={status:'not_verified',declared_required_count:declaredRequired.length,required_count:required.length,
+     matched_count:0,missing_required:[],excepted_required:excepted.map(s=>s.label),
+     reason:String(error?.message??error).slice(0,300)};
+   }
+  }
+  check={...check,family_id:family.id,family_revision:family.revision,
+   note:'仅核对可解析的标题、段落和表格行结构，不代表语义、视觉或业务合规。'};
+  const warnings=[...(quality.warnings??[])];
+  if(check.status==='fail')warnings.push({code:'family_required_structure_missing',
+   sections:check.missing_required.map(s=>s.label),
+   message:'生成文件缺少模板族已审核的必需结构；请补充内容后重新生成，或由管理员修订模板族。'});
+  if(check.status==='not_verified')warnings.push({code:'family_structure_not_verified',
+   message:'模板族结构未能核验：'+(check.reason??'解析证据不足')});
+  return {template_family:{id:family.id,name:family.name,revision:family.revision,preset:family.preset,
+    source_count:family.sources.length,source_template_id:member.id,source_template_version:member.version},
+   family_check:check,warnings};
+ }});
 }
