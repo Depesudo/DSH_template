@@ -45,7 +45,7 @@ GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.4.0-alpha.3-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.4.0-alpha.4-linux-x64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
