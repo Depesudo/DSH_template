@@ -53,16 +53,18 @@ export async function publish(source,{id,expectedVersion,meta,bytes,note,fieldDe
  const objects=await checkedDir(join(dir,'objects')),p=join(objects,sha);try{await object(dir,{sha256:sha,size:bytes.length});}catch(e){if(e.code!=='ENOENT')throw e;const tmp=join(objects,'tmp-'+randomUUID());try{await writeFile(tmp,bytes,{flag:'wx',mode:0o600});await rename(tmp,p);}finally{await rm(tmp,{force:true});}}
  return version(x,m,sha,bytes.length,note);});
 }
-export async function saveLayoutPolicy(source,{id,expectedVersion,policy}){
+export async function saveLayoutPolicy(source,{id,expectedVersion,expectedRevision,policy}){
  if(!Number.isSafeInteger(expectedVersion)||expectedVersion<1)throw Error('模板版本无效');
+ if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw Error('版式规则修订号无效');
  return mutate(source,async r=>{
   const x=record(r,id),v=latest(x);
   if(v.version!==expectedVersion)throw Error('版本冲突，请刷新后重试');
   if(!['docx','pdf'].includes(v.meta.format))throw Error('仅 DOCX/PDF 模板支持版式规则');
-  const reviewed=validateLayoutPolicy(policy,v.sha256);
-  v.meta.layoutPolicy=reviewed;
   const revision=v.meta.layoutPolicyRevision??0;
   if(!Number.isSafeInteger(revision)||revision<0)throw Error('版式规则修订号无效');
+  if(revision!==expectedRevision)throw Error('版式规则已被其他管理员修改，请重新读取后再保存');
+  const reviewed=validateLayoutPolicy(policy,v.sha256);
+  v.meta.layoutPolicy=reviewed;
   v.meta.layoutPolicyRevision=revision+1;
   v.meta.layoutPolicySavedAt=new Date().toISOString();
   return item(x,v);

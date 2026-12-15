@@ -142,9 +142,9 @@ export function createManagementHandler(config){
           return json(await getLayoutPolicy(source,b));
         }
         case 'layout-policy-save':{
-          record(b,['action','library','id','expectedVersion','policy','confirm']);
-          if(!managedId(b.id)||!positive(b.expectedVersion)||b.confirm!==true||
-             !b.policy||typeof b.policy!=='object'||Array.isArray(b.policy))throw Error('保存版式规则必须指定模板版本、审核规则并由管理员明确确认');
+          record(b,['action','library','id','expectedVersion','expectedRevision','policy','confirm']);
+          if(!managedId(b.id)||!positive(b.expectedVersion)||!Number.isSafeInteger(b.expectedRevision)||b.expectedRevision<0||b.confirm!==true||
+             !b.policy||typeof b.policy!=='object'||Array.isArray(b.policy))throw Error('保存版式规则必须指定模板版本、当前规则修订号、审核规则并由管理员明确确认');
           request.signal.throwIfAborted();
           return json(await saveLayoutPolicy(source,b));
         }

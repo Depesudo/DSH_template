@@ -298,7 +298,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      }else{
        setAnchors('');setFlowAnchors('');setTolerance('2');setPageCount('same');setRelations('');setResidual('');
      }
-     setPolicyInfo({revision:data.revision,savedAt:data.savedAt,hasPolicy:!!data.policy});
+     setPolicyInfo({revision:data.revision,savedAt:data.savedAt,hasPolicy:!!data.policy,version:data.version,sha256:data.sha256});
      setResult(null);
      status(data.policy?'已读取模板已审核规则（修订 '+data.revision+'）。':'该模板尚未保存版式规则，可在测量原稿后审核并保存。');
    }
@@ -308,10 +308,26 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      const policy=makePolicy();
      if(selected.sha256!==preview.source.source_sha256)throw Error('原稿 SHA256 与所选模板不一致；请上传该模板的原始文件');
      if(selected.format!==format(sourceFile.name))throw Error('所选模板格式与原稿格式不一致');
-     if(!globalThis.confirm('确认将当前版式规则保存到模板「'+selected.name+'」的第 '+selected.version+' 版？保存后智能体将默认使用该规则。'))return;
-     const saved=await api({action:'layout-policy-save',library,id:selected.id,expectedVersion:selected.version,policy,confirm:true},signal);
+     const current=await api({action:'layout-policy-get',library,id:selected.id,expectedVersion:selected.version},signal);
      signal.throwIfAborted();
-     setPolicyInfo({revision:saved.layoutPolicyRevision,savedAt:saved.layoutPolicySavedAt,hasPolicy:true});
+     if(current.version!==selected.version||current.sha256!==selected.sha256)throw Error('模板版本或摘要已变化，请刷新模板列表并重新测量。');
+     if(policyInfo&&(policyInfo.version!==selected.version||policyInfo.sha256!==selected.sha256)){
+       setPolicyInfo({revision:current.revision,savedAt:current.savedAt,hasPolicy:!!current.policy,version:current.version,sha256:current.sha256});
+       throw Error('模板版本或摘要已变化，请重新读取该模板的已保存规则后再保存。');
+     }
+     if(policyInfo&&policyInfo.revision!==current.revision){
+       setPolicyInfo({revision:current.revision,savedAt:current.savedAt,hasPolicy:!!current.policy,version:current.version,sha256:current.sha256});
+       throw Error('版式规则已被其他管理员更新，请重新读取后再保存，避免覆盖新规则。');
+     }
+     if(!policyInfo&&current.policy){
+       setPolicyInfo({revision:current.revision,savedAt:current.savedAt,hasPolicy:true,version:current.version,sha256:current.sha256});
+       throw Error('该模板已有已审核规则，请先点击“读取该模板已保存规则”，再修改并保存。');
+     }
+     const expectedRevision=policyInfo?.revision??current.revision;
+     if(!globalThis.confirm('确认将当前版式规则保存到模板「'+selected.name+'」的第 '+selected.version+' 版？保存后智能体将默认使用该规则。'))return;
+     const saved=await api({action:'layout-policy-save',library,id:selected.id,expectedVersion:selected.version,expectedRevision,policy,confirm:true},signal);
+     signal.throwIfAborted();
+     setPolicyInfo({revision:saved.layoutPolicyRevision,savedAt:saved.layoutPolicySavedAt,hasPolicy:true,version:saved.version,sha256:saved.sha256});
      setTemplates(old=>old.map(item=>item.id===selected.id?{...item,layoutPolicyConfigured:true,layoutPolicyRevision:saved.layoutPolicyRevision,layoutPolicySavedAt:saved.layoutPolicySavedAt}:item));
      status('版式规则已保存到模板版本 '+saved.version+'，修订 '+saved.layoutPolicyRevision+'。模板内容未改变。');
    }
