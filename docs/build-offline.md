@@ -83,13 +83,13 @@ npm run offline:build 会执行依赖解析与捆绑、单元测试、真实 Off
 
 ## 本次 CI 产物
 
-从 [CI #217](https://github.com/Depesudo/DSH_template/actions/runs/49213145193) 页面底部的 **Artifacts** 下载：
+从 [CI #218](https://github.com/Depesudo/DSH_template/actions/runs/49435777744) 页面底部的 **Artifacts** 下载：
 
 | Artifact 名称 | 约大小 | 适用设备 |
 |---|---:|---|
-| dsh-template-center-0.4.0-alpha.3-windows-x64-self-contained-preview-attempt-1 | 74.2 MB | Windows x64 |
-| dsh-template-center-0.4.0-alpha.3-linux-x64-self-contained-attempt-1 | 188.2 MB | Linux x86_64 glibc |
-| dsh-template-center-0.4.0-alpha.3-linux-preinstalled-preview-attempt-1 | 6.7 MB | 已有 Node/Python 的 Linux x64/ARM64 |
+| dsh-template-center-0.4.0-alpha.3-windows-x64-self-contained-preview-attempt-1 | 74.1 MB | Windows x64 |
+| dsh-template-center-0.4.0-alpha.3-linux-x64-self-contained-attempt-1 | 188.1 MB | Linux x86_64 glibc |
+| dsh-template-center-0.4.0-alpha.3-linux-preinstalled-preview-attempt-1 | 6.5 MB | 已有 Node/Python 的 Linux x64/ARM64 |
 
 GitHub Actions artifact 是构建工作流附件，不等同于 GitHub Release 资产或永久版本标签；请在 artifact 过期前下载并在企业内部制品库归档。下载后先校验套件完整性，再按使用手册安装。不要只把 plugin.tgz 当作完整自包含离线套件。
 
