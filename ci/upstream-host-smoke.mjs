@@ -346,7 +346,7 @@ try{
   // M3: owner-approved layout policy is stored on the exact template version.
   const verifyPolicy={schema:1,source_sha256:derivedItem.sha256,page_count:'same',
     anchors:[{id:'fixed',text:'Fixed',tolerance_pt:2,fixed:true}],relations:[],forbidden_text:[]};
-  const savePolicyArgs={action:'layout-policy-save',library,id:derivedItem.id,expectedVersion:1,expectedRevision:0,policy:verifyPolicy,confirm:true};
+  const savePolicyArgs={action:'layout-policy-save',library,id:derivedItem.id,expectedVersion:1,policy:verifyPolicy,confirm:true};
   await manage(savePolicyArgs,403,{principal:{kind:'test-non-owner'}});
   await manage({...savePolicyArgs,confirm:false},400);
   const savedLayout=await manage(savePolicyArgs);

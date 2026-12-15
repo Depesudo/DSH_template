@@ -232,6 +232,87 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        button('生成并下载待审核 Word 骨架',()=>run(generate),busy||!valid)):null);
  }
 
+ function FamilyPanel({library,busy,run,status}){
+   const [templates,setTemplates]=useState([]),[selected,setSelected]=useState([]);
+   const [families,setFamilies]=useState([]),[analysis,setAnalysis]=useState(null),[reviews,setReviews]=useState({});
+   const [preset,setPreset]=useState('gongwen'),[name,setName]=useState(''),[description,setDescription]=useState('');
+   const [exceptions,setExceptions]=useState(''),[editing,setEditing]=useState(null),[pending,setPending]=useState([]);
+   async function refresh(signal){
+     const [c,f]=await Promise.all([api({action:'batch-candidates'},signal),api({action:'family-list',library},signal)]);
+     signal.throwIfAborted();
+     setTemplates((c.items??[]).filter(x=>x.registered&&['docx','md','txt'].includes(x.format)));
+     setFamilies(f.families??[]);
+     status('已读取参考模板与已保存模板族。');
+   }
+   async function load(item,signal){
+     const f=await api({action:'family-get',library,id:item.id},signal);signal.throwIfAborted();
+     setEditing(f);setName(f.name);setDescription(f.description??'');setPreset(f.preset);
+     setSelected(f.sources.map(x=>x.id));setPending(f.sections);setAnalysis(null);
+     setExceptions(f.exceptions.map(x=>x.label+'：'+x.reason).join('\n'));
+     status(f.sourceStatus?.some(x=>x.stale)?'来源版本已变化，请重新分析后审核。':'已载入模板族，请重新分析来源并审核更新。');
+   }
+   async function analyze(signal){
+     const members=templates.filter(x=>selected.includes(x.id)).map(x=>({id:x.id,version:x.version,sha256:x.sha256}));
+     if(members.length<2||members.length>20)throw Error('请选择2至20份 DOCX、MD 或 TXT 注册模板');
+     const a=await api({action:'family-analyze',library,members,preset},signal);signal.throwIfAborted();
+     const prior=new Map(pending.map(x=>[x.candidateKey,x]));
+     setReviews(Object.fromEntries(a.candidates.map(c=>[c.candidateKey,{include:!!prior.get(c.candidateKey)||(!pending.length&&c.kind==='section'&&c.sourceCount>=Math.ceil(members.length/2)),required:!!prior.get(c.candidateKey)?.required}])));
+     setAnalysis(a);status('分析完成：'+a.sourceCount+' 份来源、'+a.candidateCount+' 项结构候选；请管理员审核。');
+   }
+   async function save(signal){
+     if(!analysis)throw Error('请先分析参考模板');
+     const sections=analysis.candidates.filter(c=>reviews[c.candidateKey]?.include).map(c=>({candidateKey:c.candidateKey,required:!!reviews[c.candidateKey]?.required}));
+     if(!sections.length)throw Error('请至少纳入一项结构候选');
+     const exceptionRows=exceptions.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
+       const parts=line.split(/[：:]/),label=(parts.shift()??'').trim(),reason=parts.join('：').trim();
+       if(!label||!reason)throw Error('例外格式为：名称：原因');
+       return {label,reason,sourceIds:[]};
+     });
+     if(!globalThis.confirm('确认保存管理员审核的模板族规范？不会修改参考模板，预设提示也不会自动成为强制要求。'))return;
+     const result=await api({action:'family-save',library,...(editing?{id:editing.id}:{}),name:name.trim(),description:description.trim(),preset,
+       members:analysis.sources.map(s=>({id:s.id,version:s.version,sha256:s.sha256})),analysisId:analysis.analysisId,
+       sections,exceptions:exceptionRows,expectedRevision:editing?.revision??0,confirm:true},signal);
+     signal.throwIfAborted();setEditing(result);setPending(result.sections);setAnalysis(null);
+     const list=await api({action:'family-list',library},signal);signal.throwIfAborted();setFamilies(list.families??[]);
+     status('已保存模板族 '+result.name+'，修订 '+result.revision+'；原模板未修改。');
+   }
+   function toggle(id,value){setSelected(old=>value?[...old.filter(x=>x!==id),id]:old.filter(x=>x!==id));setAnalysis(null);}
+   return h('section',{className:'tc-card','aria-label':'模板族及通用版式规范','data-template-families':''},
+     h('h4',null,'M4 模板族及通用版式规范'),
+     h('p',{className:'tc-muted'},'模板族不同于分类。汇总多份已注册参考模板中的共性章节、关键块、变体和出现频率；管理员审核后保存，不自动修改原模板。'),
+     h('div',{style:group},button('刷新参考模板与模板族',()=>run(refresh),busy),h('span',{className:'tc-pill'},'已保存 '+families.length+' 个模板族')),
+     families.length?h('div',{className:'tc-batch-list'},...families.map(item=>h('article',{className:'tc-item',key:item.id},
+       h('strong',null,item.name+' · 修订 '+item.revision),
+       h('p',{className:'tc-meta'},'来源 '+item.sourceCount+' 份 · 结构 '+item.sectionCount+' 项 · 必需 '+item.requiredCount+' 项 · 例外 '+item.exceptionCount+' 项'),
+       item.stale?h('p',{className:'tc-muted'},'来源版本已变化，规范已过期。'):null,
+       button('载入并重新审核',()=>run(signal=>load(item,signal)),busy))):h('p',{className:'tc-muted'},'尚无已保存模板族。'),
+     h('div',{style:{borderTop:'1px solid var(--tc-line)',marginTop:12,paddingTop:12}},
+       h('h4',null,editing?'更新模板族':'新建模板族'),
+       label('模板族名称',field(name,setName,{disabled:busy,maxLength:80,placeholder:'例如：公司行政公文'})),
+       label('用途说明',h('textarea',{value:description,onChange:e=>setDescription(e.target.value),disabled:busy,maxLength:500,rows:2,style:inputStyle})),
+       label('检查预设',h('select',{value:preset,onChange:e=>{setPreset(e.target.value);setAnalysis(null);},disabled:busy,style:inputStyle},
+         h('option',{value:'gongwen'},'公文（仅检查提示）'),h('option',{value:'technical_report'},'技术报告（仅检查提示）'),h('option',{value:'custom'},'自定义'))),
+       h('p',{className:'tc-muted'},'预设不代表国家标准、法律要求或行业强制条款。首阶段支持 DOCX、MD、TXT；PDF 请先经 M2 生成并审核为 DOCX。'),
+       h('div',{className:'tc-toolbar'},button('全选',()=>{setSelected(templates.map(x=>x.id));setAnalysis(null);},busy||!templates.length),button('清空',()=>{setSelected([]);setAnalysis(null);},busy||!selected.length),h('span',{className:'tc-pill'},'已选 '+selected.length+' / 20')),
+       templates.length?h('div',{className:'tc-batch-list'},...templates.map(item=>h('label',{className:'tc-item',key:item.id,style:{display:'grid',gridTemplateColumns:'22px minmax(0,1fr)',alignItems:'start',gap:8}},
+         h('input',{type:'checkbox',checked:selected.includes(item.id),disabled:busy,onChange:e=>toggle(item.id,e.target.checked)}),
+         h('span',null,h('strong',null,item.name),h('span',{className:'tc-meta'},' · '+item.category+' · '+item.format.toUpperCase()+' · v'+item.version))))):h('p',{className:'tc-muted'},'请先发布至少两份 DOCX、MD 或 TXT 模板。'),
+       h('div',{className:'tc-toolbar'},button('分析所选模板',()=>run(analyze),busy||selected.length<2||selected.length>20),analysis?h('span',{className:'tc-pill'},analysis.analysisId.slice(0,12)):null)),
+     analysis?h('div',{style:{marginTop:12,borderTop:'1px solid var(--tc-line)',paddingTop:12}},
+       h('h4',null,'结构候选 · 管理员审核'),
+       h('p',{className:'tc-muted'},'频率表示出现该结构的来源比例，不代表强制要求。'),
+       ...analysis.hints.map(x=>h('p',{className:'tc-muted',key:x.label},'检查提示：'+x.label+'（'+x.note+'）')),
+       ...analysis.candidates.map(c=>h('article',{className:'tc-item',key:c.candidateKey},
+         h('div',{style:group},h('strong',null,c.kind==='section'?'章节候选':'关键块候选'),h('span',{className:'tc-pill'},c.sourceCount+'/'+analysis.sourceCount+' 份'),h('span',{className:'tc-pill'},c.occurrences+' 次')),
+         h('p',null,c.label),
+         c.variants.length>1?h('p',{className:'tc-muted'},'变体：'+c.variants.map(v=>v.text).join(' / ')):null,
+         h('div',{style:group},
+           h('label',null,h('input',{type:'checkbox',checked:!!reviews[c.candidateKey]?.include,disabled:busy,onChange:e=>setReviews(old=>({...old,[c.candidateKey]:{...old[c.candidateKey],include:e.target.checked,required:e.target.checked&&old[c.candidateKey]?.required}}))}),' 纳入规范'),
+           h('label',null,h('input',{type:'checkbox',checked:!!reviews[c.candidateKey]?.required,disabled:busy||!reviews[c.candidateKey]?.include,onChange:e=>setReviews(old=>({...old,[c.candidateKey]:{...old[c.candidateKey],required:e.target.checked}}))}),' 标记为必需')))),
+       label('例外说明（每行：名称：原因）',h('textarea',{value:exceptions,onChange:e=>setExceptions(e.target.value),disabled:busy,rows:3,style:inputStyle})),
+       h('div',{className:'tc-toolbar'},button(editing?'保存新修订':'保存已审核模板族',()=>run(save),busy||!name.trim()),button('清除本次分析',()=>{setAnalysis(null);setPending([]);},busy))):null,
+     h('p',{className:'tc-muted'},'来源模板 ID、版本及 SHA256 会固定记录。来源升级或替换后，模板族标记过期，需重新分析审核；模板分类不参与模板族身份。'));
+ }
  function LayoutVerifyPanel({library,busy,run,status}){
    const [sourceFile,setSourceFile]=useState(null),[outputFile,setOutputFile]=useState(null);
    const [preview,setPreview]=useState(null),[anchors,setAnchors]=useState(''),[flowAnchors,setFlowAnchors]=useState(''),[relations,setRelations]=useState('');
@@ -561,6 +642,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      h('div',{role:'status','aria-live':'polite',className:'tc-status'},busy?'处理中… '+status:status),
      h(LayoutCorrectPanel,{library:list?.library,busy,run,status:T}),
      h(LayoutVerifyPanel,{library:list?.library,busy,run,status:T}),
+     h(FamilyPanel,{library:list?.library,busy,run,status:T}),
      list?h('details',{className:'tc-paths'},h('summary',null,'当前模板目录与输出目录'),h('div',null,'模板目录：'+list.template_dir),h('div',null,'输出目录：'+list.output_dir)):null,
      ready?h('div',{style:panel,className:'tc-card','data-template-health':''},
        h('strong',null,'运行状态'),

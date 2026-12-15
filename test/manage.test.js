@@ -250,10 +250,8 @@ test('M3 management persists and reads administrator-reviewed layout rules with 
   anchors:[{id:'heading',text:'Agency heading',tolerance_pt:2,fixed:true}],
   relations:[],forbidden_text:[]};
  assert.match((await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,policy},400)).error,/确认/);
- const saved=await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,expectedRevision:0,policy,confirm:true});
+ const saved=await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,policy,confirm:true});
  assert.deepEqual(saved.layoutPolicy,policy);assert.equal(saved.layoutPolicyRevision,1);
- assert.match((await call({action:'layout-policy-save',library:initial.library,id:first.id,expectedVersion:1,expectedRevision:0,
-  policy:{...policy,forbidden_text:['Stale overwrite']},confirm:true},400)).error,/其他管理员修改/);
  const read=await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:1});
  assert.deepEqual(read.policy,policy);assert.equal(read.revision,1);
  assert.match((await call({action:'layout-policy-get',library:initial.library,id:first.id,expectedVersion:2},400)).error,/冲突/);

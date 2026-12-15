@@ -11,6 +11,7 @@ import {pdfSkeleton} from './pdf-skeleton.js';
 import {layoutEvidence} from './layout-evidence.js';
 import {layoutCorrection} from './layout-correction.js';
 import {validateDerivePolicy} from './derive.js';
+import {analyzeTemplateFamily,listTemplateFamilies,getTemplateFamily,saveTemplateFamily} from './family.js';
 
 export const MANAGEMENT_PATH='/api/dsh-template-center/manage';
 const FILE_LIMIT=25*1024*1024;
@@ -147,6 +148,26 @@ export function createManagementHandler(config){
              !b.policy||typeof b.policy!=='object'||Array.isArray(b.policy))throw Error('保存版式规则必须指定模板版本、当前规则修订号、审核规则并由管理员明确确认');
           request.signal.throwIfAborted();
           return json(await saveLayoutPolicy(source,b));
+        }
+        case 'family-list':{
+          record(b,['action','library']);
+          return json({families:await listTemplateFamilies(source)});
+        }
+        case 'family-get':{
+          record(b,['action','library','id']);
+          return json(await getTemplateFamily(source,{id:b.id}));
+        }
+        case 'family-analyze':{
+          record(b,['action','library','members','preset']);
+          const result=await analyzeTemplateFamily(config,source,{members:b.members,preset:b.preset});
+          request.signal.throwIfAborted();
+          return json(result);
+        }
+        case 'family-save':{
+          record(b,['action','library','id','name','description','preset','members','analysisId','sections','exceptions','expectedRevision','confirm']);
+          const result=await saveTemplateFamily(config,source,b);
+          request.signal.throwIfAborted();
+          return json(result);
         }
         case 'layout-preview':
         case 'layout-verify':{

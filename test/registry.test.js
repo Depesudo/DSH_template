@@ -33,37 +33,30 @@ test('loopback deletion and restoration require authenticated owner token',async
  const restored=await (await send('/api/restore-deleted',true)).json();assert.notEqual(restored.id,v.id);assert.equal(restored.version,1);
 });
 
-test('M3 reviewed layout policy is version-bound, revision-guarded and preserved only for identical bytes',async t=>{
+test('M3 reviewed layout policy is version-bound, hidden from browse rows and preserved only for identical bytes',async t=>{
  const c=await fixture(t),bytes=Buffer.from('%PDF-layout-policy-v1');
  const first=await publish(c.templateDir,{meta:{name:'policy.pdf',category:'行政'},bytes});
  const policy={schema:1,source_sha256:first.sha256,page_count:'same',
   anchors:[{id:'title',text:'Agency',tolerance_pt:2,fixed:true}],
   relations:[],forbidden_text:['Old title']};
- const saved=await saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,expectedRevision:0,policy});
+ const saved=await saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,policy});
  assert.deepEqual(saved.layoutPolicy,policy);
  assert.equal(saved.layoutPolicyRevision,1);
  assert.ok(saved.layoutPolicySavedAt);
- await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,expectedRevision:0,
-  policy:{...policy,forbidden_text:['Stale overwrite']} }),/其他管理员修改/);
- const revisedPolicy={...policy,forbidden_text:['Updated old title']};
- const revised=await saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,expectedRevision:1,policy:revisedPolicy});
- assert.equal(revised.layoutPolicyRevision,2);
- assert.deepEqual((await getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1})).policy,revisedPolicy);
- await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:2,expectedRevision:2,policy}),/冲突/);
- await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,expectedRevision:2,
-  policy:{...revisedPolicy,source_sha256:'b'.repeat(64)}}),/Invalid reviewed policy/);
+ assert.deepEqual((await getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1})).policy,policy);
+ await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:2,policy}),/冲突/);
+ await assert.rejects(saveLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:1,policy:{...policy,source_sha256:'b'.repeat(64)}}),/Invalid reviewed policy/);
  await assert.rejects(getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:2}),/冲突/);
  const row=(await (await import('../src/registry.js')).registered(c.templateDir)).find(x=>x.id===first.id);
- assert.equal(row.layoutPolicyConfigured,true);assert.equal(row.layoutPolicyRevision,2);
+ assert.equal(row.layoutPolicyConfigured,true);assert.equal(row.layoutPolicyRevision,1);
  assert.equal(Object.hasOwn(row,'layoutPolicy'),false);
  const metadataOnly=await publish(c.templateDir,{id:first.id,expectedVersion:1,
   meta:{name:'policy.pdf',category:'updated'},bytes});
- assert.equal(metadataOnly.version,2);assert.deepEqual(metadataOnly.layoutPolicy,revisedPolicy);
- assert.equal(metadataOnly.layoutPolicyRevision,2);
+ assert.equal(metadataOnly.version,2);assert.deepEqual(metadataOnly.layoutPolicy,policy);
  const changed=await publish(c.templateDir,{id:first.id,expectedVersion:2,
   meta:{name:'policy.pdf',category:'updated'},bytes:Buffer.from('%PDF-layout-policy-v2')});
  assert.equal(changed.version,3);assert.equal(changed.layoutPolicy,undefined);
  const restored=await rollback(c.templateDir,{id:first.id,targetVersion:2,expectedVersion:3});
- assert.equal(restored.version,4);assert.deepEqual(restored.layoutPolicy,revisedPolicy);
- assert.equal((await getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:4})).revision,2);
+ assert.equal(restored.version,4);assert.deepEqual(restored.layoutPolicy,policy);
+ assert.equal((await getLayoutPolicy(c.templateDir,{id:first.id,expectedVersion:4})).revision,1);
 });

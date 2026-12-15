@@ -17,3 +17,14 @@ test('M3 template_verify is registered with saved-policy-by-default contract',as
  await assert.rejects(tool.execute({}),/参数无效/);
  await assert.rejects(tool.execute({id:'x',sha256:'x',version:'1',outputPath:'/tmp/output.pdf',policy:{}}),/参数无效/);
 });
+
+test('M4 template family read tools are registered read-only',async()=>{
+ const tools=[];
+ apply({tools:{register(tool){tools.push(tool);}}},{});
+ const list=tools.find(x=>x.name==='template_family_list');
+ const detail=tools.find(x=>x.name==='template_family_detail');
+ assert(list&&detail);
+ assert.deepEqual(detail.parameters.required,['id']);
+ assert.equal(Object.keys(list.parameters.properties).length,0);
+ await assert.rejects(detail.execute({}),/参数无效/);
+});
