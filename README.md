@@ -18,7 +18,7 @@
 | 运行配置 | 目录、Python、PDF 字体及版式工具 |
 | 版式验证 | PDF/DOCX 页数、文本位置、段间关系和残留检查；规则绑定模板版本 |
 | 受控修正 | 管理员审核后调整 DOCX 段落格式 |
-| 模板族 | 汇总多份参考模板的章节、关键块、变体及频率，管理员审核后形成通用规范 |
+| 模板族 | 汇总多份模板的章节与关键块，管理员审核后复用 |
 
 ## 支持格式
 
@@ -40,16 +40,16 @@
 
 - 模板目录与输出目录不得重叠；候选字段和派生区域需人工审核发布。
 - Excel 公式由 Office/WPS 重算；静态或扫描 PDF 不自动填表；中文表单需配置获准字体。
-- M3 测量需本地 Poppler `pdftotext`；DOCX 还需 LibreOffice `soffice`。`pdftocairo` 可选，用于第一页预览。工具不随离线包分发，也不会自动下载。
-- 仅用可信模板。插件无需外网；生成后核对旧内容、字体和实际版式。
+- M3 测量需本地 Poppler；DOCX 另需 LibreOffice。工具不随包提供。
+- 仅用可信模板；生成后核对旧内容、字体和版式。
 
 ## 安装、升级与排错
 
-- Linux 通用轻量包：解压后在 DSH「添加插件」选择可信本地 `plugin.tgz`；保留该文件。完整包按手册安装。
+- Linux 轻量包：在 DSH「添加插件」选择可信本地 `plugin.tgz`。
 - Windows 完整包：运行 `tools/install-offline.cmd`，选择推荐模式 1。
-- Linux 旧 TGZ 缺失：备份并停止宿主，执行 `sh tools/install-offline.sh --native web`（替换实际 profile）；勿手删锁文件。
+- Linux 旧 TGZ 缺失：备份后执行 `sh tools/install-offline.sh --native web`（替换实际 profile）；勿手删锁。
 - 健康检查失败：检查目录权限及 Python 3.10+；完整包使用内置运行时。
 
-兼容 Harness：0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3。
+兼容 Harness：0.2.2-rc.3、rc.5、0.2.3-alpha.3。
 
-详细操作见 [使用手册](docs/user-guide.md)；M3 见 [版式验证指南](docs/m3-layout-verification.md)。M4 模板族首阶段仅分析已注册 DOCX、MD、TXT 模板，PDF 需先审核为 DOCX。源码构建离线套件的流程见 [离线构建说明](docs/build-offline.md)。
+详见[使用手册](docs/user-guide.md)、[M3指南](docs/m3-layout-verification.md)及[离线构建说明](docs/build-offline.md)。M4 首阶段分析 DOCX/MD/TXT，PDF 须先转为已审核 DOCX。
