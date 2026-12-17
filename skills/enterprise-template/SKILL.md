@@ -28,11 +28,11 @@ description: 使用企业批准的本地模板完成文档生成：检索模板�
 仅当 modes 含 derive 才调用 `template_generate`，传 mode: "derive"、id、sha256、version 和 edits：按 derivePolicy.regions 的 label/instructions 组织用户已确认事实，对每个 region 原样引用 location 和 sourceSha256，传新的非空单段 text。所有已审核区域必须提交，不得新增/删除段落或编辑未审核位置，不得同时使用 values。未选区域保留原文，务必提示核对历史业务内容；同值替换须核对。没有审核策略或有字段填充冲突时不要自行写原文件，不可声称仿造版式等于原模板。structural_pass 与 protected_markup_preserved 证明程序结构和受保护标记一致，仍不代表分页、字体和真实渲染一致。模板族工具尚未提供，不得假装可调用。
 
 ## 静态 PDF 骨架
-静态 PDF 不得直接填充或派生。若用户需要可编辑文档，指导管理员在插件运行配置中指定已批准的本地 pdftotext，再在「PDF 转 Word」选择已注册的 PDF 或本地文件并解析正文、逐行审核固定文本和可变字段、下载待复核 DOCX。该入口仅供管理员使用，不是智能体工具。原 PDF 保持不变；扫描页及无法可靠解释的复杂布局需人工处理。不得声称骨架与原 PDF 视觉等价，也不得把估算页边距、缩进、段间距当作真实渲染坐标。管理员在 Office/WPS 核对并作为新 DOCX 审核发布后，重新调用 template_search、template_detail，使用已审核字段调用 template_generate；未发布骨架不得视为模板库资产。
+静态 PDF 不得直接填充或派生。若用户需要可编辑文档，完整包直接在「PDF 转 Word」选择已注册的 PDF 或本地文件并解析正文、逐行审核固定文本和可变字段、下载待复核 DOCX。该入口仅供管理员使用，不是智能体工具。原 PDF 保持不变；扫描页及无法可靠解释的复杂布局需人工处理。不得声称骨架与原 PDF 视觉等价，也不得把估算页边距、缩进、段间距当作真实渲染坐标。管理员在 Office/WPS 核对并作为新 DOCX 审核发布后，重新调用 template_search、template_detail，使用已审核字段调用 template_generate；未发布骨架不得视为模板库资产。
 
 
 ## 实测版式验证
-仅当模板当前版本已经保存管理员审核的来源哈希绑定版式规则时，才可调用 `template_verify`。管理员在「版式工具」的「版式检查」中测量原稿并保存规则；智能体先用 `template_detail` 读取模板 id、sha256、version 和已保存 layoutPolicy，再用 `template_generate` 生成文档，随后传入相同的 template id、sha256、version 和生成结果返回的绝对 output path。工具自动读取模板当前版本的已保存规则；不要自行创建、修改或传入另一份 policy。output path 必须来自本插件输出目录；不可传任意本机文件路径。policy 包含 source_sha256、page_count、anchors、relations、forbidden_text；不得自行猜测锚点、容差或旧文本。DOCX 需管理员配置可信本地 LibreOffice soffice，PDF/DOCX 测量均需本地 Poppler pdftotext；管理页可选配置 pdftocairo 显示第一页栅格预览。预览不是像素差分或验收结论。工具不自动安装、不联网。结果 pass/fail/not_verified：缺少文本层、锚点不唯一、渲染器/解析器不同或证据不足时不得报告通过。验证为只读，不自动修复、不发布、不替代 Office/WPS 视觉及业务审核。若无管理员 policy 或测量依赖，说明无法验证并请管理员配置。
+仅当模板当前版本已经保存管理员审核的来源哈希绑定版式规则时，才可调用 `template_verify`。管理员在「版式工具」的「版式检查」中测量原稿并保存规则；智能体先用 `template_detail` 读取模板 id、sha256、version 和已保存 layoutPolicy，再用 `template_generate` 生成文档，随后传入相同的 template id、sha256、version 和生成结果返回的绝对 output path。工具自动读取模板当前版本的已保存规则；不要自行创建、修改或传入另一份 policy。output path 必须来自本插件输出目录；不可传任意本机文件路径。policy 包含 source_sha256、page_count、anchors、relations、forbidden_text；不得自行猜测锚点、容差或旧文本。先查看 template_health 中的 document_tools。完整包自带本地 LibreOffice 和 Poppler，路径留空即可。轻量包需管理员配置工具。预览不是像素差分或验收结论。工具不自动安装、不联网。结果 pass/fail/not_verified：缺少文本层、锚点不唯一、渲染器/解析器不同或证据不足时不得报告通过。验证为只读，不自动修复、不发布、不替代 Office/WPS 视觉及业务审核。若无管理员 policy 或测量依赖，说明无法验证并请管理员配置。
 
 
 ## 管理员受控版式修正

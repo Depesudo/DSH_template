@@ -64,6 +64,9 @@ def inspect_docx(data):
 def command(args,cwd,timeout=60,limit=65536):
     with tempfile.TemporaryFile(dir=cwd) as out,tempfile.TemporaryFile(dir=cwd) as err:
         env={"HOME":cwd,"TMPDIR":cwd,"TEMP":cwd,"TMP":cwd,"PATH":os.environ.get("PATH",""),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8"}
+        if os.name=='nt':
+            for key in ('SystemRoot','WINDIR','LOCALAPPDATA','APPDATA','USERPROFILE','ProgramData'):
+                if key in os.environ:env[key]=os.environ[key]
         with subprocess.Popen(args,cwd=cwd,env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=err,shell=False) as child:
             deadline=time.monotonic()+timeout
             try:

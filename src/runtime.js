@@ -53,7 +53,7 @@ export async function resolvePython(config={}){
  if(existsSync(marker)){
   try{
    const m=JSON.parse(await readFile(marker,'utf8'));
-   if(m.platform!==process.platform||m.arch!==process.arch||process.arch!=='x64'||!['win32','linux'].includes(process.platform))return {source:'bundled-incompatible',ready:false,reason:'Bundled runtime OS/architecture mismatch'};
+   if(m.platform!==process.platform||m.arch!==process.arch||!(process.platform==='linux'&&['x64','arm64'].includes(process.arch)||process.platform==='win32'&&process.arch==='x64'))return {source:'bundled-incompatible',ready:false,reason:'Bundled runtime OS/architecture mismatch'};
    const executable=join(root,'runtime','python',...(process.platform==='win32'?['python.exe']:['bin','python3']));
    const result=await probePython(executable);
    if(result.ready&&result.version!==m.python)return {executable,source:'bundled',ready:false,reason:'Bundled Python version mismatch'};

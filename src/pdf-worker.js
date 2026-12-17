@@ -57,7 +57,7 @@ function publicReport(doc,entries){
  const writable=entries.filter(e=>e.writable),exposed=writable.slice(0,80);
  return {fields:[],candidates:exposed.map(({id,label,kind,options})=>({id,label,kind,options})),snippets:[],partNames:{},
   structure:[{kind:'pdf_pages',location:'pdf',text:'PDF · '+doc.getPageCount()+' 页'},...exposed.slice(0,79).map(e=>({kind:'pdf_field',location:e.id,text:e.label}))],
-  preview_limited:writable.length>80,warnings:writable.length?['仅审核并填写受支持的 AcroForm 字段；静态 PDF、扫描件和签名不自动修改。中文填写需要管理员配置并获准嵌入的字体。']:['没有受支持的可填写表单字段，PDF 只支持原样复制；扫描件可另用本地 OCR 预览。']};
+  preview_limited:writable.length>80,warnings:writable.length?['仅审核并填写受支持的 AcroForm 字段；静态 PDF、扫描件和签名不自动修改。中文填写可使用完整包内置字体，或指定获准嵌入的字体。']:['没有受支持的可填写表单字段，PDF 只支持原样复制；扫描件可另用本地 OCR 预览。']};
 }
 async function main(){
  const {mode,bytes,values,bindings,font}=workerData;

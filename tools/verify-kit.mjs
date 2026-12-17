@@ -96,8 +96,11 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
     const windows=manifest.platform==='win32',linux=manifest.platform==='linux';
     const nodePath=windows?'runtime/node/node.exe':'runtime/node/node';
     const pythonExe=windows?'runtime/python/python.exe':'runtime/python/bin/python3';
-    if(!(windows||linux)||manifest.arch!=='x64'||manifest.nodeRuntime?.mode!=='bundled'||manifest.nodeRuntime.executable!==nodePath||manifest.python?.mode!=='bundled'||manifest.python.executable!==pythonExe)throw Error('Invalid self-contained runtime metadata');
+    if(!(windows&&manifest.arch==='x64'||linux&&['x64','arm64'].includes(manifest.arch))||manifest.nodeRuntime?.mode!=='bundled'||manifest.nodeRuntime.executable!==nodePath||manifest.python?.mode!=='bundled'||manifest.python.executable!==pythonExe)throw Error('Invalid self-contained runtime metadata');
     for(const p of [nodePath,pythonExe,'runtime/node/LICENSE','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/pnpm/bin/pnpm.cjs','runtime/bundled.json','runtime-provenance.json',...(windows?['runtime/node/npm.cmd','runtime/node/pnpm.cmd']:['runtime/bin/pnpm'])])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
+    const bundled=JSON.parse(await readFile(join(dir,'runtime','bundled.json'),'utf8'));
+    if(bundled.documents&&(bundled.arch!==manifest.arch||bundled.platform!==manifest.platform||
+      !actual['runtime/document-tools.zip']||actual['runtime/document-tools.zip']!==bundled.documents.sha256))throw Error('Document runtime manifest mismatch');
     const nodeExe=join(dir,...nodePath.split('/'));
     const probe=spawnSync(nodeExe,['--version'],{encoding:'utf8',timeout:5000,windowsHide:true});
     if(probe.status!==0||probe.stdout?.trim()!==manifest.nodeRuntime.version)throw Error('Private Node version mismatch or unavailable');

@@ -1,4 +1,5 @@
 // Connected build only. Run via npm run offline:build -- ... . Never run on isolated targets.
+import {createHash} from 'node:crypto';
 import {mkdtemp,mkdir,cp,readFile,writeFile,rename,rm,lstat,realpath} from 'node:fs/promises';
 import {resolve,dirname,join,relative,isAbsolute,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -25,13 +26,17 @@ try{
   console.log('Offline kit build target: '+process.platform+'/'+process.arch+' '+process.version+' '+(full?'self-contained':'preinstalled-preview'));
   if(process.platform==='win32'&&!full)throw Error('Windows default requires --node-dir and --python-dir; use tools/prepare-windows-runtime.ps1');
   const windows=process.platform==='win32',linux=process.platform==='linux';
-  if(full&&(!(windows||linux)||process.arch!=='x64'||!opt['--python-dir']||!opt['--runtime-record']))throw Error('Full kit requires Windows or Linux x64, approved Node/Python directories and runtime provenance record');
+  if(full&&(!(windows&&process.arch==='x64'||linux&&['x64','arm64'].includes(process.arch))||!opt['--python-dir']||!opt['--runtime-record']))throw Error('Full kit requires Windows x64 or Linux x64/arm64, approved Node/Python directories and runtime provenance record');
   if(portable&&opt['--python-dir'])throw Error('Linux portable lightweight build requires preinstalled Python, not a bundled runtime');
   if(opt['--python-dir']&&opt['--python-path'])throw Error('Choose exactly one Python input');
   if(opt['--python-exe']&&!opt['--python-dir'])throw Error('--python-exe requires --python-dir');
   await mkdir(dirname(out),{recursive:true});stage=await mkdtemp(join(dirname(out),'.offline-stage-'));
   const kit=join(stage,'kit'),packed=join(stage,'packed'),extract=join(stage,'extract');await mkdir(kit);await mkdir(packed);await mkdir(extract);
   let pythonPath=opt['--python-path'],python;
+  if(full){
+    const preparer=windows?'python':'python3';
+    run(preparer,[join(root,'tools','prepare-documents.py')],{cwd:root,timeout:1200000,stdio:'inherit'});
+  }
   if(opt['--python-dir']){
     const src=await realpath(opt['--python-dir']);await inventory(src); // reject links and unusual files before copy
     const dest=join(kit,'runtime','python');await mkdir(dirname(dest),{recursive:true});await cp(src,dest,{recursive:true,errorOnExist:true,force:false});
@@ -52,7 +57,14 @@ try{
     // Refuse to overwrite an existing source runtime, and clean up only our staging copy.
     await mkdir(runtime,{recursive:false});stagedRuntime=runtime;
     await cp(join(kit,'runtime','python'),join(runtime,'python'),{recursive:true,force:false,errorOnExist:true});
-    const marker=JSON.stringify({platform:process.platform,arch:'x64',python:python.version})+'\n';await writeFile(join(runtime,'bundled.json'),marker);await writeFile(join(kit,'runtime','bundled.json'),marker);
+    const archive=join(root,'dist','document-tools.zip');
+    const sha256=createHash('sha256').update(await readFile(archive)).digest('hex');
+    await cp(archive,join(runtime,'document-tools.zip'));
+    await cp(archive,join(kit,'runtime','document-tools.zip'));
+    const metadata=join(root,'dist','document-stage','payload');
+    await cp(join(metadata,'licenses'),join(kit,'third-party-licenses'),{recursive:true});
+    await cp(join(metadata,'sources.json'),join(kit,'document-sources.json'));
+    const marker=JSON.stringify({platform:process.platform,arch:process.arch,python:python.version,documents:{sha256}})+'\n';await writeFile(join(runtime,'bundled.json'),marker);await writeFile(join(kit,'runtime','bundled.json'),marker);
   }
   const originalRuntime=full?await inventory(join(kit,'runtime','python')):null;
   const report=JSON.parse(npm(['pack','--json','--pack-destination',packed]));
@@ -61,7 +73,7 @@ try{
   const tgz=join(packed,p.filename);const pnpmCli=opt['--pnpm-cli']??join(npm(['root','-g']).trim(),'pnpm','bin','pnpm.cjs');
   let nodeRuntime,provenance;
   if(full){
-    if(!paths.has('runtime/bundled.json'))throw Error('Embedded runtime marker omitted by npm pack');
+    if(!paths.has('runtime/bundled.json')||!paths.has('runtime/document-tools.zip'))throw Error('Embedded runtime marker omitted by npm pack');
     for(const name of (windows?['python.exe','python312.dll','python312.zip','LICENSE.txt']:['bin/python3','lib/python3.12/xml/dom/minidom.py']))if(!paths.has('runtime/python/'+name))throw Error('Embedded Python file omitted by npm pack: '+name);
     const src=await realpath(opt['--node-dir']);if(windows)await inventory(src);
     const nodeDir=join(kit,'runtime','node');await mkdir(nodeDir);
@@ -86,7 +98,7 @@ try{
     if(provenance.node?.version!=='24.9.0'||nodeRuntime.version!=='v'+provenance.node.version||provenance.python?.version!==(windows?'3.12.10':'3.12.12')||python.version!==provenance.python.version||![provenance.node.sha256,provenance.python.sha256].every(v=>/^[a-f0-9]{64}$/.test(v??'')))throw Error('Runtime provenance/version mismatch');
     await writeFile(join(kit,'runtime-provenance.json'),JSON.stringify({...provenance,pnpmVersion},null,2)+'\n');
   }
-  if(full){const nodeDir=join(kit,'runtime','node');const cleanPath=windows?nodeDir+';'+join(process.env.SystemRoot??'C:\\Windows','System32'):nodeDir;const env={...process.env,Path:cleanPath,PATH:cleanPath};run(join(kit,...nodeRuntime.executable.split('/')),[join(root,'tools','verify-package.mjs'),tgz,join(kit,'runtime','pnpm','bin','pnpm.cjs'),pythonPath,'bundled'],{env,stdio:'inherit'});}else await verifyPackage(tgz,pnpmCli,pythonPath);
+  if(full){const nodeDir=join(kit,'runtime','node');const cleanPath=windows?nodeDir+';'+join(process.env.SystemRoot??'C:\\Windows','System32'):nodeDir;const env={...process.env,Path:cleanPath,PATH:cleanPath};run(join(kit,...nodeRuntime.executable.split('/')),[join(root,'tools','verify-package.mjs'),tgz,join(kit,'runtime','pnpm','bin','pnpm.cjs'),pythonPath,'bundled'],{env,stdio:'inherit',timeout:600000});}else await verifyPackage(tgz,pnpmCli,pythonPath);
   await cp(tgz,join(kit,'plugin.tgz'));
   run('tar',['-xzf',tgz,'-C',extract]);
   const packageDir=join(extract,'package');

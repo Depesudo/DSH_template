@@ -24,6 +24,9 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors) | Out-Null
             if ($errors.Count -gt 0) { throw ("PowerShell parse error in " + $_.Name + ": " + ($errors -join "; ")) }
           }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Prepare private Windows runtimes from official distributions
         shell: powershell
         run: .\tools\prepare-windows-runtime.ps1
@@ -214,9 +217,46 @@ jobs:
           sh test/linux_preinstalled_smoke.sh dist/downloaded-kit /usr/bin/python3
 
 
+  linux-arm64-self-contained:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.9.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
+      - name: Full ARM64 offline kit with document tools
+        id: full_arm
+        run: |
+          sh tools/prepare-linux-runtime.sh
+          npm run offline:build -- --node-dir dist/linux-runtime/node-v24.9.0-linux-arm64 --python-dir dist/linux-runtime/python-normalized --runtime-record dist/linux-runtime/runtime-provenance.json --out dist/offline-kit
+          sh test/linux_installer_smoke.sh dist/offline-kit
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir -p dist/release
+          tar -czf "dist/release/dsh-template-center-$version-linux-arm64.tar.gz" -C dist/offline-kit .
+      - name: Test full ARM64 plugin in the field Harness
+        env:
+          HARNESS_VERSION: '0.2.2-rc.3'
+        run: |
+          mkdir -p "$RUNNER_TEMP/upstream-harness"
+          printf '{"name":"dsh-compat-host","version":"1.0.0","private":true}\n' > "$RUNNER_TEMP/upstream-harness/package.json"
+          npm install --prefix "$RUNNER_TEMP/upstream-harness" --engine-strict --no-audit --no-fund --save-exact "@deepseek-ai/dsh@$HARNESS_VERSION"
+          node ci/upstream-host-smoke.mjs "$RUNNER_TEMP/upstream-harness" dist/offline-kit "$HARNESS_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-template-center-${{ steps.full_arm.outputs.version }}-linux-arm64-self-contained-attempt-${{ github.run_attempt }}
+          path: dist/release/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
   linux-self-contained:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     outputs:
       artifact-id: ${{ steps.upload_linux_full.outputs.artifact-id }}
     steps:
@@ -550,7 +590,7 @@ jobs:
           M2_PDFTEXT="$(command -v pdftotext)" M2_PDFFONTS="$(command -v pdffonts)" M3_PDFCAIRO="$(command -v pdftocairo)" node ci/client-ui-smoke.mjs "$RUNNER_TEMP/template-client-smoke"
 
   compatibility-gate:
-    needs: [windows-self-contained, linux-preinstalled-preview, linux-preinstalled-arm64, linux-self-contained, upstream-harness, upstream-harness-linux, upstream-harness-linux-arm64, client-ui-smoke, real-office-interoperability]
+    needs: [windows-self-contained, linux-preinstalled-preview, linux-preinstalled-arm64, linux-self-contained, linux-arm64-self-contained, upstream-harness, upstream-harness-linux, upstream-harness-linux-arm64, client-ui-smoke, real-office-interoperability]
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Windows and Linux x64 runtime kits, one universal Linux lightweight artifact verified on native x64 and ARM64, ARM64 field Node 26.8.2 installer regression, exact Harness matrices, authenticated management, Chromium, real OOXML read-back and artifact checks passed. Desktop GUI and Office/WPS visual field acceptance remain separate."
+      - run: echo "Windows x64 and Linux x64/arm64 full document toolkits, one universal Linux lightweight artifact verified on native x64 and ARM64, ARM64 field Node 26.8.2 installer regression, exact Harness matrices, authenticated management, Chromium, real OOXML read-back and artifact checks passed. Desktop GUI and Office/WPS visual field acceptance remain separate."

@@ -1,3 +1,4 @@
+import {documentHealth} from './document-tools.js';
 import {roots} from './core.js';
 
 import {resolvePython} from './runtime.js';
@@ -9,5 +10,8 @@ export async function health(config={}) {
   const python=await resolvePython(config);
   let pdfReady=false;try{import.meta.resolve('pdf-lib');import.meta.resolve('@pdf-lib/fontkit');pdfReady=true;}catch{}
   const fonts=await fontInventory();
-  return {storage,python,font_inventory:{status:fonts.status,source:fonts.source,detected_count:fonts.families.length},core_ready:storage.ready,office_ready:storage.ready&&python.ready,pdf_ready:storage.ready&&pdfReady,network_required:false,notes:['Plugin tools use local files and local Python only. DSH and the selected model are separate prerequisites.','PDF supports reviewed AcroForm fields; static/scanned PDFs are copy-only. Optional local fonts/OCR are separately prepared.']};
+  const document_tools=await documentHealth(config);
+  const pdf_text_ready=storage.ready&&python.ready&&document_tools.pdfTextPath.ready;
+  return {storage,python,document_tools,pdf_text_ready,docx_layout_ready:pdf_text_ready&&document_tools.sofficePath.ready,
+    preview_ready:pdf_text_ready&&document_tools.pdfCairoPath.ready,font_inventory:{status:fonts.status,source:fonts.source,detected_count:fonts.families.length},core_ready:storage.ready,office_ready:storage.ready&&python.ready,pdf_ready:storage.ready&&pdfReady,network_required:false,notes:['Plugin tools use local files and local Python only. DSH and the selected model are separate prerequisites.','PDF supports reviewed AcroForm fields; static/scanned PDFs are copy-only. Optional local fonts/OCR are separately prepared.']};
 }

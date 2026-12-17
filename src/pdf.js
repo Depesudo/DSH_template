@@ -4,9 +4,9 @@ import {Worker} from 'node:worker_threads';
 import {readFile,lstat,realpath} from 'node:fs/promises';
 import {isAbsolute,extname} from 'node:path';
 const max=25*1024*1024;
-const get=v=>typeof v?.get==='function'?v.get():v;
+import {documentTool} from './document-tools.js';
 async function fontBytes(config){
- const path=get(config?.pdfFontPath);
+ const path=(await documentTool(config,'pdfFontPath',false))?.path;
  if(!path)return undefined;
  if(typeof path!=='string'||!isAbsolute(path)||!['.ttf','.otf'].includes(extname(path).toLowerCase()))throw Error('PDF 字体须为管理员确认的 TTF/OTF 绝对路径');
  const canonical=await realpath(path),st=await lstat(canonical);

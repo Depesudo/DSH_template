@@ -72,6 +72,31 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
     const pdfOut=await call('template_generate',{id:item.id,sha256:item.sha256,version:item.version,values:{project:'OFFLINE_PDF_OK'}});
     assert.equal((await PDFDocument.load(await readFile(pdfOut.path))).getForm().getTextField('Project').getText(),'OFFLINE_PDF_OK');
     assert.equal(ready.pdf_ready,true);
+    if(bundledPython){
+      assert(ready.pdf_text_ready&&ready.docx_layout_ready&&ready.preview_ready,JSON.stringify(ready.document_tools));
+      for(const t of Object.values(ready.document_tools))assert(t.ready&&t.source==='bundled',JSON.stringify(t));
+      const chinese=await call('template_generate',{id:item.id,sha256:item.sha256,version:item.version,values:{project:'项目审批'}});
+      assert.equal((await PDFDocument.load(await readFile(chinese.path))).getForm().getTextField('Project').getText(),'项目审批');
+      const {pdfSkeleton}=await import(pathToFileURL(join(installed,'src/pdf-skeleton.js')).href);
+      const {layoutEvidence}=await import(pathToFileURL(join(installed,'src/layout-evidence.js')).href);
+      const source=await PDFDocument.create();
+      source.addPage().drawText('Registered PDF',{x:60,y:740,size:14});
+      const bytes=Buffer.from(await source.save());
+      const preview=await pdfSkeleton({},bytes);
+      assert.equal(preview.report.status,'text_layer_preview');
+      assert.equal(preview.report.fonts.status,'document_inventory');
+      assert(preview.review_example.regions.length);
+      const docx=await pdfSkeleton({},bytes,{...preview.review_example,confirm:true,
+        regions:preview.review_example.regions.map(({id,text_sha256})=>({id,text_sha256,role:'fixed'}))});
+      for(const [format,data] of [['pdf',bytes],['docx',docx]]){
+        const evidence=await layoutEvidence({},data,'a.'+format,data,'b.'+format,undefined,{includeVisual:true});
+        for(const side of [evidence.source,evidence.output]){
+          assert(side.pages.some(p=>p.lines.some(l=>l.text.includes('Registered PDF'))),JSON.stringify(side.pages));
+          assert(side.visual_preview_png_base64,'Missing bundled page preview for '+format);
+        }
+      }
+      console.log('OFFLINE DOCUMENTS PASS: bundled binaries, empty config, Chinese form, PDF text, fonts, PDF to Word, DOCX rendering and page previews');
+    }
     const q=JSON.parse(await readFile(pdfOut.quality_path,'utf8'));assert.equal(q.status,'structural_pass');assert.equal(q.validation.kind,'pdf_acroform');assert.equal(q.output_sha256,pdfOut.output_sha256);
     // M1 bundled Python, no additional dependencies or font service.
     const deriveXml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Fixed</w:t></w:r></w:p><w:p><w:r><w:t>Old report</w:t></w:r></w:p><w:sectPr/></w:body></w:document>';

@@ -144,9 +144,11 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      columns(label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
        label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'}))),
      label('Python 路径（可选）',field(python,P,{disabled,placeholder:'Python 3.10 或更高版本的绝对路径'})),
-     h('div',{className:'tc-block'},
-       h('h4',null,'PDF 转 Word 与版式检查'),
-       hint('按需填写本机已安装工具的绝对路径。转 Word 和版式检查都需要 pdftotext，检查 DOCX 另需 LibreOffice。'),
+     hint('完整包已配套 PDF 工具、LibreOffice 和中文表单字体，路径留空即可使用。首次运行会在用户目录解压。'),
+     h('details',{className:'tc-block'},
+       h('summary',null,'高级设置 · 自定义文档工具和字体'),
+       hint('填写绝对路径可替换相应的内置工具。要恢复默认值，请清空对应路径并保存。'),
+       button('清空自定义工具和字体路径',()=>{setSoffice('');setPdfCairo('');setPdfFonts('');setPdfText('');setPdfFont('');},disabled),
        columns(label('PDF 正文解析器 · pdftotext',field(pdfText,setPdfText,{disabled,placeholder:'例如 /usr/bin/pdftotext'})),
          label('DOCX 渲染器 · soffice',field(soffice,setSoffice,{disabled,placeholder:'LibreOffice 的 soffice 路径'})),
          label('首页预览 · pdftocairo（可选）',field(pdfCairo,setPdfCairo,{disabled,placeholder:'pdftocairo 路径'})),
@@ -329,7 +331,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  }
 
  // Read the complete registry independently of the library's category, filters and pagination.
- function ToolWorkspace({tab,go,pdfId,onBusy,configured}){
+ function ToolWorkspace({tab,go,pdfId,onBusy}){
    const [snapshot,setSnapshot]=useState(null),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
    const [busy,setBusy]=useState(true),active=useRef(null);
    async function run(work){
@@ -354,13 +356,13 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    },[]);
    const Component={family:FamilyPanel,pdf:PdfPanel,verify:LayoutVerifyPanel,correct:LayoutCorrectPanel}[tab];
    return h('div',{'data-tool':tab},
-     busy||message?h('div',{className:'tc-status',role:failed?'alert':'status'},busy?'处理中…':message):null,
+     busy||message?h('div',{className:'tc-status',role:failed?'alert':'status'},busy?'处理中… 首次使用时需要准备本地工具。':message):null,
      !snapshot?(busy?null:actions(button('重新读取模板库',()=>run(refresh)),button('检查运行配置',()=>go('config')))):
      h(Component,{key:snapshot.library,library:snapshot.library,busy,run,status:setMessage,go,refresh,items:snapshot.items,
-       saved:snapshot.families,pdfId,configured}));
+       saved:snapshot.families,pdfId}));
  }
 
- function PdfPanel({library,busy,run,status,go,refresh,items,pdfId,configured}){
+ function PdfPanel({library,busy,run,status,go,refresh,items,pdfId}){
    const pdfs=items.filter(x=>x.format==='pdf');
    const [id,setId]=useState(pdfId||(pdfs.length===1?pdfs[0].id:''));
    const [local,setLocal]=useState(null),[mode,setMode]=useState(pdfs.length||pdfId?'registered':'local');
@@ -368,8 +370,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    return h('section',{className:'tc-card','aria-label':'PDF 转 Word','data-pdf-convert':''},
      h('h4',null,'PDF 转 Word'),
      hint('选择有文字层的 PDF，逐行审核后下载可编辑的 DOCX。扫描件需先识别文字。'),
-     configured?null:h('div',{className:'tc-callout'},'请先在运行配置中填写本机 pdftotext 的绝对路径，再解析 PDF。',
-       button('去配置解析器',()=>go('config'),busy)),
+     hint('完整版自动使用内置解析器。首次启动可能稍慢，请等待工具准备完成。'),
      h('div',{className:'tc-switch'},
        button('模板库中的 PDF（'+pdfs.length+'）',()=>{setMode('registered');status('');},busy,{'aria-pressed':mode==='registered'}),
        button('本地 PDF',()=>{setMode('local');status('');},busy,{'aria-pressed':mode==='local'})),
@@ -592,7 +593,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    return h('section',{className:'tc-card','aria-label':'版式检查','data-layout-verify':''},
      h('h4',null,'对比原稿与生成稿'),
      hint('上传两份同格式文件（PDF 或 DOCX，每份不超过 10 MiB）。先测量，再选择要检查的文字和位置。检查不会更改文件。'),
-     hint('需配置 pdftotext。检查 DOCX 还需配置 LibreOffice 的 soffice。'),
+     hint('完整包会自动调用内置 PDF 工具和 LibreOffice。可在「模板管理」的「健康检查」查看状态。'),
      h('div',{className:'tc-block'},h('strong',null,'模板规则（可选）'),
      hint('只对比两份文件可跳过此项。需要保存规则时，原稿须与所选模板版本一致。'),
      label('保存规则所属模板',h('select',{value:selectedTemplateId,onChange:e=>{setSelectedTemplateId(e.target.value);setPolicyInfo(null);},disabled:busy,style:inputStyle},
@@ -831,6 +832,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      ready?h('div',{style:panel,className:'tc-card','data-template-health':''},
        h('strong',null,'运行状态'),
        h('p',null,'核心：'+(ready.core_ready?'就绪':'未就绪')+'；Office：'+(ready.office_ready?'就绪':'未就绪')+'；Python：'+(ready.python?.ready?ready.python.version+' / '+ready.python.source:'未就绪')),
+       ready.document_tools?h('div',{className:'tc-block','data-doc-tools':''},
+         h('strong',null,'文档工具'),
+         ...Object.entries({pdfTextPath:'PDF 正文解析',pdfCairoPath:'首页预览',pdfFontsPath:'字体清单',sofficePath:'Word 版式渲染',pdfFontPath:'中文表单字体'}).map(([key,label])=>{
+           const tool=ready.document_tools[key];
+           return h('p',{key},label+' · '+(tool?.ready?(tool.source==='bundled'?'已就绪（内置）':'已就绪（手动指定）'):'未就绪 · '+(tool?.reason??'请检查完整包')));
+         })):null,
        ready.storage?.ready?null:h('p',null,ready.storage?.reason??'存储不可用'),
        ready.python?.ready?h('p',{className:'tc-muted'},'Python 路径：'+(ready.python.executable??'')+'；来源：'+({bundled:'内置运行时',system:'系统自动识别',installer:'安装时指定',configured:'手动配置'}[ready.python.source]??ready.python.source)):h('p',{className:'tc-muted'},'Python：'+(ready.python?.reason??'未配置')+'。请核对运行配置或使用完整离线包。'),
        button('关闭检测结果',()=>R(null))):null,
@@ -1118,7 +1125,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        layout?h('div',{className:'tc-switch'},nav('verify','版式检查'),nav('correct','段落修正')):null,
        bulk?h('div',{className:'tc-switch'},nav('add','批量新增'),nav('batch','批量替换')):null,
        tab==='manage'||tool?h('div',{hidden:tool},h(Library,{key:snapshot.revision??'unavailable',go,onBusy:setLocked,visible:!tool})):null,
-       tool?h(ToolWorkspace,{key:tab+'-'+snapshot.revision,tab,go,pdfId,onBusy:setLocked,configured:!!snapshot.value?.pdfTextPath?.trim()}):
+       tool?h(ToolWorkspace,{key:tab+'-'+snapshot.revision,tab,go,pdfId,onBusy:setLocked}):
        tab==='manage'?null:tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
        snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'));
    }

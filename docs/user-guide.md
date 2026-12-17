@@ -1,6 +1,6 @@
 # 企业模板中心使用手册
 
-适用于 0.4.0-alpha.6 测试版。下文带旧版本号的回退示例仅用于历史包。
+适用于 0.4.0-alpha.7 测试版。下文带旧版本号的回退示例仅用于历史包。
 
 - [安装与升级](#1-安装与升级) · [运行配置和健康检查](#2-运行配置和健康检查)
 - [模板管理](#3-模板管理) · [批量新增](#4-批量新增) · [批量替换](#5-批量替换)
@@ -23,7 +23,7 @@ CMD 启动器校验套件后使用进程级 PowerShell 执行策略，不修改�
 
 ### Linux
 
-#### 已有运行环境：轻量包（推荐，保持原安装方式）
+#### 已有运行环境：轻量包（不含文档工具）
 
 下载唯一的 Linux 通用轻量 ZIP（linux-preinstalled-preview），无需判断或选择 CPU 架构；使用本机 Node >=24.9.0、Python >=3.10 和宿主已有包管理器。完整解压，不混用旧目录。首次安装可直接通过原生插件页选择本地可信 TGZ。正常安装和升级只运行一个入口：
 
@@ -37,15 +37,15 @@ dsh 不在 PATH 时，安装器只读查找常见用户安装目录、官方安�
 
 轻量 CLI 不强制复制套件，沿用原模板目录及包管理器。显式 Python 偏好尽力安全保存，失败只提示。首次安装可直接从原生界面选 TGZ；已有历史源缺失时优先使用统一安装器的 CLI 或 native 修复分支，不直接重复 add。--prepare 为高级原生准备选项，不是正常安装升级前提。
 
-#### 缺少运行时：可选完整包
+#### 离线使用：推荐完整包
 
-完整包适用 Linux x86_64 glibc（不承诺 musl/Alpine、ARM 或所有发行版）；已有运行时的设备直接选择通用轻量包；宿主及模型独立准备，内置 Node/npm/pnpm/Python。
+Linux 完整包有 ARM64 和 x64 两种，按 `uname -m` 输出选择。aarch64 使用 arm64，x86_64 使用 x64。目标为 glibc 2.36 及以上的常规 Linux 系统，未覆盖 musl/Alpine。下方使用 ARM64 举例。宿主及模型单独准备。
 
 GitHub 完整包下载 ZIP 解开后还有一个 .tar.gz，须使用 tar 保留 Linux 执行权限。在新目录解压，不要用 ZIP 工具直接拆散运行时：
 
 ~~~bash
 mkdir dsh-template-kit
-tar -xzf dsh-template-center-0.4.0-alpha.6-linux-x64.tar.gz -C dsh-template-kit
+tar -xzf dsh-template-center-0.4.0-alpha.7-linux-arm64.tar.gz -C dsh-template-kit
 cd dsh-template-kit
 sh tools/install-offline.sh
 ~~~
@@ -92,11 +92,14 @@ sh tools/repair-offline.sh --profile-dir /home/user/.dsh/profiles/web --host-ver
 | 模板目录 | 本地可信模板库绝对路径 |
 | 输出目录 | 独立于模板目录，不可重叠 |
 | Python 路径 | 完整包留空；Linux 轻量包自动检测或使用已确认安装路径，可手动指定绝对路径 |
-| PDF 字体路径 | 可选；中文表单使用已批准可嵌入的 TTF/OTF 字体绝对路径，不随包附带字体 |
+| PDF 与 DOCX 工具 | 完整包留空，默认使用内置的 pdftotext、pdffonts、pdftocairo 和 LibreOffice |
+| PDF 字体路径 | 完整包默认使用思源黑体简体中文版，允许覆盖为获准嵌入的 TTF/OTF 文件 |
+
+升级后如有失效的旧路径，展开「高级设置」并清空自定义工具和字体路径，再保存。首次「健康检查」或文档操作会自动校验并解压至当前用户主目录下的 `.dsh-template-tools`，需要写入和执行权限。以后重复使用同一份缓存，无需修改系统 PATH。缓存损坏时，退出宿主后移走对应哈希目录再重新启动。各平台完整包均不含 DSH 和模型，也不安装企业专用字体。可另选获准字体，必要时在原 Office 或 WPS 人工复核分页。
 
 默认目录 Windows 为 %LOCALAPPDATA%/DSH-Template-Center 下的 templates 和 output；Linux 为 $XDG_DATA_HOME/DSH-Template-Center（未设置时 ~/.local/share/DSH-Template-Center）下的 templates 和 output。已有模板库继续使用原路径。
 
-保存后回到「模板管理」，点击「健康检查」，或在对话调用 template_health。预期 core_ready=true、office_ready=true、python.ready=true；使用 PDF 表单时还应核对 pdf_ready=true。完整包 python.source=bundled；轻量包自动识别为 system、安装时指定为 installer、手动配置为 configured。显式配置无效或内置运行时损坏时不会静默回退。
+保存后回到「模板管理」，点击「健康检查」，或在对话调用 template_health。预期 core_ready=true、office_ready=true、python.ready=true；使用 PDF 表单时还应核对 pdf_ready=true。完整包预期 pdf_text_ready、docx_layout_ready、preview_ready 均为 true，document_tools 的五项为内置且就绪，python.source=bundled；轻量包自动识别为 system、安装时指定为 installer、手动配置为 configured。显式配置无效或内置运行时损坏时不会静默回退。
 
 ## 3. 模板管理
 
@@ -184,14 +187,14 @@ python3 -I -B -c 'import sys, zipfile, zlib, xml.dom.minidom; assert sys.version
 
 ## PPT / PDF 高级操作（0.3.0-alpha.3）
 动态幻灯片：普通、无图表/注释/外链/复杂关系的幻灯片中放独立占位符，审核类型 slides；输入 JSON 字符串数组 1–30 项，其他字段共享，页面按原位置顺序复制。图片形状 Alt Text 描述 `template-image:logo`，字段 pptx_image，输入同格式 PNG/JPEG 标准 Base64（最大1MiB，4096像素）；新关系与媒体对象独立，不改共享原图。图表形状描述 `template-chart:sales`，字段 pptx_chart，JSON 示例 `{"categories":["A","B"],"series":[{"name":"销售额","values":[10,20]}]}`，保持原类别点数、系列数量、样式与引用范围，更新图表缓存及唯一嵌入 XLSX；仅支持简单柱/线/饼图及固定连续范围，复杂/共享/外部引用拒绝。不能自动增加图表系列/数据点。
-AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只读、签名、XFA、脚本、外部操作等排除）；文本/单选/复选框可填写，复选框 true/false，选项严格匹配，单选/复选框须必填；未绑定字段保持。默认 Helvetica 只支持相应字符；需要中文时在运行配置填写已审核并获准嵌入的 TTF/OTF 字体绝对路径，缺字拒绝；插件不提供字体。保持原始 PDF，生成后重新读取核对页数和字段值。静态或扫描件仍仅复制。
+AcroForm 表单：解析 PDF 后显示可编辑字段，逐项人工确认（只读、签名、XFA、脚本、外部操作等排除）；文本/单选/复选框可填写，复选框 true/false，选项严格匹配，单选/复选框须必填；未绑定字段保持。默认 Helvetica 只支持相应字符；中文填写默认使用完整包内置字体，也可指定获准的 TTF/OTF 字体，缺字拒绝。保持原始 PDF，生成后重新读取核对页数和字段值。静态或扫描件仍仅复制。
 可选本地 OCR：管理员独立批准安装 Poppler 和 Tesseract（语言包 chi_sim、eng 等），在隔离环境中执行 `node tools/ocr-pdf.mjs /absolute/form.pdf /absolute/pdftoppm /absolute/tesseract chi_sim+eng 3`（Windows 使用实际 exe 绝对路径，完整套件可用私有 Node）。只预览前1–5页，每页限制栅格尺寸；不自动填写、定位或修改 PDF，不随包分发这些额外二进制或语言数据。OCR 结果不可信，须人工核对。
 
 
 ## 文档生成质量报告（0.3.0-alpha.4）
 每次成功生成附 quality-report.json，包含模板 ID、版本、输入/输出 SHA256、输出大小、提交字段数、结构检查状态、部件修改/新增/保留统计、公式定义检查、重算请求、PPT 可能溢出位置与提示；PDF 表单读回记录页数和未改字段数。报告不包含字段值。structural_pass 仅表示结构检查通过，byte_copy_verified 仅表示字节复制一致，不能代替内容审核、恶意文件扫描、Office/WPS 视觉确认或财务公式核算。失败不发布任务；写入异常清理本次任务目录。
 
-可选视觉对照：管理员使用经批准的 LibreOffice/Poppler（独立安装）执行 `node tools/visual-review.mjs /absolute/source.docx /absolute/output.docx /absolute/review-parent /absolute/soffice /absolute/pdftoppm /absolute/pdfinfo 5`。PDF 时 soffice 参数可用 `-`；两份文档类型一致。独立临时 Office profile、只读源件、预览前1–20页，保存原始与生成页 PNG 及 visual-review.json，报告页数/尺寸变化及文件哈希，始终标记 manual_review_required。需在实际 WPS/Office 核对页面、字体、分页、表格/图表和公式显示。OCR 与视觉工具只使用可信源件及批准的本地程序，不自动安装或联网。
+可选视觉对照：管理员使用经批准的 LibreOffice/Poppler 工具路径执行 `node tools/visual-review.mjs /absolute/source.docx /absolute/output.docx /absolute/review-parent /absolute/soffice /absolute/pdftoppm /absolute/pdfinfo 5`。PDF 时 soffice 参数可用 `-`；两份文档类型一致。独立临时 Office profile、只读源件、预览前1–20页，保存原始与生成页 PNG 及 visual-review.json，报告页数/尺寸变化及文件哈希，始终标记 manual_review_required。需在实际 WPS/Office 核对页面、字体、分页、表格/图表和公式显示。OCR 与视觉工具只使用可信源件及批准的本地程序，不自动安装或联网。
 
 
 ## 原文档派生与版式
@@ -215,7 +218,7 @@ styleProfile.schema=1 提供节尺寸、页边距（pt）、段落/字符原始�
 
 ## PDF 转 Word
 
-1. 在「运行配置」填写本机已批准的 Poppler `pdftotext` 绝对路径，保存后进入「PDF 转 Word」。Linux 常见路径为 `/usr/bin/pdftotext`。此功能还需可用的 Python。
+1. 完整包直接进入「PDF 转 Word」。轻量包需要可用的 Python 和本机 pdftotext 路径。
 2. 选择已注册的 PDF 或本地 PDF。也可从模板库打开分类，点击对应文件的「转为 Word」。无需重新上传已注册文件。
 3. 点击「解析 PDF 正文」。逐行选择固定文本或可变字段，为每个可变字段填写唯一的英文键名，审核完毕后生成并下载 Word 骨架。
 4. 在 Office 或 WPS 中复核文字顺序、字体、表格和分页。要加入模板库，回到「模板管理」，点击「新建模板」，上传核对后的 DOCX，解析、审核并发布。

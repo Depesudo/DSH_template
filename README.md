@@ -40,12 +40,13 @@
 ## 使用须知
 
 - 模板目录与输出目录不得重叠；候选字段和派生区域需人工审核发布。
-- Excel 公式由 Office/WPS 重算；静态或扫描 PDF 不自动填表；中文表单需配置获准字体。
-- PDF 转 Word 和版式检查需要本地 Poppler 的 pdftotext，检查 DOCX 还需 LibreOffice。两者需单独安装。
+- Excel 公式由 Office/WPS 重算；静态或扫描 PDF 不自动填表；自选字体须获授权。
+- 完整包内置 PDF 工具、LibreOffice 和中文表单字体。路径留空即可，轻量包需自备工具。
 - 仅用可信模板；生成后核对旧内容、字体和版式。
 
 ## 安装、升级与排错
 
+- Linux 完整包按 ARM64 或 x64 选用，解开 ZIP 和 tar.gz 后执行 `sh tools/install-offline.sh`。
 - Linux 轻量包：在 DSH「添加插件」选择可信本地 `plugin.tgz`。
 - Windows 完整包：运行 `tools/install-offline.cmd`，选择推荐模式 1。
 - Linux 旧 TGZ 缺失：备份后执行 `sh tools/install-offline.sh --native web`（替换实际 profile）；勿手删锁。

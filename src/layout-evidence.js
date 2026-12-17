@@ -1,23 +1,18 @@
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {mkdtemp,writeFile,readFile,stat,rm,realpath} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,stat,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,isAbsolute} from 'node:path';
+import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {resolvePython} from './runtime.js';
 import {verifyLayout} from './layout-verify.js';
 const exec=promisify(execFile),script=fileURLToPath(new URL('./layout_evidence.py',import.meta.url));
-const current=v=>typeof v?.get==='function'?v.get():v;
+import {documentTool} from './document-tools.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const MAX=10*1024*1024,MAX_JSON=10*1024*1024;
 async function approved(config,key,required=true){
- const value=current(config[key]);
- if(!value){if(required)throw Error('请管理员配置 '+key+' 的可信绝对路径');return null;}
- if(typeof value!=='string'||!isAbsolute(value))throw Error(key+' 必须为绝对路径');
- const path=await realpath(value);
- if(!(await stat(path)).isFile())throw Error(key+' 不可用');
- return path;
+ return (await documentTool(config,key,required))?.path;
 }
 export async function layoutEvidence(config,source,sourceName,output,outputName,policy,options={}){
  if(!Buffer.isBuffer(source)||!Buffer.isBuffer(output)||!source.length||!output.length||source.length>MAX||output.length>MAX)throw Error('版式验证文件须各不超过10MiB');
