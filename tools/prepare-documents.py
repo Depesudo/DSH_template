@@ -58,6 +58,23 @@ def linux():
     sources['image']=output('docker','image','inspect','-f','{{index .RepoDigests 0}}',image)
     subprocess.run(['docker','run','--rm','-v',str(payload)+':/out','-v',str(base/'tools'/'stage-linux-documents.py')+':/build.py:ro',image,
      '/bin/sh','-ec','apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice-writer-nogui poppler-utils poppler-data fonts-liberation2 python3; python3 /build.py; chown -R '+str(os.getuid())+':'+str(os.getgid())+' /out'],check=True)
+    # Detect host-specific distribution launchers, missing shared libraries and profile errors
+    # before packaging. Exercise the staged tree outside the build container.
+    probe=stage/'probe'
+    probe.mkdir()
+    env={'PATH':'/nonexistent','HOME':str(probe),'LANG':'C.UTF-8'}
+    exe=str(payload/'bin/soffice')
+    try:
+        subprocess.run([exe,'--headless','--version'],env=env,check=True,timeout=30)
+        (probe/'document.txt').write_text('Offline test')
+        subprocess.run([exe,'-env:UserInstallation='+(probe/'profile').as_uri(),'--headless','--convert-to','pdf','document.txt'],cwd=probe,env=env,check=True,timeout=60)
+        assert (probe/'document.pdf').read_bytes().startswith(b'%PDF')
+    except Exception:
+        program=payload/'office/program'
+        subprocess.run(['ldd',str(program/'soffice.bin')],env=dict(os.environ,LD_LIBRARY_PATH=str(program)+':'+str(payload/'lib')))
+        for p in ['fundamentalrc','bootstraprc','unorc']:
+            if (program/p).is_file():print((program/p).read_text(),flush=True)
+        raise
     sources['Debian sources']='https://sources.debian.org/ (see licenses/debian-sources.tsv for exact versions)'
     sources['Debian archive']='https://snapshot.debian.org/'
 if os.name=='nt':

@@ -100,7 +100,8 @@ export async function verifyKit(dir,{pythonPath,integrityOnly=false}={}){
     for(const p of [nodePath,pythonExe,'runtime/node/LICENSE','runtime/node/node_modules/npm/bin/npm-cli.js','runtime/pnpm/bin/pnpm.cjs','runtime/bundled.json','runtime-provenance.json',...(windows?['runtime/node/npm.cmd','runtime/node/pnpm.cmd']:['runtime/bin/pnpm'])])if(!Object.hasOwn(actual,p))throw Error('Missing private runtime file: '+p);
     const bundled=JSON.parse(await readFile(join(dir,'runtime','bundled.json'),'utf8'));
     if(bundled.documents&&(bundled.arch!==manifest.arch||bundled.platform!==manifest.platform||
-      !actual['runtime/document-tools.zip']||actual['runtime/document-tools.zip']!==bundled.documents.sha256))throw Error('Document runtime manifest mismatch');
+      !/^([0-9a-f]{64})$/.test(bundled.documents.sha256)||!actual['plugin.tgz']||
+      (actual['runtime/document-tools.zip']&&actual['runtime/document-tools.zip']!==bundled.documents.sha256)))throw Error('Document runtime manifest mismatch');
     const nodeExe=join(dir,...nodePath.split('/'));
     const probe=spawnSync(nodeExe,['--version'],{encoding:'utf8',timeout:5000,windowsHide:true});
     if(probe.status!==0||probe.stdout?.trim()!==manifest.nodeRuntime.version)throw Error('Private Node version mismatch or unavailable');

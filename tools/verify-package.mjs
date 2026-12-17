@@ -73,6 +73,11 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
     assert.equal((await PDFDocument.load(await readFile(pdfOut.path))).getForm().getTextField('Project').getText(),'OFFLINE_PDF_OK');
     assert.equal(ready.pdf_ready,true);
     if(bundledPython){
+      if(!ready.docx_layout_ready){
+        const {documentTool}=await import(pathToFileURL(join(installed,'src/document-tools.js')).href);
+        const office=await documentTool({},'sofficePath');
+        console.log('Bundled Office probe:',run(office.path,['--headless','--version'],{timeout:30000}));
+      }
       assert(ready.pdf_text_ready&&ready.docx_layout_ready&&ready.preview_ready,JSON.stringify(ready.document_tools));
       for(const t of Object.values(ready.document_tools))assert(t.ready&&t.source==='bundled',JSON.stringify(t));
       const chinese=await call('template_generate',{id:item.id,sha256:item.sha256,version:item.version,values:{project:'项目审批'}});

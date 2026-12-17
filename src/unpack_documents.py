@@ -14,6 +14,30 @@ def private(p):
         (info.st_uid!=os.getuid() or info.st_mode & 0o022)):
         raise ValueError('Unsafe tool directory')
 
+from contextlib import contextmanager
+import tarfile
+
+@contextmanager
+def open_archive(archive):
+    if archive.exists():
+        with archive.open('rb') as f:
+            yield f
+        return
+    # The diagnostic CLI in the installer reads the same payload as the installed plugin.
+    # No duplicate runtime, shell, tar executable, PATH search or external downloads.
+    tgz=archive.parent.parent/'plugin.tgz'
+    if archive.name=='document-tools.zip' and tgz.is_file():
+        with tarfile.open(tgz,'r|gz') as t:
+            for item in t:
+                if item.name!='package/runtime/document-tools.zip':continue
+                if not item.isfile() or not 0<item.size<1200*1024**2:raise ValueError('Invalid tool ZIP in installer')
+                with t.extractfile(item) as stream, tempfile.TemporaryFile('w+b') as f:
+                    shutil.copyfileobj(stream,f,length=1024*1024)
+                    f.seek(0)
+                    yield f
+                return
+    raise ValueError('Missing document tools')
+
 def install(archive,sha,base):
     archive=Path(archive)
     base=Path(base)
@@ -22,7 +46,7 @@ def install(archive,sha,base):
     base.mkdir(mode=0o700,exist_ok=True)
     private(base)
     dest=base/sha[:24]
-    with archive.open('rb') as raw:
+    with open_archive(archive) as raw:
         if digest(raw)!=sha:
             raise ValueError('Tool archive digest mismatch')
         with zipfile.ZipFile(raw) as z:

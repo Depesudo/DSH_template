@@ -60,7 +60,6 @@ try{
     const archive=join(root,'dist','document-tools.zip');
     const sha256=createHash('sha256').update(await readFile(archive)).digest('hex');
     await cp(archive,join(runtime,'document-tools.zip'));
-    await cp(archive,join(kit,'runtime','document-tools.zip'));
     const metadata=join(root,'dist','document-stage','payload');
     await cp(join(metadata,'licenses'),join(kit,'third-party-licenses'),{recursive:true});
     await cp(join(metadata,'sources.json'),join(kit,'document-sources.json'));
@@ -103,7 +102,7 @@ try{
   run('tar',['-xzf',tgz,'-C',extract]);
   const packageDir=join(extract,'package');
   if(portable){const audit=await auditPortableTree(packageDir);console.log('PORTABLE LINUX PAYLOAD AUDIT: '+JSON.stringify(audit)+'; entire TGZ including bundled dependencies is UTF-8 source/data, no native runtime or install hooks.');}
-  if(full){if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));const check=(before,after,where)=>{const diff=compareInventory(before,after);if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(where+'\n'+describeInventoryDiff(diff));};check(originalRuntime,expected,'Runtime changed during verification');check(originalRuntime,packedRuntime,'Embedded Python content differs from verified runtime');}
+  if(full){if(createHash('sha256').update(await readFile(join(packageDir,'runtime','document-tools.zip'))).digest('hex')!==JSON.parse(await readFile(join(kit,'runtime','bundled.json'),'utf8')).documents.sha256)throw Error('Packed document tools digest mismatch');if(!(await readFile(join(packageDir,'runtime','bundled.json'))).equals(await readFile(join(kit,'runtime','bundled.json'))))throw Error('Embedded runtime marker mismatch');const packedRuntime=await inventory(join(packageDir,'runtime','python'));const expected=await inventory(join(kit,'runtime','python'));const check=(before,after,where)=>{const diff=compareInventory(before,after);if(diff.missing.length||diff.extra.length||diff.modified.length)throw Error(where+'\n'+describeInventoryDiff(diff));};check(originalRuntime,expected,'Runtime changed during verification');check(originalRuntime,packedRuntime,'Embedded Python content differs from verified runtime');}
   for(const name of ['admin.js','admin','src','skills','package.json','tools','docs','README.md','CHANGELOG.md'])await cp(join(packageDir,name),join(kit,name),{recursive:true,errorOnExist:true,force:false});
   await cp(join(root,'package-lock.json'),join(kit,'build-package-lock.json'));
   const manifest={schema:1,package:pkg.name,version:pkg.version,dsh:pkg.engines.dsh,harnessVersions,desktopTargets,node:pkg.engines.node,platform:process.platform,arch:portable?'any':process.arch,kind:full?'self-contained':'preinstalled-preview',python,...(nodeRuntime?{nodeRuntime}:{}),verification:{emptyPnpmStore:true,registry:'http://127.0.0.1:9/',modelAndDshRealDevice:false},files:await inventory(kit)};

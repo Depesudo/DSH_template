@@ -41,7 +41,7 @@ for path in Path('/usr/share/doc').glob('*/copyright'):
  <cachedir prefix="xdg">fontconfig</cachedir>
 </fontconfig>''')
 for name in tools+['soffice']:
-    program='office/program/soffice' if name=='soffice' else 'poppler/bin/'+name
+    program='office/program/soffice.bin' if name=='soffice' else 'poppler/bin/'+name
     wrapper=out/'bin'/name
     wrapper.write_text('''#!/bin/sh
 set -eu
@@ -51,6 +51,7 @@ root=$(CDPATH= cd -- "${0%/*}/.." && pwd -P)
 export LD_LIBRARY_PATH="$root/office/program:$root/lib"
 export FONTCONFIG_FILE="$root/fonts.conf" POPPLER_DATADIR="$root/poppler/share/poppler"
 export SAL_USE_VCLPLUGIN=svp
+unset URE_BOOTSTRAP UNO_PATH
 exec "$root/'''+program+'''" "$@"
 ''')
     wrapper.chmod(0o755)
