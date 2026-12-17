@@ -70,6 +70,13 @@ def linux():
         subprocess.run([exe,'-env:UserInstallation='+(probe/'profile').as_uri(),'--headless','--convert-to','pdf','document.txt'],cwd=probe,env=env,check=True,timeout=60)
         assert (probe/'document.pdf').read_bytes().startswith(b'%PDF')
     except Exception:
+        cmd=[exe,'-env:UserInstallation='+(probe/'profile').as_uri(),'--headless','--convert-to','pdf','document.txt']
+        trace=probe/'conversion.trace'
+        if shutil.which('strace'):cmd=['strace','-f','-e','trace=file','-o',str(trace)]+cmd
+        subprocess.run(cmd,cwd=probe,env=dict(env,SAL_LOG='+WARN'),timeout=60)
+        if trace.exists():
+            for line in trace.read_text(errors='replace').splitlines()[-1800:]:
+                if 'ENOENT' in line and ('libreoffice' in line or '.so' in line or '/payload' in line):print(line[:250])
         program=payload/'office/program'
         subprocess.run(['ldd',str(program/'soffice.bin')],env=dict(os.environ,LD_LIBRARY_PATH=str(program)+':'+str(payload/'lib')))
         for p in ['fundamentalrc','bootstraprc','unorc']:

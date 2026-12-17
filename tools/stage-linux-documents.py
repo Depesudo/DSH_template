@@ -31,7 +31,14 @@ assert (program/'fundamentalrc').read_text().startswith('[Bootstrap]') and (out/
 tools=['pdftotext','pdftocairo','pdffonts','pdftoppm','pdfinfo']
 for tool in tools:shutil.copy2('/usr/bin/'+tool,out/'poppler/bin'/tool)
 # Keep the system ABI (dynamic loader, libc); collect resolved dependencies of every renderer module.
-roots=[office/'program',out/'poppler/bin']
+# NSS dynamically loads its crypto providers relative to libnss3.so when
+# Writer exports a PDF. These modules do not appear in the regular ldd list.
+for package in ['libnss3','libnspr4','libsqlite3-0']:
+    for filename in subprocess.check_output(['dpkg-query','-L',package],text=True).splitlines():
+        lib=Path(filename)
+        if lib.is_file() and '.so' in lib.name and '/lib/' in filename:
+            shutil.copy2(lib,out/'lib'/lib.name)
+roots=[office/'program',out/'poppler/bin',out/'lib']
 for folder in roots:
     for path in folder.glob('*'):
         if not path.is_file():continue
