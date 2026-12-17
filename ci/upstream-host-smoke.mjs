@@ -330,7 +330,7 @@ try{
 
   // M1 native tool schema dispatch with installed Python and real owner gate.
   const deriveXml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Fixed</w:t></w:r></w:p><w:p><w:r><w:t>Old report</w:t></w:r></w:p><w:sectPr/></w:body></w:document>';
-  const made=spawnSync(health.python.executable,['-I','-B','-c','import io,zipfile,sys\nbuf=io.BytesIO()\nwith zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:\n z.writestr("[Content_Types].xml","<Types/>")\n z.writestr("word/document.xml",sys.argv[1])\nsys.stdout.buffer.write(buf.getvalue())',deriveXml],{windowsHide:true,timeout:10000,maxBuffer:1024*1024});
+  const made=spawnSync(health.python.executable,['-I','-B','-c','import io,zipfile,sys\nbuf=io.BytesIO()\nwith zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:\n z.writestr("[Content_Types].xml", """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""")\n z.writestr("_rels/.rels", """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""")\n z.writestr("word/document.xml",sys.argv[1])\nsys.stdout.buffer.write(buf.getvalue())',deriveXml],{windowsHide:true,timeout:10000,maxBuffer:1024*1024});
   assert.equal(made.status,0,String(made.stderr));const deriveData=made.stdout.toString('base64'),deriveMeta={name:'derive.docx',category:'fixture'};
   const derivePreview=await manage({action:'analyze-upload',library,name:deriveMeta.name,data:deriveData});
   const region=derivePreview.deriveCandidates.find(c=>c.text==='Old report');assert(region);
@@ -355,7 +355,14 @@ try{
   assert.deepEqual(loadedLayout.policy,verifyPolicy);assert.equal(loadedLayout.revision,1);
   const detailWithLayout=await call('template_detail',{id:derivedItem.id});
   assert.deepEqual(detailWithLayout.layoutPolicy,verifyPolicy);
-  await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path},'pdfTextPath');
+  const verifyArgs={id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path};
+  if(light)await expectToolError('template_verify',verifyArgs,'pdfTextPath');
+  else{
+    assert(health.docx_layout_ready&&health.pdf_text_ready&&health.preview_ready,JSON.stringify(health.document_tools));
+    const actual=await call('template_verify',verifyArgs);
+    assert.equal(actual.verification.status,'pass',JSON.stringify(actual.verification));
+    console.log('REAL HARNESS: empty configuration, bundled DOCX renderer and PDF text measurement PASS');
+  }
   await expectToolError('template_verify',{id:derivedItem.id,sha256:derivedItem.sha256,version:1,outputPath:derived.path,
     policy:{...verifyPolicy,forbidden_text:['different']}},'不一致');
   const outside=join(dir,'outside-generated.docx');await writeFile(outside,await readFile(derived.path));

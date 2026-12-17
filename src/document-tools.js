@@ -42,7 +42,7 @@ export async function documentTool(config,key,required=true){
  if(v!=null&&typeof v!=='string'||custom&&!isAbsolute(custom))throw Error(names[key]+' 须为绝对路径');
  const root=custom?null:await bundled();
  if(!root&&!custom){
-  if(required)throw Error('未找到 '+names[key]+'，请安装配套完整版或在运行配置中填写绝对路径');
+  if(required)throw Error('未找到 '+names[key]+'（'+key+'），请安装配套完整版或在运行配置中填写绝对路径');
   return null;
  }
  try{
