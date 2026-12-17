@@ -69,3 +69,9 @@ unset URE_BOOTSTRAP UNO_PATH
 exec "$root/'''+program+'''" "$@"
 ''')
     wrapper.chmod(0o755)
+    if name=='soffice':
+        # The headless binary can request a normal restart after initializing
+        # a fresh user profile. Mimic that one launcher step without a system install.
+        start='"$root/office/program/soffice.bin" "$@"'
+        wrapper.write_text(wrapper.read_text().replace('exec '+start,
+            'status=0\n'+start+' || status=$?\n[ "$status" -eq 81 ] || exit "$status"\nexec '+start))
