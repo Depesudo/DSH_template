@@ -14,8 +14,8 @@ export async function verifyGeneratedTemplate(config,args){
  const dirs=await roots(config),source=await load(dirs.source,args.id);
  if(!source.item.registered)throw Error('版式验证仅允许已注册并审核的模板');
  if(source.sha256!==args.sha256||source.item.version!==args.version)throw Error('模板版本或摘要已变化，请重新读取并确认');
- if(!['docx','pdf'].includes(source.item.format))throw Error('M3 实测版式验证当前仅支持 DOCX/PDF');
- if(!source.item.layoutPolicy)throw Error('当前模板尚未保存管理员审核的版式规则；请在模板管理页完成审核并保存');
+ if(!['docx','pdf'].includes(source.item.format))throw Error('版式检查仅支持 DOCX/PDF');
+ if(!source.item.layoutPolicy)throw Error('当前模板尚未保存管理员审核的版式规则；请在「版式工具」的「版式检查」中审核并保存');
  const policy=validateLayoutPolicy(source.item.layoutPolicy,source.sha256);
  if(args.policy!==undefined){
   const supplied=validateLayoutPolicy(args.policy,source.sha256);

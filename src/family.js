@@ -71,7 +71,7 @@ export async function analyzeTemplateFamily(config,source,{members,preset='custo
  for(const ref of refs){
   const current=await registeredLoad(source,ref.id);
   if(current.item.version!==ref.version||current.sha256!==ref.sha256)throw Error('参考模板版本或摘要已变化，请刷新后重新分析');
-  if(!sourceFormats.has(current.item.format))throw Error('M4 首阶段仅支持 DOCX、MD、TXT 注册模板；PDF 请先生成并审核 M2 Word 骨架');
+  if(!sourceFormats.has(current.item.format))throw Error('模板族仅支持 DOCX、MD、TXT 注册模板。PDF 请先通过「PDF 转 Word」转换，核对后发布为 DOCX 模板');
   const report=await analyzeBytes(config,current.item.format,current.bytes);
   documents.push({source:{id:current.item.id,name:current.item.name,category:current.item.category,format:current.item.format,version:current.item.version,sha256:current.sha256},report});
  }

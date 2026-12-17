@@ -2,11 +2,96 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  const {createElement:h,useState,useEffect,useRef,useSyncExternalStore}=require('react');
  const route='api/dsh-template-center/manage';
  const maxFile=25*1024*1024;
- const styles="\n [data-template-center-page]{container-type:inline-size;min-width:0;max-width:100%;font-size:13px;line-height:1.55;--tc-line:var(--dsw-alias-settings-card-stroke,color-mix(in srgb,currentColor 16%,transparent));--tc-soft:color-mix(in srgb,currentColor 5%,transparent);--tc-accent:#4169d8;--tc-on-accent:#fff;color:inherit}\n [data-template-center-page] *{box-sizing:border-box}\n [data-template-center-page] h3,[data-template-center-page] h4,[data-template-center-page] p{margin:0}\n [data-template-center-page] h3{font-size:21px;font-weight:650;letter-spacing:-.02em}\n [data-template-center-page] h4{font-size:15px;font-weight:650;margin-bottom:8px}\n [data-template-center-page] .tc-header{padding:15px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}\n [data-template-center-page] .tc-muted{opacity:.72;font-size:12px;margin-top:4px}\n [data-template-center-page] .tc-pill{border:1px solid var(--tc-line);border-radius:99px;padding:3px 9px;font-size:11px;white-space:nowrap;opacity:.9}\n [data-template-center-page] .tc-nav{display:flex;gap:5px;flex-wrap:wrap;padding:4px;background:var(--tc-soft);border:1px solid var(--tc-line);border-radius:12px;margin:0 0 16px}\n [data-template-center-page] .tc-nav button{flex:1 1 auto;border-color:transparent!important;white-space:nowrap}\n [data-template-center-page] .tc-nav button[aria-pressed=true]{background:color-mix(in srgb,var(--tc-accent) 16%,transparent)!important;border-color:color-mix(in srgb,var(--tc-accent) 48%,transparent)!important;font-weight:650}\n [data-template-center-page] button{font:inherit;min-height:33px;transition:background .12s,border-color .12s;white-space:normal}\n [data-template-center-page] button:hover:not(:disabled){background:var(--tc-soft)!important;border-color:color-mix(in srgb,currentColor 35%,transparent)!important}\n [data-template-center-page] button:disabled{opacity:.48;cursor:not-allowed!important}\n [data-template-center-page] button.tc-primary{background:var(--tc-accent)!important;color:var(--tc-on-accent)!important;border-color:var(--tc-accent)!important;font-weight:600}\n [data-template-center-page] button.tc-primary:hover:not(:disabled){background:#3256c0!important}\n [data-template-center-page] :is(button,input,select,textarea):focus-visible{outline:2px solid var(--tc-accent);outline-offset:2px}\n [data-template-center-page] :is(input,select,textarea){font:inherit;min-height:34px;max-width:100%}\n [data-template-center-page] textarea{min-height:76px;resize:vertical}\n [data-template-center-page] input::file-selector-button{font:inherit;padding:5px 8px;margin-right:8px;border:1px solid var(--tc-line);border-radius:6px;background:var(--tc-soft);color:inherit;cursor:pointer}\n [data-template-center-page] .tc-card{border:1px solid var(--tc-line);border-radius:12px;padding:14px;margin:0;min-width:0;overflow-wrap:anywhere}\n [data-template-center-page] .tc-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}\n [data-template-center-page] .tc-status{font-size:12px;min-height:30px;padding:6px 10px;border-radius:8px;background:var(--tc-soft);overflow-wrap:anywhere}\n [data-template-center-page] .tc-status:empty{display:none}\n [data-template-center-page] .tc-paths{font-size:12px;opacity:.8;overflow-wrap:anywhere;border:1px solid var(--tc-line);border-radius:9px;padding:9px 12px}\n [data-template-center-page] .tc-paths summary{cursor:pointer;font-weight:600}\n [data-template-manager]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}\n [data-template-manager] > *{min-width:0}\n [data-template-center-page] .tc-item{border-top:1px solid var(--tc-line);padding:12px 0;display:grid;gap:6px;overflow-wrap:anywhere}\n [data-template-center-page] .tc-item[data-selected=true]{border-radius:8px;background:color-mix(in srgb,var(--tc-accent) 9%,transparent);padding-inline:9px}\n [data-template-center-page] .tc-item .tc-meta{opacity:.76;font-size:12px}\n [data-template-center-page] .tc-item strong{font-size:13px}\n [data-template-center-page] .tc-field{display:grid;gap:5px;margin:12px 0;font-weight:550;min-width:0}\n [data-template-center-page] .tc-field :is(input,textarea){font-weight:400}\n [data-template-center-page] .tc-batch-row{display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--tc-line);overflow-wrap:anywhere;min-width:0}\n [data-template-center-page] .tc-batch-row select{width:100%;min-width:0}\n [data-template-center-page] .tc-batch-row[data-state=success] .tc-result{color:inherit;font-weight:650}\n [data-template-center-page] .tc-batch-row[data-state=failed] .tc-result,[data-template-center-page] .tc-batch-row[data-state=unknown] .tc-result{font-weight:650;text-decoration:underline;text-decoration-style:dotted}\n [data-template-center-page] .tc-batch-list{max-height:480px;overflow-y:auto;min-width:0;margin-top:10px}\n [data-template-center-page] .tc-batch-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--tc-line)}\n @container (min-width:780px){\n  [data-template-manager]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}\n  [data-template-manager] > :not(section){grid-column:1/-1}\n  [data-template-manager] > section[aria-label=\"模板库\"]{grid-column:1;grid-row:span 2}\n  [data-template-manager] > section[aria-label=\"模板编辑\"],[data-template-manager] > section[aria-label=\"历史版本\"]{grid-column:2}\n  [data-template-center-page] .tc-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center}\n }\n";
- const inputStyle={display:'block',width:'100%',boxSizing:'border-box',padding:'7px 9px',border:'1px solid var(--dsw-alias-settings-card-stroke,#a0a0a0)',borderRadius:6,background:'transparent',color:'inherit'};
- const btnStyle={padding:'6px 10px',border:'1px solid var(--dsw-alias-settings-card-stroke,#a0a0a0)',borderRadius:6,background:'transparent',color:'inherit',cursor:'pointer'};
+ const styles=`
+ [data-template-center-page]{container-type:inline-size;min-width:0;width:100%;max-width:100%;font-size:14px;line-height:1.55;overflow-wrap:anywhere;font-family:inherit;--tc-line:var(--dsw-alias-settings-card-stroke,color-mix(in srgb,currentColor 16%,transparent));--tc-soft:color-mix(in srgb,currentColor 5%,transparent);--tc-accent:#315fc6;--tc-on-accent:#fff;color:inherit}
+ [data-template-center-page] *{box-sizing:border-box;min-width:0}
+ [data-template-center-page] h3,[data-template-center-page] h4,[data-template-center-page] p{margin:0}
+ [data-template-center-page] h3{font-size:20px;font-weight:650;letter-spacing:-.02em}
+ [data-template-center-page] h4{font-size:15px;font-weight:650;margin-bottom:8px}
+ [data-template-center-page] .tc-header{padding:15px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ [data-template-center-page] .tc-muted{opacity:.72;font-size:12px;margin-top:4px;margin-bottom:6px}
+ [data-template-center-page] .tc-pill{border:1px solid var(--tc-line);border-radius:99px;padding:3px 9px;font-size:11px;white-space:normal;max-width:100%;opacity:.9}
+ [data-template-center-page] .tc-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px;background:var(--tc-soft);border:1px solid var(--tc-line);border-radius:12px;margin:0 0 16px}
+ [data-template-center-page] .tc-nav button{border-color:transparent!important;font-size:13px;padding-inline:3px!important;line-height:1.35}
+ [data-template-center-page] .tc-nav button[aria-pressed=true]{background:color-mix(in srgb,var(--tc-accent) 16%,transparent)!important;border-color:color-mix(in srgb,var(--tc-accent) 48%,transparent)!important;font-weight:650}
+ [data-template-center-page] button{font:inherit;min-height:36px;max-width:100%;overflow-wrap:anywhere;transition:background .12s,border-color .12s;white-space:normal}
+ [data-template-center-page] button:hover:not(:disabled):not([aria-pressed=true]){background:var(--tc-soft)!important;border-color:color-mix(in srgb,currentColor 35%,transparent)!important}
+ [data-template-center-page] button:disabled{opacity:.48;cursor:not-allowed!important}
+ [data-template-center-page] button.tc-primary{background:var(--tc-accent)!important;color:var(--tc-on-accent)!important;border-color:var(--tc-accent)!important;font-weight:600}
+ [data-template-center-page] button.tc-primary:hover:not(:disabled):not([aria-pressed=true]){background:#3256c0!important}
+ [data-template-center-page] :is(button,input,select,textarea):focus-visible{outline:2px solid var(--tc-accent);outline-offset:2px}
+ [data-template-center-page] :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font:inherit;min-height:36px;max-width:100%}
+ [data-template-center-page] textarea{min-height:76px;resize:vertical}
+ [data-template-center-page] input::file-selector-button{font:inherit;padding:5px 8px;margin-right:8px;border:1px solid var(--tc-line);border-radius:6px;background:var(--tc-soft);color:inherit;cursor:pointer}
+ [data-template-center-page] .tc-card{border:1px solid var(--tc-line);border-radius:12px;padding:clamp(12px,2cqi,20px);margin:0;min-width:0;overflow-wrap:anywhere}
+ [data-template-center-page] .tc-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+ [data-template-center-page] .tc-status{font-size:12px;min-height:30px;padding:6px 10px;border-radius:8px;background:var(--tc-soft);overflow-wrap:anywhere}
+ [data-template-center-page] .tc-status:empty{display:none}
+ [data-template-center-page] .tc-paths{font-size:12px;opacity:.8;overflow-wrap:anywhere;border:1px solid var(--tc-line);border-radius:9px;padding:9px 12px}
+ [data-template-center-page] .tc-paths summary{cursor:pointer;font-weight:600}
+ [data-template-center-page] [data-template-manager]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+ [data-template-center-page] [data-template-manager] > *{min-width:0}
+ [data-template-center-page] .tc-item{border-top:1px solid var(--tc-line);padding:12px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+ [data-template-center-page] .tc-item[data-selected=true]{border-radius:8px;background:color-mix(in srgb,var(--tc-accent) 9%,transparent);padding-inline:9px}
+ [data-template-center-page] .tc-item .tc-meta{opacity:.76;font-size:12px}
+ [data-template-center-page] .tc-item strong{font-size:13px}
+ [data-template-center-page] .tc-field{display:grid;gap:5px;margin:12px 0;font-weight:550;grid-template-columns:minmax(0,1fr);min-width:0}
+ [data-template-center-page] .tc-field :is(input,textarea){font-weight:400}
+ [data-template-center-page] .tc-batch-row{display:grid;gap:7px;padding:12px 0;border-top:1px solid var(--tc-line);overflow-wrap:anywhere;min-width:0}
+ [data-template-center-page] .tc-batch-row select{width:100%;min-width:0}
+ [data-template-center-page] .tc-batch-row[data-state=success] .tc-result{color:inherit;font-weight:650}
+ [data-template-center-page] .tc-batch-row[data-state=failed] .tc-result,[data-template-center-page] .tc-batch-row[data-state=unknown] .tc-result{font-weight:650;text-decoration:underline;text-decoration-style:dotted}
+ [data-template-center-page] .tc-batch-list{max-height:480px;overflow-y:auto;min-width:0;margin-top:10px}
+ [data-template-center-page] .tc-batch-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--tc-line)}
+ @container (min-width:820px){
+  [data-template-center-page] [data-template-manager]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+  [data-template-center-page] [data-template-manager] > :not(section){grid-column:1/-1}
+  [data-template-center-page] [data-template-manager] > section[aria-label="模板库"]{grid-column:1;grid-row:span 2}
+  [data-template-center-page] [data-template-manager] > section[aria-label="模板编辑"],[data-template-manager] > section[aria-label="历史版本"]{grid-column:2}
+  [data-template-center-page] .tc-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center}
+ }
+
+ [data-template-center-page] [hidden]{display:none!important}
+ [data-template-center-page] :is(input[type=checkbox],input[type=radio]){width:16px;height:16px;margin:0 4px 0 0;vertical-align:middle;accent-color:var(--tc-accent)}
+ [data-template-center-page] :is(input,select,textarea):disabled{opacity:.65}
+ [data-template-center-page] select{white-space:nowrap;text-overflow:ellipsis}
+ [data-template-center-page] option{background:Canvas;color:CanvasText}
+ [data-template-center-page] summary{cursor:pointer}
+ [data-template-center-page] details:not(.tc-paths){margin:10px 0}
+ [data-template-center-page] :is(.tc-card,.tc-item,.tc-batch-row) > *{max-width:100%}
+ [data-template-center-page] .tc-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:4px 16px;align-items:end}
+ [data-template-center-page] .tc-columns .tc-field{margin:6px 0}
+ [data-template-center-page] .tc-block{margin-top:16px;padding-top:15px;border-top:1px solid var(--tc-line)}
+ [data-template-center-page] .tc-callout{background:color-mix(in srgb,var(--tc-accent) 8%,transparent);border-radius:9px;margin:12px 0;padding:12px 14px;display:grid;gap:7px}
+ [data-template-center-page] .tc-callout > button{justify-self:start}
+ [data-template-center-page] .tc-switch{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+ [data-template-center-page] .tc-switch button[aria-pressed=true]{background:color-mix(in srgb,var(--tc-accent) 12%,transparent)!important;border-color:var(--tc-accent)!important;font-weight:600}
+ [data-template-center-page] [data-tool] > .tc-status{margin-bottom:10px}
+ [data-template-center-page] [role=alert]{border-left:3px solid #ce633a;padding:8px 12px}
+ [data-template-center-page] .tc-report{margin-top:12px}
+ [data-template-center-page] .tc-report .tc-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ [data-template-center-page] .tc-report .tc-item span{flex:1 1 180px}
+ [data-template-center-page] .tc-choices{border:1px solid var(--tc-line);padding-inline:12px;border-radius:8px;max-height:320px}
+ [data-template-center-page] .tc-choices .tc-item:first-child{border-top:none}
+ [data-template-center-page] .tc-choices .tc-item{cursor:pointer;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:center}
+ [data-template-center-page] .tc-choices .tc-item:has(:disabled){opacity:.65;cursor:default}
+ @container (max-width:690px){
+  [data-template-center-page] .tc-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+  [data-template-center-page] .tc-header{padding-top:6px}
+ }
+ @container (max-width:340px){
+  [data-template-center-page] .tc-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-template-center-page] .tc-header .tc-pill{display:none}
+ }
+`;
+ const inputStyle={display:'block',width:'100%',boxSizing:'border-box',padding:'7px 9px',border:'1px solid var(--tc-line)',borderRadius:6,background:'transparent',color:'inherit'};
+ const btnStyle={padding:'6px 10px',border:'1px solid var(--tc-line)',borderRadius:6,background:'transparent',color:'inherit',cursor:'pointer'};
  const group={display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'};
  const panel={minWidth:0};
+ const primary={className:'tc-primary'};
+ const columns=(...children)=>h('div',{className:'tc-columns'},...children);
+ const actions=(...children)=>h('div',{className:'tc-toolbar'},...children);
+ const hint=text=>h('p',{className:'tc-muted'},text);
  const label=(title,control)=>h('label',{className:'tc-field'},title,control);
  const button=(text,fn,disabled=false,extra={})=>h('button',{type:'button',onClick:fn,disabled,style:btnStyle,...extra},text);
  const field=(value,set,extra={})=>h('input',{value,onChange:e=>set(e.target.value),style:inputStyle,...extra});
@@ -54,16 +139,19 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        T(ok?'配置已保存':'保存被拒绝，请重新打开配置');
      }catch(error){T('保存失败：'+String(error?.message??error));}finally{B(false);}
    }},
-     h('h4',null,'运行配置'),
-     h('p',null,'使用当前宿主的模板及输出目录。留空时使用默认目录；Windows 完整包自动使用内置 Python。'),
-     label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
-     label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'})),
-     label('Python 路径（可选）',field(python,P,{disabled,placeholder:'留空自动定位；或填写 Python 3.10+ 绝对路径'})),
-     label('版式测量渲染器（M3，可选）',field(soffice,setSoffice,{disabled,placeholder:'管理员批准的 LibreOffice soffice 绝对路径；DOCX 实测必需'})),
-     label('PDF 线条证据与第一页预览工具（可选）',field(pdfCairo,setPdfCairo,{disabled,placeholder:'管理员批准的 pdftocairo 绝对路径'})),
-     label('PDF 字体清单工具（可选）',field(pdfFonts,setPdfFonts,{disabled,placeholder:'管理员批准的 pdffonts 绝对路径'})),
-     label('PDF 正文解析器（可选）',field(pdfText,setPdfText,{disabled,placeholder:'管理员批准的 pdftotext 可执行文件绝对路径'})),
-     label('PDF 字体路径（可选）',field(pdfFont,setPdfFont,{disabled,placeholder:'经许可的 TTF/OTF 绝对路径；留空使用标准西文字体'})),
+     h('h4',null,'目录与运行环境'),
+     hint('模板和输出文件请分开放置。路径留空时使用默认目录和可用的 Python。'),
+     columns(label('模板目录',field(source,S,{disabled,placeholder:'留空使用默认目录'})),
+       label('输出目录',field(output,O,{disabled,placeholder:'留空使用默认目录'}))),
+     label('Python 路径（可选）',field(python,P,{disabled,placeholder:'Python 3.10 或更高版本的绝对路径'})),
+     h('div',{className:'tc-block'},
+       h('h4',null,'PDF 转 Word 与版式检查'),
+       hint('按需填写本机已安装工具的绝对路径。转 Word 和版式检查都需要 pdftotext，检查 DOCX 另需 LibreOffice。'),
+       columns(label('PDF 正文解析器 · pdftotext',field(pdfText,setPdfText,{disabled,placeholder:'例如 /usr/bin/pdftotext'})),
+         label('DOCX 渲染器 · soffice',field(soffice,setSoffice,{disabled,placeholder:'LibreOffice 的 soffice 路径'})),
+         label('首页预览 · pdftocairo（可选）',field(pdfCairo,setPdfCairo,{disabled,placeholder:'pdftocairo 路径'})),
+         label('字体清单 · pdffonts（可选）',field(pdfFonts,setPdfFonts,{disabled,placeholder:'pdffonts 路径'}))),
+       label('PDF 表单字体（可选）',field(pdfFont,setPdfFont,{disabled,placeholder:'经许可的 TTF/OTF 字体文件路径'}))),
      h('button',{type:'submit',disabled,style:btnStyle,className:'tc-primary'},'保存配置'),
      h('p',{role:'status',className:'tc-status'},status)
    );
@@ -147,7 +235,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        d.candidate?button('移除映射',()=>onChange(definitions.filter(x=>x.candidate!==d.candidate)),disabled):null))
    );
  }
- // M1: no region selected by default. The owner must publish the
+ // No region selected by default. The owner must publish the
  // hash-bound whitelist. Model tools never change this policy.
  function DeriveReview({report,definitions,regions,onChange,disabled=false}){
    if(!report||report.format!=='docx')return null;
@@ -189,13 +277,19 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
  const fmtOf=name=>name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  const registryKey=(category,name)=>JSON.stringify([category.trim().normalize('NFKC').toLowerCase(),name.trim().normalize('NFKC').toLowerCase()]);
 
- function PdfSkeletonReview({file,library,busy,run,status}){
+ function PdfSkeletonReview({file,library,busy,run,status,standalone=false}){
+   async function readPdf(signal){
+     if(!file.id)return encodeFile(file);
+     const result=await api({action:'download',library,id:file.id,expectedVersion:file.version},signal);
+     signal.throwIfAborted();
+     return result.data;
+   }
    const [preview,setPreview]=useState(null),[regions,setRegions]=useState([]);
    useEffect(()=>{setPreview(null);setRegions([]);},[file,library]);
    if(!file||fmtOf(file.name)!=='pdf'||!library)return null;
    async function analyze(signal){
      setPreview(null);setRegions([]);
-     const p=await api({action:'pdf-skeleton-preview',library,data:await encodeFile(file)},signal);
+     const p=await api({action:'pdf-skeleton-preview',library,data:await readPdf(signal)},signal);
      signal.throwIfAborted();setPreview(p);setRegions(p.review_example.regions);
      status('PDF 正文预览完成；请逐行审核，未审核不得生成');
    }
@@ -206,20 +300,21 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    async function generate(signal){
      if(!valid||!globalThis.confirm('确认全部区域审核？生成的是待复核 Word 骨架，不等于原 PDF 版式。不会自动发布。'))return;
      const review={...preview.review_example,confirm:true,regions:regions.map(r=>({id:r.id,role:r.role,text_sha256:r.text_sha256,...(r.role==='variable'?{key:r.key}: {})}))};
-     const result=await api({action:'pdf-skeleton-generate',library,data:await encodeFile(file),review},signal);
+     const result=await api({action:'pdf-skeleton-generate',library,data:await readPdf(signal),review},signal);
      signal.throwIfAborted();downloadFile({...result,name:file.name.replace(/\.pdf$/i,'')+'-skeleton.docx'});
      status('已请求下载 Word 骨架；请在 Office/WPS 核对后作为新 DOCX 上传并审核发布');
    }
    const byId=new Map(regions.map(r=>[r.id,r]));
-   return h('section',{className:'tc-card','aria-label':'PDF 正文转 Word 骨架'},
-     h('h4',null,'PDF 正文转 Word 骨架'),
-     h('p',{className:'tc-muted'},'仅文本层及简单单栏布局。字体、图形、线条和真实分页尚未还原；原 PDF 不变。'),
-     button('解析 PDF 正文',()=>run(analyze),busy),
+   return h('section',{className:standalone?'tc-block':'tc-card','aria-label':'PDF 正文转 Word 骨架'},
+     h('h4',null,standalone?'审核正文 · '+file.name:'PDF 转 Word（可选）'),
+     hint('仅提取简单单栏正文。字体、图形、表格和分页需在 Word 中复核，原 PDF 保持不变。'),
+     actions(button('解析 PDF 正文',()=>run(analyze),busy,primary)),
      preview?h('div',null,
        h('p',null,preview.report.status==='no_text_layer'?'无文本层，不支持自动生成':'共 '+preview.report.pages.length+' 页，'+regions.length+' 行'),
        preview.report.fonts?.status==='document_inventory'?h('details',null,h('summary',null,'PDF 字体清单（非逐行映射）'),...preview.report.fonts.fonts.map((f,i)=>h('p',{key:i},f.description+' · '+(f.embedded?'嵌入':'未嵌入')))):null,
        preview.report.graphics?.status==='partial_svg_evidence'?h('details',null,h('summary',null,'第一页简单线条证据（不自动重绘）'),h('p',null,'SVG 坐标系；未支持对象 '+preview.report.graphics.unsupported_objects),...preview.report.graphics.segments.map((seg,i)=>h('p',{key:i},seg.endpoints.join(', ')+' · '+seg.stroke))):null,
-       ...preview.report.warnings.map((w,i)=>h('p',{className:'tc-muted',key:i},w)),
+       preview.report.pages.some(p=>!p.lines.length)?h('p',{role:'alert'},'有页面未能提取文字。请先识别扫描页或手动整理文档。'):null,
+       preview.report.warnings.length?h('details',null,h('summary',null,'解析器原始提示'),...preview.report.warnings.map((w,i)=>h('p',{className:'tc-muted',key:i},w))):null,
        h('div',{className:'tc-batch-list'},...preview.report.pages.flatMap(p=>p.lines.map(line=>{
          const r=byId.get(line.id);if(!r)return null;
          return h('article',{className:'tc-item',key:line.id},
@@ -229,26 +324,92 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
              h('option',{value:'unreviewed'},'未审核'),h('option',{value:'fixed'},'固定文本'),h('option',{value:'variable'},'可变字段')),
            r.role==='variable'?label('字段键',field(r.key??'',key=>update(line.id,{key}),{disabled:busy,maxLength:64})):null);
        }))),
-       button('生成并下载待审核 Word 骨架',()=>run(generate),busy||!valid)):null);
+       regions.length?hint('已审核 '+regions.filter(r=>['fixed','variable'].includes(r.role)).length+' / '+regions.length+' 行。可变字段需填写唯一的英文键名，以字母或下划线开头，可含数字，最多 64 个字符。'):null,
+       actions(button('生成并下载待审核 Word 骨架',()=>run(generate),busy||!valid,primary))):null);
  }
 
- function FamilyPanel({library,busy,run,status}){
-   const [templates,setTemplates]=useState([]),[selected,setSelected]=useState([]);
-   const [families,setFamilies]=useState([]),[analysis,setAnalysis]=useState(null),[reviews,setReviews]=useState({});
+ // Read the complete registry independently of the library's category, filters and pagination.
+ function ToolWorkspace({tab,go,pdfId,onBusy,configured}){
+   const [snapshot,setSnapshot]=useState(null),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
+   const [busy,setBusy]=useState(true),active=useRef(null);
+   async function run(work){
+     if(active.current)return;
+     const controller=new AbortController();active.current=controller;setBusy(true);onBusy(true);
+     setMessage('');setFailed(false);
+     try{await work(controller.signal);}
+     catch(error){if(!controller.signal.aborted){setFailed(true);setMessage(String(error?.message??error));}}
+     finally{if(active.current===controller){active.current=null;setBusy(false);onBusy(false);}}
+   }
+   async function refresh(signal){
+     const {library,items}=await api({action:'batch-candidates'},signal);
+     const families=tab==='family'?(await api({action:'family-list',library},signal)).families:[];
+     signal.throwIfAborted();
+     if(!library||!Array.isArray(items)||!Array.isArray(families))throw Error('模板列表读取不完整，请重试。');
+     setSnapshot({library,items,families});
+     if(snapshot)setMessage('已刷新，共 '+items.length+' 份已注册模板。');
+   }
+   useEffect(()=>{
+     void run(refresh);
+     return()=>{const controller=active.current;active.current=null;controller?.abort();};
+   },[]);
+   const Component={family:FamilyPanel,pdf:PdfPanel,verify:LayoutVerifyPanel,correct:LayoutCorrectPanel}[tab];
+   return h('div',{'data-tool':tab},
+     busy||message?h('div',{className:'tc-status',role:failed?'alert':'status'},busy?'处理中…':message):null,
+     !snapshot?(busy?null:actions(button('重新读取模板库',()=>run(refresh)),button('检查运行配置',()=>go('config')))):
+     h(Component,{key:snapshot.library,library:snapshot.library,busy,run,status:setMessage,go,refresh,items:snapshot.items,
+       saved:snapshot.families,pdfId,configured}));
+ }
+
+ function PdfPanel({library,busy,run,status,go,refresh,items,pdfId,configured}){
+   const pdfs=items.filter(x=>x.format==='pdf');
+   const [id,setId]=useState(pdfId||(pdfs.length===1?pdfs[0].id:''));
+   const [local,setLocal]=useState(null),[mode,setMode]=useState(pdfs.length||pdfId?'registered':'local');
+   const file=mode==='local'?local:pdfs.find(x=>x.id===id);
+   return h('section',{className:'tc-card','aria-label':'PDF 转 Word','data-pdf-convert':''},
+     h('h4',null,'PDF 转 Word'),
+     hint('选择有文字层的 PDF，逐行审核后下载可编辑的 DOCX。扫描件需先识别文字。'),
+     configured?null:h('div',{className:'tc-callout'},'请先在运行配置中填写本机 pdftotext 的绝对路径，再解析 PDF。',
+       button('去配置解析器',()=>go('config'),busy)),
+     h('div',{className:'tc-switch'},
+       button('模板库中的 PDF（'+pdfs.length+'）',()=>{setMode('registered');status('');},busy,{'aria-pressed':mode==='registered'}),
+       button('本地 PDF',()=>{setMode('local');status('');},busy,{'aria-pressed':mode==='local'})),
+     h('div',{hidden:mode!=='registered'},
+       label('已注册的 PDF',h('select',{value:file&&mode==='registered'?id:'',style:inputStyle,disabled:busy||!pdfs.length,
+         onChange:e=>{setId(e.target.value);status('');}},
+         h('option',{value:''},pdfs.length?'请选择一份 PDF':'暂无已注册的 PDF'),
+         ...pdfs.map(x=>h('option',{key:x.id,value:x.id},x.category+' / '+x.name+' · v'+x.version)))),
+       id&&mode==='registered'&&!file?hint('该 PDF 已不在模板库中，请重新选择。'):null,
+       button('刷新 PDF 列表',()=>run(refresh),busy)),
+     h('div',{hidden:mode!=='local'},label('本地 PDF 文件（最大 25 MiB）',h('input',{type:'file',accept:'.pdf',style:inputStyle,disabled:busy,
+       onChange:e=>{setLocal(e.target.files?.[0]??null);status('');}}))),
+     h(PdfSkeletonReview,{file,library,busy,run,status,standalone:true}),
+     h('div',{className:'tc-block'},h('strong',null,'下载后如何加入模板族'),
+       hint('在 Office 或 WPS 中核对内容和排版，再到「模板管理」新建并发布 DOCX 模板。原 PDF 保留，生成文件不会自动入库。'),
+       button('返回模板管理',()=>go('manage'),busy)));
+ }
+
+ function FamilyPanel({library,busy,run,status,go,refresh,items,saved}){
+   const templates=items.filter(x=>['docx','md','txt'].includes(x.format));
+   const pdfs=items.filter(x=>x.format==='pdf');
+   const [selected,setSelected]=useState([]),[query,setQuery]=useState('');
+   const [families,setFamilies]=useState(saved),[analysis,setAnalysis]=useState(null),[reviews,setReviews]=useState({});
    const [preset,setPreset]=useState('gongwen'),[name,setName]=useState(''),[description,setDescription]=useState('');
    const [exceptions,setExceptions]=useState(''),[editing,setEditing]=useState(null),[pending,setPending]=useState([]);
-   async function refresh(signal){
-     const [c,f]=await Promise.all([api({action:'batch-candidates'},signal),api({action:'family-list',library},signal)]);
-     signal.throwIfAborted();
-     setTemplates((c.items??[]).filter(x=>['docx','md','txt'].includes(x.format)));
-     setFamilies(f.families??[]);
-     status('已读取参考模板与已保存模板族。');
+   useEffect(()=>{
+     setFamilies(saved);
+     setSelected(old=>old.filter(id=>templates.some(item=>item.id===id)));
+     setAnalysis(old=>old?.sources.every(s=>templates.some(x=>x.id===s.id&&x.version===s.version&&x.sha256===s.sha256))?old:null);
+   },[items,saved]);
+   const shown=templates.filter(x=>(x.name+' '+x.category+' '+x.format).toLowerCase().includes(query.trim().toLowerCase()));
+   function startNew(){
+     setEditing(null);setName('');setDescription('');setPreset('gongwen');setSelected([]);setQuery('');
+     setAnalysis(null);setPending([]);setExceptions('');setReviews({});status('');
    }
    async function load(item,signal){
      const f=await api({action:'family-get',library,id:item.id},signal);signal.throwIfAborted();
      setEditing(f);setName(f.name);setDescription(f.description??'');setPreset(f.preset);
-     setSelected(f.sources.map(x=>x.id));setPending(f.sections);setAnalysis(null);
-     setExceptions(f.exceptions.map(x=>x.label+'：'+x.reason).join('\n'));
+     setQuery('');setSelected(f.sources.map(x=>x.id).filter(id=>templates.some(x=>x.id===id)));setPending(f.sections);setAnalysis(null);
+     setExceptions(f.exceptions.filter(x=>!x.sourceIds?.length).map(x=>x.label+'：'+x.reason).join('\n'));
      status(f.sourceStatus?.some(x=>x.stale)?'来源版本已变化，请重新分析后审核。':'已载入模板族，请重新分析来源并审核更新。');
    }
    async function analyze(signal){
@@ -268,6 +429,8 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        if(!label||!reason)throw Error('例外格式为：名称：原因');
        return {label,reason,sourceIds:[]};
      });
+     // A text-only edit must never turn source-specific exceptions into global ones.
+     exceptionRows.push(...(editing?.exceptions??[]).filter(x=>x.sourceIds?.length));
      if(!globalThis.confirm('确认保存管理员审核的模板族规范？不会修改参考模板，预设提示也不会自动成为强制要求。'))return;
      const result=await api({action:'family-save',library,...(editing?{id:editing.id}:{}),name:name.trim(),description:description.trim(),preset,
        members:analysis.sources.map(s=>({id:s.id,version:s.version,sha256:s.sha256})),analysisId:analysis.analysisId,
@@ -276,30 +439,42 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      const list=await api({action:'family-list',library},signal);signal.throwIfAborted();setFamilies(list.families??[]);
      status('已保存模板族 '+result.name+'，修订 '+result.revision+'；原模板未修改。');
    }
-   function toggle(id,value){setSelected(old=>value?[...old.filter(x=>x!==id),id]:old.filter(x=>x!==id));setAnalysis(null);}
+   function toggle(id,value){if(value&&selected.length>=20)return;setSelected(old=>value?[...old.filter(x=>x!==id),id]:old.filter(x=>x!==id));setAnalysis(null);}
    return h('section',{className:'tc-card','aria-label':'模板族及通用版式规范','data-template-families':''},
-     h('h4',null,'M4 模板族及通用版式规范'),
-     h('p',{className:'tc-muted'},'模板族不同于分类。汇总多份已注册参考模板中的共性章节、关键块、变体和出现频率；管理员审核后保存，不自动修改原模板。'),
-     h('div',{style:group},button('刷新参考模板与模板族',()=>run(refresh),busy),h('span',{className:'tc-pill'},'已保存 '+families.length+' 个模板族')),
+     h('h4',null,'模板族与通用版式规范'),
+     hint('从 2 至 20 份已注册的 DOCX、MD 或 TXT 中提取共用章节。审核后保存规范，原模板保持不变。'),
+     actions(button('刷新参考模板与模板族',()=>run(refresh),busy),
+       h('span',{className:'tc-pill'},'可选 '+templates.length+' 份 / 已注册 '+items.length+' 份'),
+       h('span',{className:'tc-pill'},'已保存 '+families.length+' 个模板族')),
+     pdfs.length||templates.length<2?h('div',{className:'tc-callout','data-family-notice':''},
+       templates.length<2?h('strong',null,templates.length?'还需 1 份参考模板':'暂无可用的参考模板'):null,
+       pdfs.length?h('p',null,'库中有 '+pdfs.length+' 份 PDF，不能直接作为参考。请先转为 Word，核对后新建并发布 DOCX 模板。'):null,
+       items.length>templates.length+pdfs.length?hint('另有 '+(items.length-templates.length-pdfs.length)+' 份其他格式，暂不支持分析。'):null,
+       !pdfs.length&&templates.length<2?hint('在「模板管理」上传并发布 DOCX、MD 或 TXT。文件夹直读模板需先注册。'):null,
+       h('div',{style:group},pdfs.length?button('从模板库选择 PDF 转 Word',()=>go('pdf'),busy,primary):null,
+         templates.length<2?button('前往模板管理',()=>go('manage'),busy):null)):null,
      families.length?h('div',{className:'tc-batch-list'},...families.map(item=>h('article',{className:'tc-item',key:item.id},
        h('strong',null,item.name+' · 修订 '+item.revision),
        h('p',{className:'tc-meta'},'来源 '+item.sourceCount+' 份 · 结构 '+item.sectionCount+' 项 · 必需 '+item.requiredCount+' 项 · 例外 '+item.exceptionCount+' 项'),
        item.stale?h('p',{className:'tc-muted'},'来源版本已变化，规范已过期。'):null,
        button('载入并重新审核',()=>run(signal=>load(item,signal)),busy)))):h('p',{className:'tc-muted'},'尚无已保存模板族。'),
-     h('div',{style:{borderTop:'1px solid var(--tc-line)',marginTop:12,paddingTop:12}},
-       h('h4',null,editing?'更新模板族':'新建模板族'),
-       label('模板族名称',field(name,setName,{disabled:busy,maxLength:80,placeholder:'例如：公司行政公文'})),
-       label('模板族用途说明',h('textarea',{value:description,onChange:e=>setDescription(e.target.value),disabled:busy,maxLength:500,rows:2,style:inputStyle})),
+     templates.length?h('div',{className:'tc-block'},
+       actions(h('h4',null,editing?'更新模板族 · '+editing.name:'选择参考模板'),
+         editing?button('新建模板族',startNew,busy):null),
+       templates.length>5||query?field(query,setQuery,{disabled:busy,'aria-label':'查找参考模板',placeholder:'按名称、分类或格式查找参考模板'}):null,
+       actions(button(shown.length>20?'选择前 20 份':'全选当前列表',()=>{setSelected(shown.slice(0,20).map(x=>x.id));setAnalysis(null);},busy||!shown.length),
+         button('清空选择',()=>{setSelected([]);setAnalysis(null);},busy||!selected.length),
+         h('span',{className:'tc-pill'},'已选 '+selected.length+' / 20')),
+       shown.length?h('div',{className:'tc-batch-list tc-choices'},...shown.map(item=>h('label',{className:'tc-item',key:item.id},
+         h('input',{type:'checkbox',checked:selected.includes(item.id),disabled:busy||(selected.length>=20&&!selected.includes(item.id)),onChange:e=>toggle(item.id,e.target.checked)}),
+         h('span',null,h('strong',null,item.name),h('span',{className:'tc-meta'},' · '+item.category+' · '+item.format.toUpperCase()+' · v'+item.version))))):hint('没有匹配的参考模板，请修改搜索词。'),
        label('检查预设',h('select',{value:preset,onChange:e=>{setPreset(e.target.value);setAnalysis(null);},disabled:busy,style:inputStyle},
          h('option',{value:'gongwen'},'公文（仅检查提示）'),h('option',{value:'technical_report'},'技术报告（仅检查提示）'),h('option',{value:'custom'},'自定义'))),
-       h('p',{className:'tc-muted'},'预设不代表国家标准、法律要求或行业强制条款。首阶段支持 DOCX、MD、TXT；PDF 请先经 M2 生成并审核为 DOCX。'),
-       h('div',{className:'tc-toolbar'},button('全选',()=>{setSelected(templates.map(x=>x.id));setAnalysis(null);},busy||!templates.length),button('清空',()=>{setSelected([]);setAnalysis(null);},busy||!selected.length),h('span',{className:'tc-pill'},'已选 '+selected.length+' / 20')),
-       templates.length?h('div',{className:'tc-batch-list'},...templates.map(item=>h('label',{className:'tc-item',key:item.id,style:{display:'grid',gridTemplateColumns:'22px minmax(0,1fr)',alignItems:'start',gap:8}},
-         h('input',{type:'checkbox',checked:selected.includes(item.id),disabled:busy,onChange:e=>toggle(item.id,e.target.checked)}),
-         h('span',null,h('strong',null,item.name),h('span',{className:'tc-meta'},' · '+item.category+' · '+item.format.toUpperCase()+' · v'+item.version))))):h('p',{className:'tc-muted'},'请先发布至少两份 DOCX、MD 或 TXT 模板。'),
-       h('div',{className:'tc-toolbar'},button('分析所选模板',()=>run(analyze),busy||selected.length<2||selected.length>20),analysis?h('span',{className:'tc-pill'},analysis.analysisId.slice(0,12)):null)),
+       actions(button('分析所选模板',()=>run(analyze),busy||selected.length<2||selected.length>20,primary),
+         selected.length<2?hint('至少勾选 2 份模板即可分析。'):null)):null,
      analysis?h('div',{style:{marginTop:12,borderTop:'1px solid var(--tc-line)',paddingTop:12}},
-       h('h4',null,'结构候选 · 管理员审核'),
+       h('h4',null,'审核共用章节与关键内容'),
+       analysis.candidates.length?null:hint('未找到可纳入的章节或重复内容，请检查标题样式或更换参考模板。'),
        h('p',{className:'tc-muted'},'频率表示出现该结构的来源比例，不代表强制要求。'),
        ...analysis.hints.map(x=>h('p',{className:'tc-muted',key:x.label},'检查提示：'+x.label+'（'+x.note+'）')),
        ...analysis.candidates.map(c=>h('article',{className:'tc-item',key:c.candidateKey},
@@ -309,33 +484,25 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          h('div',{style:group},
            h('label',null,h('input',{type:'checkbox',checked:!!reviews[c.candidateKey]?.include,disabled:busy,onChange:e=>setReviews(old=>({...old,[c.candidateKey]:{...old[c.candidateKey],include:e.target.checked,required:e.target.checked&&old[c.candidateKey]?.required}}))}),' 纳入规范'),
            h('label',null,h('input',{type:'checkbox',checked:!!reviews[c.candidateKey]?.required,disabled:busy||!reviews[c.candidateKey]?.include,onChange:e=>setReviews(old=>({...old,[c.candidateKey]:{...old[c.candidateKey],required:e.target.checked}}))}),' 标记为必需')))),
-       label('例外说明（每行：名称：原因）',h('textarea',{value:exceptions,onChange:e=>setExceptions(e.target.value),disabled:busy,rows:3,style:inputStyle})),
-       h('div',{className:'tc-toolbar'},button(editing?'保存新修订':'保存已审核模板族',()=>run(save),busy||!name.trim()),button('清除本次分析',()=>{setAnalysis(null);setPending([]);},busy))):null,
-     h('p',{className:'tc-muted'},'来源模板 ID、版本及 SHA256 会固定记录。来源升级或替换后，模板族标记过期，需重新分析审核；模板分类不参与模板族身份。'));
+       h('h4',{className:'tc-block'},'保存规范'),
+       label('模板族名称',field(name,setName,{disabled:busy,maxLength:80,placeholder:'例如 公司行政公文'})),
+       label('模板族用途说明',h('textarea',{value:description,onChange:e=>setDescription(e.target.value),disabled:busy,maxLength:500,rows:2,style:inputStyle})),
+       ...(editing?.exceptions??[]).filter(x=>x.sourceIds?.length).map((x,i)=>h('p',{key:i,className:'tc-muted'},'保留指定来源例外 · '+x.label+' — '+x.reason)),
+       label('通用例外说明（每行填写“名称：原因”）',h('textarea',{value:exceptions,onChange:e=>setExceptions(e.target.value),disabled:busy,rows:3,style:inputStyle})),
+       h('div',{className:'tc-toolbar'},button(editing?'保存新修订':'保存已审核模板族',()=>run(save),busy||!name.trim()||!Object.values(reviews).some(r=>r.include),primary),button('清除本次分析',()=>{setAnalysis(null);setPending([]);},busy))):null,
+     h('p',{className:'tc-muted'},'来源模板更新后，请重新分析并审核规范。'));
  }
- function LayoutVerifyPanel({library,busy,run,status}){
+ function LayoutVerifyPanel({library,busy,run,status,items,refresh}){
    const [sourceFile,setSourceFile]=useState(null),[outputFile,setOutputFile]=useState(null);
    const [preview,setPreview]=useState(null),[anchors,setAnchors]=useState(''),[flowAnchors,setFlowAnchors]=useState(''),[relations,setRelations]=useState('');
    const [residual,setResidual]=useState(''),[pageCount,setPageCount]=useState('same'),[tolerance,setTolerance]=useState('2'),[result,setResult]=useState(null);
-   const [templates,setTemplates]=useState([]),[selectedTemplateId,setSelectedTemplateId]=useState(''),[policyInfo,setPolicyInfo]=useState(null);
+   const [templates,setTemplates]=useState(()=>items.filter(x=>['docx','pdf'].includes(x.format))),[selectedTemplateId,setSelectedTemplateId]=useState(''),[policyInfo,setPolicyInfo]=useState(null);
    useEffect(()=>{
-     let active=true;
-     setSourceFile(null);setOutputFile(null);setPreview(null);setAnchors('');setFlowAnchors('');setRelations('');setResidual('');setTolerance('2');setResult(null);
-     setSelectedTemplateId('');setPolicyInfo(null);setTemplates([]);
-     if(library)api({action:'batch-candidates'}).then(data=>{
-       if(active)setTemplates((data.items??[]).filter(item=>['docx','pdf'].includes(item.format)));
-     }).catch(error=>{if(active)status('读取已注册 DOCX/PDF 模板失败：'+String(error?.message??error));});
-     return()=>{active=false;};
-   },[library]);
-   if(!library)return null;
+     const next=items.filter(item=>['docx','pdf'].includes(item.format));
+     setTemplates(next);
+     if(!next.some(x=>x.id===selectedTemplateId)){setSelectedTemplateId('');setPolicyInfo(null);}
+   },[items]);
    const format=name=>name?.toLowerCase().split('.').pop();
-   async function refreshTemplates(signal){
-     const data=await api({action:'batch-candidates'},signal);
-     signal.throwIfAborted();
-     const items=(data.items??[]).filter(item=>['docx','pdf'].includes(item.format));
-     setTemplates(items);
-     status('已刷新 '+items.length+' 个可配置版式规则的 DOCX/PDF 模板。');
-   }
    async function measure(signal){
      if(!sourceFile||!outputFile)throw Error('请选择原始文件和生成文件');
      if(sourceFile.size>10*1024*1024||outputFile.size>10*1024*1024)throw Error('版式验证文件各不得超过10MiB');
@@ -350,6 +517,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      const fixedLines=anchors.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
      const flowLines=flowAnchors.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
      const allLines=[...fixedLines,...flowLines];
+     if(!fixedLines.length)throw Error('至少需要一个固定锚点');
      if(!allLines.length||allLines.length>80||new Set(allLines).size!==allLines.length||allLines.some(x=>x.length>500))throw Error('固定及流动锚点合计须为1至80条唯一文本，每条不超过500字符');
      const tolerancePt=Number(tolerance);
      if(!Number.isFinite(tolerancePt)||tolerancePt<0||tolerancePt>72)throw Error('坐标容差必须在0至72pt之间');
@@ -420,35 +588,42 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      status('版式验证完成：'+({pass:'通过',fail:'失败',not_verified:'无法验证'}[data.verification.status]??data.verification.status)+'；不会自动修改或发布文件。');
    }
    const sourceLines=preview?.source.pages.flatMap(p=>p.lines.map(l=>l.text)).filter((x,i,a)=>x&&x.length<=500&&a.indexOf(x)===i).slice(0,40)??[];
-   return h('section',{className:'tc-card','aria-label':'M3 版式验证','data-layout-verify':''},
-     h('h4',null,'M3 版式验证与差异检查'),
-     h('p',{className:'tc-muted'},'管理员可将审核后的版式规则保存到已注册模板版本；智能体验证时会自动读取。DOCX 测量需要 LibreOffice，PDF 需要 Poppler。验证只读，不自动修正文档。'),
+   const hasAnchor=!!anchors.trim();
+   return h('section',{className:'tc-card','aria-label':'版式检查','data-layout-verify':''},
+     h('h4',null,'对比原稿与生成稿'),
+     hint('上传两份同格式文件（PDF 或 DOCX，每份不超过 10 MiB）。先测量，再选择要检查的文字和位置。检查不会更改文件。'),
+     hint('需配置 pdftotext。检查 DOCX 还需配置 LibreOffice 的 soffice。'),
+     h('div',{className:'tc-block'},h('strong',null,'模板规则（可选）'),
+     hint('只对比两份文件可跳过此项。需要保存规则时，原稿须与所选模板版本一致。'),
      label('保存规则所属模板',h('select',{value:selectedTemplateId,onChange:e=>{setSelectedTemplateId(e.target.value);setPolicyInfo(null);},disabled:busy,style:inputStyle},
        h('option',{value:''},'选择已注册 DOCX/PDF 模板'),...templates.map(item=>h('option',{key:item.id,value:item.id},item.category+' / '+item.name+' · v'+item.version+(item.layoutPolicyConfigured?' · 已有规则':''))))),
-     button('刷新已注册模板',()=>run(refreshTemplates),busy),
-     button('读取该模板已保存规则',()=>run(loadSavedPolicy),busy||!selectedTemplateId),
+     actions(button('刷新已注册模板',()=>run(refresh),busy),
+     button('读取该模板已保存规则',()=>run(loadSavedPolicy),busy||!selectedTemplateId)),
      policyInfo?h('p',{className:'tc-muted'},policyInfo.hasPolicy?'已保存规则修订：'+policyInfo.revision+' · '+(policyInfo.savedAt??''):'当前模板尚无已保存规则'):null,
-     templates.length===0?h('p',{className:'tc-muted'},'当前模板库暂无已注册的 DOCX/PDF 模板；可先在模板管理中发布模板。'):null,
-     label('原始文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setSourceFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
-     label('生成文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setOutputFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
-     button('测量并读取版式证据',()=>run(measure),busy||!sourceFile||!outputFile),
+     templates.length===0?h('p',{className:'tc-muted'},'当前模板库暂无已注册的 DOCX/PDF 模板；可先在模板管理中发布模板。'):null),
+     columns(label('原始文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setSourceFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle})),
+     label('生成文件',h('input',{type:'file',accept:'.pdf,.docx',disabled:busy,onChange:e=>{setOutputFile(e.target.files?.[0]??null);setPreview(null);setResult(null);},style:inputStyle}))),
+     actions(button('测量并读取版式证据',()=>run(measure),busy||!sourceFile||!outputFile,primary)),
      preview?h('div',null,
        h('p',{className:'tc-muted'},'解析器：'+preview.source.parser_signature),
        h('p',{className:'tc-muted'},'原稿 '+preview.source.pages.length+' 页；生成稿 '+preview.output.pages.length+' 页。字体、图形、剪裁及实际 Office/WPS 视觉仍需人工复核。'),
-       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:10}},
+       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:10}},
          preview.source.visual_preview_png_base64?h('figure',{style:{margin:0,minWidth:0}},h('figcaption',{className:'tc-muted'},'原稿 · 第1页'),h('img',{src:'data:image/png;base64,'+preview.source.visual_preview_png_base64,alt:'原稿第一页预览',style:{width:'100%',maxHeight:460,objectFit:'contain',background:'#fff',border:'1px solid var(--tc-line)',borderRadius:8}})):h('p',{className:'tc-muted'},'原稿第一页预览不可用'),
          preview.output.visual_preview_png_base64?h('figure',{style:{margin:0,minWidth:0}},h('figcaption',{className:'tc-muted'},'生成稿 · 第1页'),h('img',{src:'data:image/png;base64,'+preview.output.visual_preview_png_base64,alt:'生成稿第一页预览',style:{width:'100%',maxHeight:460,objectFit:'contain',background:'#fff',border:'1px solid var(--tc-line)',borderRadius:8}})):h('p',{className:'tc-muted'},'生成稿第一页预览不可用')),
        h('p',{className:'tc-muted'},'可选第一页栅格预览仅辅助人工并排查看，不计算像素差异，也不构成视觉验收。'),
 
+       h('h4',{className:'tc-block'},'检查规则'),
+       hint('请至少填写一个固定锚点，检查文字位置。可另填流动锚点，允许文字位置变化。'),
        h('details',null,h('summary',null,'可选原稿文本锚点（最多展示40条）'),...sourceLines.map((line,i)=>button('添加锚点：'+line.slice(0,42),()=>setAnchors(old=>old.split(/\r?\n/).includes(line)?old:(old?old+'\n':'')+line),busy,{key:'anchor-line-'+i}))),
-       label('固定锚点（每行一条，文本必须在原稿中唯一出现）',h('textarea',{value:anchors,onChange:e=>setAnchors(e.target.value),disabled:busy,rows:4,style:inputStyle,placeholder:'例如：振华研究院\\n文件编号：2026-001'})),
+       columns(label('固定锚点（每行一条，文本必须在原稿中唯一出现）',h('textarea',{value:anchors,onChange:e=>setAnchors(e.target.value),disabled:busy,rows:4,style:inputStyle,placeholder:'例如：振华研究院\\n文件编号：2026-001'})),
        label('流动内容锚点（每行一条；原稿和生成稿均需出现，但允许位置变化）',h('textarea',{value:flowAnchors,onChange:e=>setFlowAnchors(e.target.value),disabled:busy,rows:3,style:inputStyle,placeholder:'例如：正文核心标题\\n项目名称'})),
        label('固定锚点坐标容差（pt，应用于全部锚点）',h('input',{type:'number',min:0,max:72,step:0.25,value:tolerance,onChange:e=>setTolerance(e.target.value),disabled:busy,style:inputStyle})),
        label('页数规则',h('select',{value:pageCount,onChange:e=>setPageCount(e.target.value),disabled:busy,style:inputStyle},h('option',{value:'same'},'要求页数一致'),h('option',{value:'allow_change'},'允许页数变化'))),
        label('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',h('textarea',{value:relations,onChange:e=>setRelations(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'anchor_1,flow_1,0'})),
        label('禁止残留文本（每行一条，生成稿中出现即失败）',h('textarea',{value:residual,onChange:e=>setResidual(e.target.value),disabled:busy,rows:2,style:inputStyle,placeholder:'旧项目名称\\n旧文号'})),
-       button('保存为模板版式规则',()=>run(savePolicy),busy||!selectedTemplateId||!anchors.trim()),
-       button('执行只读版式验证',()=>run(verify),busy||!anchors.trim())):null,
+       ),
+       actions(button('执行只读版式验证',()=>run(verify),busy||!hasAnchor,primary),
+         button('保存为模板版式规则',()=>run(savePolicy),busy||!selectedTemplateId||!hasAnchor))):null,
      result?h('div',{'data-layout-result':''},
        h('strong',null,'验证结果：'+({pass:'通过',fail:'失败',not_verified:'无法验证'}[result.status]??result.status)),
        ...result.checks.map((check,i)=>h('article',{className:'tc-item',key:i},
@@ -468,7 +643,8 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    async function inspect(signal){
      if(!file||file.size>10*1024*1024)throw Error('请选择10MiB以内的 DOCX');
      const data=await api({action:'layout-correct-preview',library,name:file.name,data:await encodeFile(file)},signal);
-     signal.throwIfAborted();setPreview(data);setReport(null);setSelectedParagraph('1');
+     signal.throwIfAborted();setPreview(data);setReport(null);setSelectedParagraph(String(data.paragraphs[0]?.paragraph??1));
+     setAlignment('');setSpaceBefore('');setSpaceAfter('');setLeftIndent('');setRightIndent('');
      setPolicyText(JSON.stringify({schema:1,source_sha256:data.source_sha256,corrections:[]},null,2));
      status('DOCX 段落审核材料已读取；请选择明确允许调整的段落格式属性。');
    }
@@ -478,7 +654,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      if(!Array.isArray(policy.corrections))throw Error('修正规则 corrections 必须是数组');
      const index=Number(selectedParagraph),paragraph=preview.paragraphs.find(p=>p.paragraph===index);
      if(!paragraph)throw Error('请选择有效的正文段落');
-     if(policy.corrections.some(c=>c.paragraph===index))throw Error('该段落已添加修正规则；请在 JSON 中编辑原规则');
+     if(policy.corrections.some(c=>c?.paragraph===index))throw Error('该段落已有修正规则，请先移除旧规则再添加。');
      const correction={paragraph:index,text_sha256:paragraph.text_sha256};
      if(alignment)correction.alignment=alignment;
      for(const [key,value,min,max] of [['space_before_pt',spaceBefore,0,72],['space_after_pt',spaceAfter,0,72],['left_indent_pt',leftIndent,0,144],['right_indent_pt',rightIndent,0,144]]){
@@ -489,7 +665,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      }
      if(Object.keys(correction).length===2)throw Error('请至少选择一种格式属性');
      policy.corrections.push(correction);
-     setPolicyText(JSON.stringify(policy,null,2));
+     setReport(null);setPolicyText(JSON.stringify(policy,null,2));
      status('已将段落 '+index+' 的格式规则加入待审核清单。');
    }
    async function correct(signal){
@@ -499,35 +675,48 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      if(!globalThis.confirm('确认仅调整指定段落的对齐、段前/段后间距或左右缩进？正文文字、图片、表格及原文件不会修改。'))return;
      const result=await api({action:'layout-correct',library,name:file.name,data:await encodeFile(file),policy,confirm:true},signal);
      signal.throwIfAborted();downloadFile(result);setReport(result.report);
-     status('已生成受控修正版 DOCX；请重新执行 M3 版式验证，并在 Office/WPS 人工复核。');
+     status('已生成修正版 DOCX。请重新检查版式，并在 Office 或 WPS 中复核。');
    }
-   return h('section',{className:'tc-card','aria-label':'M3 受控版式修正','data-layout-correct':''},
-     h('h4',null,'M3 管理员受控版式修正'),
-     h('p',{className:'tc-muted'},'只允许对 DOCX 正文顶层段落调整对齐、段前/段后间距和左右缩进。需要逐段文本哈希确认；不改正文、不覆盖原件、不自动发布。'),
+   let pending=[];
+   try{const rules=JSON.parse(policyText).corrections;if(Array.isArray(rules))pending=rules;}catch{}
+   function remove(index){
+     const policy=JSON.parse(policyText);policy.corrections.splice(index,1);
+     setReport(null);setPolicyText(JSON.stringify(policy,null,2));status('已移除这条规则。');
+   }
+   const names={space_before_pt:'段前',space_after_pt:'段后',left_indent_pt:'左缩进',right_indent_pt:'右缩进'};
+   const align={left:'左对齐',center:'居中',right:'右对齐',both:'两端对齐'};
+   return h('section',{className:'tc-card','aria-label':'段落修正','data-layout-correct':''},
+     h('h4',null,'修正 Word 段落格式'),
+     hint('选择 DOCX（不超过 10 MiB），读取段落后调整对齐、间距和缩进。仅下载修正版，正文和原文件保持不变。'),
      label('待修正 DOCX',h('input',{type:'file',accept:'.docx',disabled:busy,onChange:e=>{setFile(e.target.files?.[0]??null);setPreview(null);setReport(null);},style:inputStyle})),
-     button('读取段落及文本校验值',()=>run(inspect),busy||!file),
+     button('读取段落及文本校验值',()=>run(inspect),busy||!file,primary),
      preview?h('div',null,
-       h('p',{className:'tc-muted'},'来源 SHA256：'+preview.source_sha256+' · 顶层段落：'+preview.paragraph_count+' · 仅修改显式列出的格式属性'),
-       h('details',null,h('summary',null,'查看段落编号与文本 SHA256（最多500段）'),...preview.paragraphs.map(p=>h('article',{className:'tc-item',key:p.paragraph},
+       h('p',{className:'tc-muted'},'顶层段落：'+preview.paragraph_count+' · 留空的属性保持原样'),
+       h('details',null,h('summary',null,'查看段落和校验值（最多 500 段）'),h('small',null,'来源 SHA256 · '+preview.source_sha256),...preview.paragraphs.map(p=>h('article',{className:'tc-item',key:p.paragraph},
          h('strong',null,'段落 '+p.paragraph),
          h('p',null,p.text||'（空段落）'),
          h('small',null,p.text_sha256)))),
-       label('段落编号',h('select',{value:selectedParagraph,onChange:e=>setSelectedParagraph(e.target.value),disabled:busy,style:inputStyle},...preview.paragraphs.map(p=>h('option',{key:p.paragraph,value:String(p.paragraph)},'段落 '+p.paragraph+' · '+(p.text||'（空段落）').slice(0,36))))),
-       label('段落对齐',h('select',{value:alignment,onChange:e=>setAlignment(e.target.value),disabled:busy,style:inputStyle},h('option',{value:''},'保持不变'),h('option',{value:'left'},'左对齐'),h('option',{value:'center'},'居中'),h('option',{value:'right'},'右对齐'),h('option',{value:'both'},'两端对齐'))),
-       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:8}},
+       columns(label('段落编号',h('select',{value:selectedParagraph,onChange:e=>setSelectedParagraph(e.target.value),disabled:busy,style:inputStyle},...preview.paragraphs.map(p=>h('option',{key:p.paragraph,value:String(p.paragraph)},'段落 '+p.paragraph+' · '+(p.text||'（空段落）').slice(0,36))))),
+       label('段落对齐',h('select',{value:alignment,onChange:e=>setAlignment(e.target.value),disabled:busy,style:inputStyle},h('option',{value:''},'保持不变'),h('option',{value:'left'},'左对齐'),h('option',{value:'center'},'居中'),h('option',{value:'right'},'右对齐'),h('option',{value:'both'},'两端对齐')))),
+       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,130px),1fr))',gap:8}},
          label('段前间距（pt）',h('input',{type:'number',min:0,max:72,step:0.25,value:spaceBefore,onChange:e=>setSpaceBefore(e.target.value),disabled:busy,style:inputStyle})),
          label('段后间距（pt）',h('input',{type:'number',min:0,max:72,step:0.25,value:spaceAfter,onChange:e=>setSpaceAfter(e.target.value),disabled:busy,style:inputStyle})),
          label('左缩进（pt）',h('input',{type:'number',min:0,max:144,step:0.25,value:leftIndent,onChange:e=>setLeftIndent(e.target.value),disabled:busy,style:inputStyle})),
          label('右缩进（pt）',h('input',{type:'number',min:0,max:144,step:0.25,value:rightIndent,onChange:e=>setRightIndent(e.target.value),disabled:busy,style:inputStyle}))),
-       button('加入当前段落修正规则',addCorrection,busy),
-       label('管理员审核的 JSON 修正规则（可继续核对或编辑）',h('textarea',{value:policyText,onChange:e=>setPolicyText(e.target.value),disabled:busy,rows:8,style:inputStyle,placeholder:'{"schema":1,"source_sha256":"...","corrections":[{"paragraph":1,"text_sha256":"...","alignment":"center","space_after_pt":12}]}'})),
-       h('p',{className:'tc-muted'},'每项需提供 paragraph、text_sha256，并至少指定 alignment、space_before_pt、space_after_pt、left_indent_pt、right_indent_pt 之一。间距最大72pt，缩进最大144pt。'),
-       button('应用修正并下载新 DOCX',()=>run(correct),busy)):null,
+       actions(button('加入当前段落修正规则',()=>run(addCorrection),busy)),
+       h('div',{className:'tc-report'},h('strong',null,'待应用规则 · '+pending.length+' 条'),
+         ...pending.map((rule,i)=>h('div',{className:'tc-item',key:i},
+           h('span',null,'段落 '+String(rule?.paragraph??'?')+' · '+[align[rule?.alignment],...Object.keys(names).map(k=>rule?.[k]!=null?names[k]+' '+String(rule[k])+' pt':'')].filter(v=>typeof v==='string'&&v).join(' · ')),
+           button('移除',()=>remove(i),busy)))),
+       h('details',null,h('summary',null,'高级设置 · 编辑 JSON 规则'),
+         label('管理员审核的 JSON 修正规则',h('textarea',{value:policyText,onChange:e=>{setPolicyText(e.target.value);setReport(null);},disabled:busy,rows:8,style:inputStyle})),
+         hint('间距最大 72 pt，缩进最大 144 pt。请保留来源和段落的校验值。')),
+       button('应用修正并下载新 DOCX',()=>run(correct),busy||!pending.length,primary)):null,
      report?h('p',{className:'tc-status'},'修正完成：'+report.corrections.length+' 个段落；正文未改变，其他 OOXML 部件保持不变。'):null);
  }
 
  const initialBrowse={view:'categories',category:'',query:'',format:'',sourceType:''};
- function Library(){
+ function Library({go,onBusy,visible}){
    const [query,Q]=useState(''),[format,F]=useState(''),[sourceType,setSourceType]=useState('');
    const [applied,setApplied]=useState(initialBrowse);
    const [list,L]=useState(null),[selected,S]=useState(null),[versions,V]=useState([]);
@@ -540,10 +729,10 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    function reset(nextCategory=applied.category){S(null);V([]);C(nextCategory||'未分类');A('');D('');N('');clearFile();}
    async function run(fn){
      if(active.current)return;
-     const controller=new AbortController();active.current=controller;B(true);
+     const controller=new AbortController();active.current=controller;B(true);onBusy(true);
      try{await fn(controller.signal);}
      catch(error){if(!controller.signal.aborted)T(String(error?.message??error));}
-     finally{if(active.current===controller){active.current=null;B(false);}}
+     finally{if(active.current===controller){active.current=null;B(false);onBusy(false);}}
    }
    async function refresh(signal,offset=0,filters=applied){
      const data=await api({action:'list',...filters,offset},signal);
@@ -559,9 +748,9 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      S(item);V(rows);C(item.category);A((item.aliases??[]).join(', '));D(item.description??'');N('');clearFile();
    }
    useEffect(()=>{
-     void run(signal=>refresh(signal));
+     if(visible&&!list)void run(signal=>refresh(signal));
      return()=>{const controller=active.current;active.current=null;controller?.abort();};
-   },[]);
+   },[visible]);
    const reload=(offset=0,filters=applied)=>run(async signal=>{await refresh(signal,offset,filters);reset(filters.category);});
    const searchLibrary=()=>reload(0,{...applied,query:query.trim(),format,sourceType,view:query.trim()||applied.category||applied.view==='items'?'items':'categories'});
    const openCategory=name=>reload(0,{...applied,view:'items',category:name});
@@ -632,17 +821,12 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
      }catch(error){if(!signal.aborted)T('恢复未确认，请刷新模板库和回收站后核对：'+String(error?.message??error));}
    });
    return h('div',{'data-template-manager':''},
-     h('h4',null,'模板管理'),
-     h('p',{className:'tc-muted'},'按分类浏览，或按名称、别名、用途及文件格式检索。支持上传、版本维护及删除；文件夹直读模板保持只读。'),
      h('div',{style:group},
        button('刷新模板库',()=>reload(list?.offset??0),busy),
-       button('新建模板',()=>reset(),busy||!list,{className:'tc-primary'}),
+       button('新建模板',()=>{reset();fileInput.current?.focus();},busy||!list,{className:'tc-primary'}),
        button(trash===null?'模板回收站':'刷新回收站',()=>run(loadTrash),busy||!list),
        button('健康检查',()=>run(async signal=>{const result=await api({action:'health'},signal);signal.throwIfAborted();R(result);T('健康检查已完成');}),busy)),
      h('div',{role:'status','aria-live':'polite',className:'tc-status'},busy?'处理中… '+status:status),
-     h(LayoutCorrectPanel,{library:list?.library,busy,run,status:T}),
-     h(LayoutVerifyPanel,{library:list?.library,busy,run,status:T}),
-     h(FamilyPanel,{library:list?.library,busy,run,status:T}),
      list?h('details',{className:'tc-paths'},h('summary',null,'当前模板目录与输出目录'),h('div',null,'模板目录：'+list.template_dir),h('div',null,'输出目录：'+list.output_dir)):null,
      ready?h('div',{style:panel,className:'tc-card','data-template-health':''},
        h('strong',null,'运行状态'),
@@ -678,8 +862,9 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          item.description?h('p',{style:{margin:'5px 0',fontSize:13}},item.description):null,
          h('div',{style:group},
            item.registered?button('编辑 / 历史',()=>run(signal=>choose(item,list.library,signal)),busy,{'aria-label':'编辑 '+item.name}):null,
+           item.registered&&item.format==='pdf'?button('转为 Word',()=>go('pdf',item.id),busy,{'aria-label':'转为 Word '+item.name}):null,
            button('下载',()=>download(item),busy,{'aria-label':'下载 '+item.name}),
-           item.registered?button('删除',()=>remove(item),busy,{'aria-label':'删除模板 '+item.name,style:{...btnStyle,color:'#b42318',borderColor:'currentColor'}}):null)))),
+           item.registered?button('删除',()=>remove(item),busy,{'aria-label':'删除模板 '+item.name,style:{...btnStyle,color:'color-mix(in srgb, #df4939 80%, currentColor)',borderColor:'currentColor'}}):null)))),
        list?(()=>{const total=list.view==='categories'?list.category_total:list.total;return h('div',{style:{...group,marginTop:12},'data-template-pagination':''},
          button('上一页',()=>reload(Math.max(0,list.offset-list.page_size)),busy||list.offset===0),
          h('span',null,(total?list.offset+1:0)+'–'+Math.min(list.offset+list.page_size,total)+' / '+total+(list.view==='categories'?' 个分类':' 个模板')),
@@ -697,7 +882,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
          label('用途说明',h('textarea',{value:description,onChange:e=>D(e.target.value),disabled:busy,maxLength:500,style:inputStyle})),
          label('更新说明',field(note,N,{disabled:busy,maxLength:300})),
          h('div',{style:group},h('button',{type:'submit',disabled:busy||!list||(!selected&&!file),style:btnStyle,className:'tc-primary'},selected?'发布新版本':'发布模板'),button('取消 / 新建',()=>reset(),busy)))),
-     h('section',{style:panel,className:'tc-card','aria-label':'历史版本'},
+     h('section',{style:panel,hidden:!selected,className:'tc-card','aria-label':'历史版本'},
        h('h4',null,'历史版本'),
        selected?h('div',null,...versions.map(v=>h('article',{key:v.version,className:'tc-item'},
          h('strong',null,'版本 '+v.version+' · '+v.name+(v.version===selected.version?'（当前）':'')),
@@ -918,16 +1103,23 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
    function Page({view}){
      const snapshot=useSyncExternalStore(l=>form.subscribe(l),()=>form.getSnapshot());
      const [tab,setTab]=useState('manage'),[locked,setLocked]=useState(false);
+     const [pdfId,setPdfId]=useState('');
+     const tool=['pdf','family','verify','correct'].includes(tab);
+     const bulk=tab==='add'||tab==='batch',layout=tab==='verify'||tab==='correct';
+     function go(next,id=''){setPdfId(id);setTab(next);}
+     const nav=(id,title,pressed=tab===id)=>button(title,()=>go(id),locked,{'aria-pressed':pressed});
      if(view==='summary')return '企业模板管理与运行配置';
      return h('div',{'data-template-center-page':''},
        h('style',null,styles),
-       h('header',{className:'tc-header'},h('div',null,h('h3',null,'企业模板中心'),h('p',{className:'tc-muted'},'统一维护企业模板、版本与运行环境')),h('span',{className:'tc-pill'},'本地管理 · 离线可用')),
+       h('header',{className:'tc-header'},h('h3',null,'企业模板中心'),h('span',{className:'tc-pill'},'本地管理 · 离线可用')),
        h('nav',{className:'tc-nav','aria-label':'企业模板中心导航'},
-         button('模板管理',()=>setTab('manage'),locked,{'aria-pressed':tab==='manage'}),
-         button('批量新增',()=>setTab('add'),locked,{'aria-pressed':tab==='add'}),
-         button('批量替换',()=>setTab('batch'),locked,{'aria-pressed':tab==='batch'}),
-         button('运行配置',()=>setTab('config'),locked,{'aria-pressed':tab==='config'})),
-       tab==='manage'?h(Library,{key:snapshot.revision??'unavailable'}):tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
+         nav('manage','模板管理'),nav('pdf','PDF 转 Word'),nav('verify','版式工具',layout),
+         nav('family','模板族'),nav('add','批量操作',bulk),nav('config','运行配置')),
+       layout?h('div',{className:'tc-switch'},nav('verify','版式检查'),nav('correct','段落修正')):null,
+       bulk?h('div',{className:'tc-switch'},nav('add','批量新增'),nav('batch','批量替换')):null,
+       tab==='manage'||tool?h('div',{hidden:tool},h(Library,{key:snapshot.revision??'unavailable',go,onBusy:setLocked,visible:!tool})):null,
+       tool?h(ToolWorkspace,{key:tab+'-'+snapshot.revision,tab,go,pdfId,onBusy:setLocked,configured:!!snapshot.value?.pdfTextPath?.trim()}):
+       tab==='manage'?null:tab==='add'?h(BatchAdd,{onBusy:setLocked}):tab==='batch'?h(Batch,{onBusy:setLocked}):
        snapshot.status==='ready'?h(Settings,{key:snapshot.revision,form,snapshot}):h('p',{role:'status'},'宿主配置暂不可用，请检查插件启用状态。'));
    }
    ctx.effect(()=>ctx.locale.register('templateCenter',{zh:{},en:{}}));

@@ -125,6 +125,7 @@ try{
     assert.equal(response.status,200);return response.json();
   };
   const report=await publish({action:'publish',library:snap.library,meta:{name:'report.txt',category:'研发',aliases:['report'],description:'报告'},data:Buffer.from('old report').toString('base64')});
+  await button('批量操作').click();
   await button('批量替换').click();
   const batch=page.locator('[data-template-batch]');
   const batchFiles=batch.locator('input[type=file]');
@@ -364,7 +365,8 @@ try{
   await m2.close();console.log('M2 REAL CHROMIUM: actual PDF preview, explicit review, download and no auto-publish PASS');
   // M3: measured layout preview and explicit rule verification; no edits.
   const m3=await browser.newPage();m3.on('dialog',d=>d.accept());m3.on('pageerror',e=>errors.push(String(e)));
-  await m3.goto(origin);await m3.locator('[data-layout-verify]').waitFor();
+  await m3.goto(origin);await m3.getByRole('button',{name:'版式工具',exact:true}).click();
+  await m3.locator('[data-layout-verify]').waitFor();
   const m3Panel=m3.locator('[data-layout-verify]');
   const makePdf=async(second)=>execFileSync('python3',['-I','-B','-c',[
     'import sys',
@@ -382,7 +384,8 @@ try{
   const registeredM3=await publishRegistry(config.templateDir,{meta:{name:'m3-layout-source.pdf',category:'M3'},bytes:m3Source});
   const m3RegisteredSnapshot=await publish({action:'batch-candidates'});
   assert(m3RegisteredSnapshot.items.some(item=>item.id===registeredM3.id),'registered M3 source must be visible to the management API');
-  await m3.reload();await m3.locator('[data-template-categories]').waitFor();await m3Panel.waitFor();
+  await m3.reload();await m3.locator('[data-template-categories]').waitFor();
+  await m3.getByRole('button',{name:'版式工具',exact:true}).click();await m3Panel.waitFor();
   await m3Panel.getByRole('button',{name:'刷新已注册模板',exact:true}).click();
   await m3Panel.locator('select').first().selectOption(registeredM3.id,{timeout:20000});
   await m3Panel.locator('input[type=file]').nth(0).setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:m3Source});
@@ -391,6 +394,8 @@ try{
   await m3Panel.getByText(/原稿 1 页；生成稿 1 页/).waitFor({timeout:30000});
   assert.equal(await m3Panel.locator('img[alt="原稿第一页预览"]').count(),1);
   assert.equal(await m3Panel.locator('img[alt="生成稿第一页预览"]').count(),1);
+  await m3.setViewportSize({width:360,height:840});
+  assert(await m3.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await m3Panel.getByLabel('固定锚点（每行一条，文本必须在原稿中唯一出现）',{exact:true}).fill('Fixed heading');
   await m3Panel.getByLabel('流动内容锚点（每行一条；原稿和生成稿均需出现，但允许位置变化）',{exact:true}).fill('Shared body');
   await m3Panel.getByLabel('相对位置规则（每行：上方锚点ID,下方锚点ID,最小间距pt）',{exact:true}).fill('anchor_1,flow_1,0');
@@ -413,15 +418,22 @@ try{
   const correctionPolicy={schema:1,source_sha256:correctionPreview.source_sha256,corrections:[{paragraph:1,text_sha256:correctionPreview.paragraphs[0].text_sha256,alignment:'center',space_after_pt:12}]};
   const correctPage=await browser.newPage();correctPage.on('dialog',d=>d.accept());correctPage.on('pageerror',e=>errors.push(String(e)));
   await correctPage.goto(origin);await correctPage.locator('[data-template-categories]').waitFor();
+  await correctPage.getByRole('button',{name:'版式工具',exact:true}).click();
+  await correctPage.getByRole('button',{name:'段落修正',exact:true}).click();
   const correctPanel=correctPage.locator('[data-layout-correct]');
   await correctPanel.locator('input[type=file]').setInputFiles({name:'m3-correct-source.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:deriveDocx});
   await correctPanel.getByRole('button',{name:'读取段落及文本校验值',exact:true}).click();
   await correctPanel.getByText(/顶层段落：2/).waitFor({timeout:20000});
+  await correctPanel.getByRole('button',{name:'加入当前段落修正规则',exact:true}).click();
+  await correctPage.getByRole('alert').filter({hasText:'请至少选择一种格式属性'}).waitFor();
   await correctPanel.locator('select').nth(1).selectOption('center');
   await correctPanel.locator('input[type=number]').nth(1).fill('12');
   await correctPanel.getByRole('button',{name:'加入当前段落修正规则',exact:true}).click();
   const guidedPolicy=JSON.parse(await correctPanel.locator('textarea').inputValue());
   assert.deepEqual(guidedPolicy.corrections,[correctionPolicy.corrections[0]]);
+  await correctPanel.getByRole('button',{name:'移除',exact:true}).click();
+  assert(await correctPanel.getByRole('button',{name:'应用修正并下载新 DOCX',exact:true}).isDisabled());
+  await correctPanel.getByRole('button',{name:'加入当前段落修正规则',exact:true}).click();
   const correctionDownloadPromise=correctPage.waitForEvent('download');
   await correctPanel.getByRole('button',{name:'应用修正并下载新 DOCX',exact:true}).click();
   const correctionDownload=await correctionDownloadPromise;
@@ -430,6 +442,73 @@ try{
   assert.equal(correctionReadback.text,'固定红头');assert.equal(correctionReadback.alignment,'center');assert(Math.abs(correctionReadback.after-12)<0.1);
   assert(!(await publish({action:'batch-candidates'})).items.some(x=>x.name==='m3-correct-source-corrected.docx'));
   await correctPage.close();console.log('M3 REAL CHROMIUM: explicit DOCX correction, independent read-back and no auto-publish PASS');
+  // Use a separate registry so no pre-existing MD or DOCX can hide the PDF-only case.
+  config.templateDir=join(dir,'pdf-only');
+  await mkdir(config.templateDir);
+  const pdfEntry=await publishRegistry(config.templateDir,{meta:{name:'registered.pdf',category:'已登记'},bytes:m2Pdf});
+  const tools=await browser.newPage({acceptDownloads:true,viewport:{width:360,height:840}});
+  tools.on('dialog',d=>d.accept());tools.on('pageerror',e=>errors.push(String(e)));
+  const toolButton=name=>tools.getByRole('button',{name,exact:true});
+  const fits=async()=>{
+    assert(await tools.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'page overflows the settings pane');
+    assert.doesNotMatch(await tools.locator('[data-template-center-page]').innerText(),/\bM[1-9]\d*\b/);
+  };
+  await tools.goto(origin);await tools.locator('[data-template-categories]').waitFor();
+  await fits();
+  await toolButton('打开分类 已登记').click();
+  await toolButton('转为 Word registered.pdf').waitFor();
+  await toolButton('模板族').click();
+  const family=tools.locator('[data-template-families]');
+  const notice=family.locator('[data-family-notice]');
+  await notice.getByText(/库中有 1 份 PDF/).waitFor();
+  await toolButton('刷新参考模板与模板族').click();
+  await tools.getByText('已刷新，共 1 份已注册模板。',{exact:true}).waitFor();
+  assert.equal(await family.getByRole('checkbox').count(),0);
+  await fits();
+  await toolButton('从模板库选择 PDF 转 Word').click();
+  const pdfPanel=tools.locator('[data-pdf-convert]');
+  await pdfPanel.waitFor();
+  assert.equal(await pdfPanel.getByLabel('已注册的 PDF',{exact:true}).inputValue(),pdfEntry.id);
+  await toolButton('解析 PDF 正文').click();
+  await pdfPanel.getByLabel('区域 p1-l1',{exact:true}).selectOption('fixed');
+  const exportWord=toolButton('生成并下载待审核 Word 骨架');
+  assert(await exportWord.isDisabled());
+  await pdfPanel.getByLabel('区域 p1-l2',{exact:true}).selectOption('variable');
+  await pdfPanel.getByLabel('字段键',{exact:true}).fill('summary');
+  await fits();
+  const downloading=tools.waitForEvent('download');
+  await exportWord.click();
+  const downloaded=await downloading;
+  assert.equal(downloaded.suggestedFilename(),'registered-skeleton.docx');
+  const registeredXml=execFileSync('python3',['-I','-B','-c','import zipfile,sys;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("word/document.xml"))',await downloaded.path()]).toString();
+  assert(registeredXml.includes('{{summary}}')&&registeredXml.includes('Fixed heading')&&!registeredXml.includes('Old report'));
+  const afterExport=await publish({action:'batch-candidates'});
+  assert.deepEqual(afterExport.items.map(x=>[x.id,x.version,x.sha256]),[[pdfEntry.id,1,pdfEntry.sha256]]);
+  await toolButton('返回模板管理').click();
+  await toolButton('转为 Word registered.pdf').click();
+  await pdfPanel.waitFor();
+  assert.equal(await pdfPanel.getByLabel('已注册的 PDF',{exact:true}).inputValue(),pdfEntry.id);
+  await toolButton('模板族').click();await notice.waitFor();
+  for(const name of ['a.md','b.md'])await publishRegistry(config.templateDir,{meta:{name,category:'报告'},bytes:Buffer.from('# 项目概况\n\n项目背景')});
+  await toolButton('刷新参考模板与模板族').click();
+  await toolButton('全选当前列表').click();
+  assert.equal(await family.locator('input:checked').count(),2);
+  await toolButton('分析所选模板').click();
+  await family.getByLabel('模板族名称',{exact:true}).fill('项目报告');
+  await fits();
+  await toolButton('保存已审核模板族').click();
+  await tools.getByText(/已保存模板族 项目报告/).waitFor();
+  assert.equal((await publish({action:'family-list',library:afterExport.library})).families.length,1);
+  for(let i=0;i<19;i++)await publishRegistry(config.templateDir,{meta:{name:'sample-'+i+'.txt',category:'资料'},bytes:Buffer.from('content')});
+  await toolButton('刷新参考模板与模板族').click();
+  await toolButton('选择前 20 份').click();
+  assert.equal(await family.locator('.tc-choices input:checked').count(),20);
+  assert.equal(await family.locator('.tc-choices input:disabled').count(),1);
+  for(const [title,selector] of [['版式工具','[data-layout-verify]'],['段落修正','[data-layout-correct]'],['批量操作','[data-template-batch-add]'],['批量替换','[data-template-batch]'],['运行配置','form']]){
+    await toolButton(title).click();await tools.locator(selector).first().waitFor();await fits();
+  }
+  await tools.close();
+  console.log('REAL CHROMIUM: narrow navigation, registered PDF review/export, family refresh, analysis, save and selection limits PASS');
   // A narrower host settings pane should not cause page-wide horizontal overflow.
   await page.setViewportSize({width:520,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));

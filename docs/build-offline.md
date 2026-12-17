@@ -1,12 +1,11 @@
-# 0.4.0-alpha.3 离线套件构建与交付
+# 0.4.0-alpha.6 离线套件构建与交付
 
 ## 固定源码
 
 - 仓库：Depesudo/DSH_template
-- 分支：feat/0.4.0-alpha.3-m3-layout-verification
-- 插件版本：0.4.0-alpha.3
-- 本次完整验收提交：60fb831bb69e699942087648e6e89fc6b7369cb5
-- 完整 CI：[#217](https://github.com/Depesudo/DSH_template/actions/runs/49213145193)，17/17 全通过。
+- 分支：fix/0.4.0-alpha.6-plugin-ui
+- 插件版本：0.4.0-alpha.6
+- 构建前以 `git rev-parse HEAD` 核对源码提交与对应的 GitHub Actions 记录。
 
 构建必须从对应分支/提交执行，不能拿旧版本的 plugin.tgz、依赖目录或清单替代新版本产物。建议联网构建机使用 Node.js 24.9.0 或更高兼容版本、npm 和 pnpm 11.28.5；Windows/Linux 完整包须在对应目标操作系统和 x64 架构的构建机生成。
 
@@ -23,12 +22,12 @@ Linux 通用轻量包是 x64 构建、在原生 x64 和 ARM64 CI 上对同一 ar
 ## 联网构建准备
 
 ~~~bash
-git clone --branch feat/0.4.0-alpha.3-m3-layout-verification https://github.com/Depesudo/DSH_template.git
+git clone --branch fix/0.4.0-alpha.6-plugin-ui https://github.com/Depesudo/DSH_template.git
 cd DSH_template
 npm install -g pnpm@11.28.5 --ignore-scripts --no-audit --no-fund
 ~~~
 
-先确认 package.json 中版本为 0.4.0-alpha.3，并确认 engines.dsh 与兼容矩阵一致。
+先确认 package.json 中版本为 0.4.0-alpha.6，并确认 engines.dsh 与兼容矩阵一致。
 
 ### Windows x64 完整包
 
@@ -55,7 +54,7 @@ npm run offline:build -- \
   --out dist/offline-kit
 sh test/linux_installer_smoke.sh dist/offline-kit
 mkdir -p dist/release
-tar -czf dist/release/dsh-template-center-0.4.0-alpha.3-linux-x64.tar.gz -C dist/offline-kit .
+tar -czf dist/release/dsh-template-center-0.4.0-alpha.6-linux-x64.tar.gz -C dist/offline-kit .
 ~~~
 
 ### Linux 通用轻量包
@@ -77,19 +76,19 @@ npm run offline:build 会执行依赖解析与捆绑、单元测试、真实 Off
 - Windows x64 与 Linux x64 完整套件构建、上传后下载回验；
 - Linux 通用轻量包在 x64 和原生 ARM64 上对同一 artifact 验证；
 - DSH 0.2.2-rc.3、0.2.2-rc.5、0.2.3-alpha.3 的真实宿主工具注册、调用和安装/维护回归；
-- Chromium 管理界面、M1/M2/M3、PDF/DOCX 真实读回及 Windows/Linux Office 互操作测试。
+- Chromium 管理界面、成稿派生、PDF 转 Word、版式工具和模板族、PDF/DOCX 真实读回及 Windows/Linux Office 互操作测试。
 
-只有完整 CI 全绿才交付。当前 #217 已通过 17/17。
+只有完整 CI 全绿才交付。
 
 ## 本次 CI 产物
 
-从 [CI #218](https://github.com/Depesudo/DSH_template/actions/runs/49435777744) 页面底部的 **Artifacts** 下载：
+在 [GitHub Actions](https://github.com/Depesudo/DSH_template/actions) 选择对应分支和提交，核对结果后从 **Artifacts** 下载。以下以首次构建为例，重跑会改变末尾编号。
 
-| Artifact 名称 | 约大小 | 适用设备 |
-|---|---:|---|
-| dsh-template-center-0.4.0-alpha.3-windows-x64-self-contained-preview-attempt-1 | 74.1 MB | Windows x64 |
-| dsh-template-center-0.4.0-alpha.3-linux-x64-self-contained-attempt-1 | 188.1 MB | Linux x86_64 glibc |
-| dsh-template-center-0.4.0-alpha.3-linux-preinstalled-preview-attempt-1 | 6.5 MB | 已有 Node/Python 的 Linux x64/ARM64 |
+| Artifact 名称 | 适用设备 |
+|---|---|
+| dsh-template-center-0.4.0-alpha.6-windows-x64-self-contained-preview-attempt-1 | Windows x64 |
+| dsh-template-center-0.4.0-alpha.6-linux-x64-self-contained-attempt-1 | Linux x86_64 glibc |
+| dsh-template-center-0.4.0-alpha.6-linux-preinstalled-preview-attempt-1 | 已有 Node/Python 的 Linux x64/ARM64 |
 
 GitHub Actions artifact 是构建工作流附件，不等同于 GitHub Release 资产或永久版本标签；请在 artifact 过期前下载并在企业内部制品库归档。下载后先校验套件完整性，再按使用手册安装。不要只把 plugin.tgz 当作完整自包含离线套件。
 

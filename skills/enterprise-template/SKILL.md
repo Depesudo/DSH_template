@@ -24,20 +24,20 @@ description: 使用企业批准的本地模板完成文档生成：检索模板�
 ## 质量闭环
 生成后核对 quality_status、quality_path、output_sha256 及 quality_warnings。structural_pass 仅说明程序结构验证，byte_copy_verified 仅说明复制字节一致。不得宣称公式已算出、版式/字体/分页通过、PDF 视觉无误或内容真实。向用户说明可操作警告及报告路径；实际 Office/WPS/PDF 复核与业务审核仍需要。发生错误不得报告已生成文件。
 
-## 已审核成稿派生（M1）
+## 已审核成稿派生
 仅当 modes 含 derive 才调用 `template_generate`，传 mode: "derive"、id、sha256、version 和 edits：按 derivePolicy.regions 的 label/instructions 组织用户已确认事实，对每个 region 原样引用 location 和 sourceSha256，传新的非空单段 text。所有已审核区域必须提交，不得新增/删除段落或编辑未审核位置，不得同时使用 values。未选区域保留原文，务必提示核对历史业务内容；同值替换须核对。没有审核策略或有字段填充冲突时不要自行写原文件，不可声称仿造版式等于原模板。structural_pass 与 protected_markup_preserved 证明程序结构和受保护标记一致，仍不代表分页、字体和真实渲染一致。模板族工具尚未提供，不得假装可调用。
 
-## 静态 PDF 骨架（M2）
-静态 PDF 不得直接填充或派生。若用户需要可编辑文档，指导管理员在插件运行配置中指定已批准的本地 pdftotext，再在模板管理页解析 PDF 正文、逐行审核固定文本和可变字段、下载待复核 DOCX。该入口仅供管理员使用，不是智能体工具。原 PDF 保持不变；扫描页及无法可靠解释的复杂布局需人工处理。不得声称骨架与原 PDF 视觉等价，也不得把估算页边距、缩进、段间距当作真实渲染坐标。管理员在 Office/WPS 核对并作为新 DOCX 审核发布后，重新调用 template_search、template_detail，使用已审核字段调用 template_generate；未发布骨架不得视为模板库资产。
+## 静态 PDF 骨架
+静态 PDF 不得直接填充或派生。若用户需要可编辑文档，指导管理员在插件运行配置中指定已批准的本地 pdftotext，再在「PDF 转 Word」选择已注册的 PDF 或本地文件并解析正文、逐行审核固定文本和可变字段、下载待复核 DOCX。该入口仅供管理员使用，不是智能体工具。原 PDF 保持不变；扫描页及无法可靠解释的复杂布局需人工处理。不得声称骨架与原 PDF 视觉等价，也不得把估算页边距、缩进、段间距当作真实渲染坐标。管理员在 Office/WPS 核对并作为新 DOCX 审核发布后，重新调用 template_search、template_detail，使用已审核字段调用 template_generate；未发布骨架不得视为模板库资产。
 
 
-## 实测版式验证（M3）
-仅当模板当前版本已经保存管理员审核的来源哈希绑定版式规则时，才可调用 `template_verify`。管理员在模板管理页测量原稿并保存规则；智能体先用 `template_detail` 读取模板 id、sha256、version 和已保存 layoutPolicy，再用 `template_generate` 生成文档，随后传入相同的 template id、sha256、version 和生成结果返回的绝对 output path。工具自动读取模板当前版本的已保存规则；不要自行创建、修改或传入另一份 policy。output path 必须来自本插件输出目录；不可传任意本机文件路径。policy 包含 source_sha256、page_count、anchors、relations、forbidden_text；不得自行猜测锚点、容差或旧文本。DOCX 需管理员配置可信本地 LibreOffice soffice，PDF/DOCX 测量均需本地 Poppler pdftotext；管理页可选配置 pdftocairo 显示第一页栅格预览。预览不是像素差分或验收结论。工具不自动安装、不联网。结果 pass/fail/not_verified：缺少文本层、锚点不唯一、渲染器/解析器不同或证据不足时不得报告通过。验证为只读，不自动修复、不发布、不替代 Office/WPS 视觉及业务审核。若无管理员 policy 或测量依赖，说明无法验证并请管理员配置。
+## 实测版式验证
+仅当模板当前版本已经保存管理员审核的来源哈希绑定版式规则时，才可调用 `template_verify`。管理员在「版式工具」的「版式检查」中测量原稿并保存规则；智能体先用 `template_detail` 读取模板 id、sha256、version 和已保存 layoutPolicy，再用 `template_generate` 生成文档，随后传入相同的 template id、sha256、version 和生成结果返回的绝对 output path。工具自动读取模板当前版本的已保存规则；不要自行创建、修改或传入另一份 policy。output path 必须来自本插件输出目录；不可传任意本机文件路径。policy 包含 source_sha256、page_count、anchors、relations、forbidden_text；不得自行猜测锚点、容差或旧文本。DOCX 需管理员配置可信本地 LibreOffice soffice，PDF/DOCX 测量均需本地 Poppler pdftotext；管理页可选配置 pdftocairo 显示第一页栅格预览。预览不是像素差分或验收结论。工具不自动安装、不联网。结果 pass/fail/not_verified：缺少文本层、锚点不唯一、渲染器/解析器不同或证据不足时不得报告通过。验证为只读，不自动修复、不发布、不替代 Office/WPS 视觉及业务审核。若无管理员 policy 或测量依赖，说明无法验证并请管理员配置。
 
 
 ## 管理员受控版式修正
-段落格式修正仅在模板管理页由管理员执行，不是模型工具。管理员读取 DOCX 段落编号与文本 SHA256，手工确认来源 SHA256 和每项允许调整的格式属性后，下载新 DOCX。仅可调整对齐、段前/段后间距及左右缩进；正文内容和其他 OOXML 部件保持不变。智能体不得自行构造修正规则、不得覆盖原文件或自动发布。修正后必须重新执行 template_verify（若有已审核 policy），并进行 Office/WPS 视觉和业务复核。
+段落格式修正仅在「版式工具」的「段落修正」中由管理员执行，不是模型工具。管理员读取 DOCX 段落编号与文本 SHA256，手工确认来源 SHA256 和每项允许调整的格式属性后，下载新 DOCX。仅可调整对齐、段前/段后间距及左右缩进；正文内容和其他 OOXML 部件保持不变。智能体不得自行构造修正规则、不得覆盖原文件或自动发布。修正后必须重新执行 template_verify（若有已审核 policy），并进行 Office/WPS 视觉和业务复核。
 
 
-## 模板族与通用版式规范（M4）
-模板族与模板分类不同：分类用于检索分组；模板族用于汇总多份已注册 DOCX/MD/TXT 参考模板的共性章节、重复关键块、变体及出现频率。只有管理员审核保存的模板族规则才可作为生成提示。先调用 `template_family_list`，再按需调用 `template_family_detail`。核对 sourceStatus；任何来源 stale 时，不沿用该族规范。必需章节仅按已批准 sections.required 判断；exceptions 是明确例外。预设 gongwen / technical_report 只提供检查提示，不代表国家标准、法律要求或行业强制条款。若用户明确要求应用模板族规范，读取未过期的 family detail，选择其中一个已固定来源模板，并在 `template_generate` 传入 `familyId` 与 `familyRevision`。生成后的质量报告会包含 `family_check`：`pass` 表示可解析的必需结构存在，`fail` 列出缺失结构，`not_applicable` 表示没有适用必需项，`not_verified` 表示解析证据不足；不得把结构检查说成语义或视觉合规。若没有要求应用模板族，不要擅自选择 family。模板族不自动改写或发布原模板，也不能代替选择具体模板、读取模板字段和 template_generate。M4 首阶段仅支持已注册 DOCX、MD、TXT 参考模板；PDF 应先经 M2 生成并由管理员审核注册为 DOCX 后再纳入。
+## 模板族与通用版式规范
+模板族与模板分类不同：分类用于检索分组；模板族用于汇总多份已注册 DOCX/MD/TXT 参考模板的共性章节、重复关键块、变体及出现频率。只有管理员审核保存的模板族规则才可作为生成提示。先调用 `template_family_list`，再按需调用 `template_family_detail`。核对 sourceStatus；任何来源 stale 时，不沿用该族规范。必需章节仅按已批准 sections.required 判断；exceptions 是明确例外。预设 gongwen / technical_report 只提供检查提示，不代表国家标准、法律要求或行业强制条款。若用户明确要求应用模板族规范，读取未过期的 family detail，选择其中一个已固定来源模板，并在 `template_generate` 传入 `familyId` 与 `familyRevision`。生成后的质量报告会包含 `family_check`：`pass` 表示可解析的必需结构存在，`fail` 列出缺失结构，`not_applicable` 表示没有适用必需项，`not_verified` 表示解析证据不足；不得把结构检查说成语义或视觉合规。若没有要求应用模板族，不要擅自选择 family。模板族不自动改写或发布原模板，也不能代替选择具体模板、读取模板字段和 template_generate。模板族仅支持已注册 DOCX、MD、TXT 参考模板；PDF 应先通过「PDF 转 Word」生成可编辑文档并由管理员审核注册为 DOCX 后再纳入。
