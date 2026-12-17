@@ -47,7 +47,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
   [data-template-center-page] [data-template-manager]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
   [data-template-center-page] [data-template-manager] > :not(section){grid-column:1/-1}
   [data-template-center-page] [data-template-manager] > section[aria-label="模板库"]{grid-column:1;grid-row:span 2}
-  [data-template-center-page] [data-template-manager] > section[aria-label="模板编辑"],[data-template-manager] > section[aria-label="历史版本"]{grid-column:2}
+  [data-template-center-page] [data-template-manager] > section[aria-label="模板编辑"],[data-template-center-page] [data-template-manager] > section[aria-label="历史版本"]{grid-column:2}
   [data-template-center-page] .tc-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center}
  }
 
@@ -374,7 +374,7 @@ window.__ModuleLoader__.load({id:'dsh-template-center',factory:(require)=>{
        button('模板库中的 PDF（'+pdfs.length+'）',()=>{setMode('registered');status('');},busy,{'aria-pressed':mode==='registered'}),
        button('本地 PDF',()=>{setMode('local');status('');},busy,{'aria-pressed':mode==='local'})),
      h('div',{hidden:mode!=='registered'},
-       label('已注册的 PDF',h('select',{value:file&&mode==='registered'?id:'',style:inputStyle,disabled:busy||!pdfs.length,
+       label('已注册的 PDF',h('select',{'aria-label':'已注册的 PDF',value:file&&mode==='registered'?id:'',style:inputStyle,disabled:busy||!pdfs.length,
          onChange:e=>{setId(e.target.value);status('');}},
          h('option',{value:''},pdfs.length?'请选择一份 PDF':'暂无已注册的 PDF'),
          ...pdfs.map(x=>h('option',{key:x.id,value:x.id},x.category+' / '+x.name+' · v'+x.version)))),
