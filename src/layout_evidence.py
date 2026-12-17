@@ -65,6 +65,9 @@ def command(args,cwd,timeout=60,limit=65536):
     with tempfile.TemporaryFile(dir=cwd) as out,tempfile.TemporaryFile(dir=cwd) as err:
         env={"HOME":cwd,"TMPDIR":cwd,"TEMP":cwd,"TMP":cwd,"PATH":os.environ.get("PATH",""),"LANG":"C.UTF-8","LC_ALL":"C.UTF-8"}
         if os.name=='nt':
+            # CreateProcess requires environment variables to be Unicode strings.
+            # The caller passes pathlib.Path temporary directories.
+            env={key:os.fspath(value) for key,value in env.items()}
             for key in ('SystemRoot','WINDIR','LOCALAPPDATA','APPDATA','USERPROFILE','ProgramData'):
                 if key in os.environ:env[key]=os.environ[key]
         with subprocess.Popen(args,cwd=cwd,env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=err,shell=False) as child:
@@ -80,7 +83,7 @@ def command(args,cwd,timeout=60,limit=65536):
                     child.wait()
             if child.returncode:
                 err.seek(0);detail=err.read(4096).decode("utf-8",errors="replace")
-                raise ValueError("Document renderer failed: "+detail[:1000])
+                raise ValueError("Document renderer failed (exit "+str(child.returncode)+"): "+detail[:1000])
             if out.tell()>limit or err.tell()>limit:
                 raise ValueError("Document renderer output limit")
             out.seek(0);err.seek(0)
@@ -149,8 +152,9 @@ def render_input(data,name,work,soffice,pdftotext,pdffonts,pdftocairo=None):
                     report["visual_preview_status"]="unavailable"
             else:
                 report["visual_preview_status"]="omitted_size_limit"
-        except Exception:
+        except Exception as exc:
             report["visual_preview_status"]="unavailable"
+            report["visual_preview_error_type"]=type(exc).__name__
     return report
 
 def main():

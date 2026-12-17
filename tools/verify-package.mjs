@@ -97,7 +97,7 @@ for ext,name,xml in [('docx','word/document.xml','<w:document xmlns:w="http://sc
         const evidence=await layoutEvidence({},data,'a.'+format,data,'b.'+format,undefined,{includeVisual:true});
         for(const side of [evidence.source,evidence.output]){
           assert(side.pages.some(p=>p.lines.some(l=>l.text.includes('Registered PDF'))),JSON.stringify(side.pages));
-          assert(side.visual_preview_png_base64,'Missing bundled page preview for '+format);
+          assert(side.visual_preview_png_base64,'Missing bundled page preview for '+format+' '+side.visual_preview_status+' '+(side.visual_preview_error_type??''));
         }
       }
       console.log('OFFLINE DOCUMENTS PASS: bundled binaries, empty config, Chinese form, PDF text, fonts, PDF to Word, DOCX rendering and page previews');
