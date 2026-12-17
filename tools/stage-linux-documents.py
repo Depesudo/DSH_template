@@ -14,6 +14,20 @@ copydir(office,out/'office')
 copydir('/usr/share/poppler',out/'poppler/share/poppler')
 copydir('/usr/share/fonts/truetype/liberation2',out/'fonts')
 if Path('/usr/share/libreoffice').exists():copydir('/usr/share/libreoffice',out/'office/share')
+# Debian locates its UNO deployment and settings under system-wide absolute URLs.
+# Use LibreOffice's own relocatable bootstrap variables inside the private tree.
+copydir('/etc/libreoffice/registry',out/'office/share/registry')
+program=out/'office/program'
+for rc in program.glob('*rc'):
+    if not rc.is_file():continue
+    data=rc.read_bytes()
+    new=(data.replace(b'file:///usr/lib/libreoffice',b'${ORIGIN}/..')
+             .replace(b'file:///etc/libreoffice/registry',b'${BRAND_BASE_DIR}/share/registry')
+             .replace(b'file:///usr/share/libreoffice',b'${BRAND_BASE_DIR}/share')
+             .replace(b' dconf:*',b'')
+             .replace(b' file:///usr/share/java/hsqldb1.8.0.jar',b''))
+    if new!=data:rc.write_bytes(new)
+assert (program/'fundamentalrc').read_text().startswith('[Bootstrap]') and (out/'office/share/registry/main.xcd').is_file()
 tools=['pdftotext','pdftocairo','pdffonts','pdftoppm','pdfinfo']
 for tool in tools:shutil.copy2('/usr/bin/'+tool,out/'poppler/bin'/tool)
 # Keep the system ABI (dynamic loader, libc); collect resolved dependencies of every renderer module.
